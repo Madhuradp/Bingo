@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Chits",
+  "short_name": "Chits",
+  "description": "Pull up a chair, pass the chits, collect a full set and call bingo. For 3 to 8 friends.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#141a3f",
+  "theme_color": "#141a3f",
+  "categories": ["games", "social"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/rooms/wide.webp", "sizes": "1280x720", "type": "image/webp", "form_factor": "wide", "label": "Playing in the snowed-in cabin" },
+    { "src": "/rooms/phone.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Playing in the haveli baithak" }
+  ]
+}

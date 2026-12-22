@@ -1,0 +1,123 @@
+// Shapes shared by the server and the screens.
+
+export type Mode = 'single' | 'multi';
+export type Phase = 'lobby' | 'pick' | 'open' | 'play' | 'bingo' | 'roundEnd' | 'gameEnd';
+
+export interface Deck {
+  id: string;
+  name: string;
+  words: string[];
+  custom: boolean;
+}
+
+/** The five places to sit. The scenes are in client/src/scene/rooms. */
+export const ROOMS = [
+  { id: 'cabin', name: 'Snowed-in cabin', about: 'A fire, a sleeping dog, snow at the window' },
+  { id: 'baithak', name: 'Haveli baithak', about: 'Floor cushions, brass lamps, marigolds' },
+  { id: 'balcony', name: 'Monsoon balcony', about: 'Cane chairs, chai, rain over the city' },
+  { id: 'attic', name: 'Attic hideout', about: 'Bean bags, fairy lights, a big moon' },
+  { id: 'tatami', name: 'Winter tatami room', about: 'A warm kotatsu by a snowy garden' },
+] as const;
+export type RoomId = (typeof ROOMS)[number]['id'];
+export const SEATS = 8;
+
+export interface Settings {
+  room: RoomId;
+  /** single: K copies of one word make a set. multi: K different words of one category make a set. */
+  mode: Mode;
+  deckId: string;
+  deckIds: string[];
+  cardsEach: number;
+  turnSeconds: number;
+  endBy: 'rounds' | 'points';
+  rounds: number;
+  targetScore: number;
+  silent: boolean;
+  /** multi only: print the category under each word. */
+  showCategory: boolean;
+}
+
+export interface CardView {
+  id: string;
+  word: string;
+  category?: string;
+}
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  isBot: boolean;
+  connected: boolean;
+  score: number;
+  /** Which chair, 0 to 7, going clockwise round the table. */
+  seat: number;
+  inRound: boolean;
+  cardCount: number;
+}
+
+export interface RoundRow {
+  playerId: string;
+  name: string;
+  points: number;
+  penalty: number;
+  /** null = did not tap in time */
+  timeMs: number | null;
+  score: number;
+}
+
+export interface RoundResult {
+  winnerId: string;
+  winnerName: string;
+  setName: string;
+  cards: string[];
+  passes: number;
+  rows: RoundRow[];
+  isLast: boolean;
+}
+
+export interface Award { title: string; name: string; detail: string }
+
+export interface FinalResult {
+  standings: { playerId: string; name: string; score: number; place: number }[];
+  awards: Award[];
+  roundsPlayed: number;
+}
+
+export interface RoomView {
+  code: string;
+  phase: Phase;
+  meId: string;
+  hostId: string;
+  players: PlayerView[];
+  settings: Settings;
+  decks: Deck[];
+  /** Why the next round can't start, or null when it can. */
+  startProblem: string | null;
+  round: number;
+  order: string[];
+  categories: string[];
+  passes: number;
+  turn: { playerId: string; nextId: string; msLeft: number; totalMs: number } | null;
+  hand: CardView[];
+  newCardId: string | null;
+  pick: { total: number; taken: { i: number; by: string }[]; mine: number; msLeft: number } | null;
+  openMsLeft: number | null;
+  claim: { byId: string; tapped: string[]; msLeft: number } | null;
+  result: RoundResult | null;
+  final: FinalResult | null;
+}
+
+export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+export type RoomEvent =
+  | { type: 'passed'; from: string; to: string }
+  | { type: 'reaction'; playerId: string; emoji: string }
+  | { type: 'falseTap'; playerId: string };
+
+export const LIMITS = {
+  minPlayers: 3, maxPlayers: 8,
+  minCards: 3, maxCards: 6,
+  minWords: 3, maxWords: 40, maxWordLength: 24, maxCustomDecks: 20,
+};
+export const FALSE_TAP_PENALTY = 50;
+export const REACTIONS = ['😂', '😱', '😤', '👏', '🙈', '🔥'];

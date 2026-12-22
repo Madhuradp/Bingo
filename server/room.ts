@@ -1,0 +1,670 @@
+import { randomBytes, randomInt } from 'node:crypto';
+import { BUILT_IN_DECKS } from './decks.ts';
+import {
+  FALSE_TAP_PENALTY, LIMITS, REACTIONS, ROOMS, SEATS,
+  type Award, type Deck, type FinalResult, type Phase, type RoomEvent, type RoomView, type RoundResult, type Settings,
+} from '../shared/types.ts';
+
+// ---- Things you may want to tune after playing with friends (milliseconds) ----
+export const TIMING = {
+  pick: 15_000,            // time to grab chits off the floor
+  open: 4_000,             // look at your chits before the first pass
+  turnGrace: 400,          // extra time so a last-moment pass isn't lost to lag
+  bingoWindow: 8_000,      // time to tap after someone calls bingo
+  silentWindow: 25_000,    // same, in silent mode
+  hostGrace: 15_000,       // a host who drops out mid-game has this long to come back
+  lobbyGrace: 180_000,     // before a game: long enough to go and share the invite in another app
+  falseTapCooldown: 1_500,
+};
+
+interface Card { id: string; word: string; group: string; groupName: string }
+
+export interface Player {
+  id: string;
+  token: string;
+  name: string;
+  isBot: boolean;
+  connected: boolean;
+  left: boolean;           // pressed Leave; the computer finishes the round for them
+  score: number;
+  seat: number;
+  hand: Card[];
+  newCardId: string | null;
+  rtt: number;
+  // per round
+  penalty: number;
+  lastFalseTap: number;
+  // per game, for awards
+  bingos: number;
+  lasts: number;
+  falseTaps: number;
+  reactions: number[];
+}
+
+export class GameError extends Error {}
+
+const id = () => randomBytes(8).toString('hex');
+const between = (lo: number, hi: number) => randomInt(lo, hi + 1);
+function shuffle<T>(list: readonly T[]): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const clean = (s: unknown, max: number) =>
+  [...String(s ?? '').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
+const whole = (v: unknown, lo: number, hi: number, fallback: number) =>
+  Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v as number))) : fallback;
+
+/** People spread out around the table first, then fill the gaps. */
+const SEAT_ORDER = [0, 4, 2, 6, 1, 5, 3, 7];
+
+const BOT_NAMES = ['Chintu', 'Pinky', 'Bablu', 'Guddu', 'Munni', 'Golu', 'Sweety', 'Raju'];
+
+export class Room {
+  phase: Phase = 'lobby';
+  players: Player[] = [];  // always in joining order
+  hostId = '';
+  customDecks: Deck[] = [];
+  settings: Settings = {
+    room: 'cabin', mode: 'single', deckId: 'fruits',
+    deckIds: ['fruits', 'colours', 'flowers', 'vehicles', 'languages'],
+    cardsEach: 4, turnSeconds: 5, endBy: 'rounds', rounds: 5, targetScore: 2000,
+    silent: false, showCategory: false,
+  };
+  emptySince: number | null = Date.now();
+
+  private round = 0;
+  private order: string[] = [];
+  private categories: string[] = [];
+  private deal: Card[] = [];
+  private taken = new Map<number, string>();
+  private turnIdx = 0;
+  private passes = 0;
+  private deadline = 0;
+  private paused = false;
+  private claim: { byId: string; at: number; until: number; cards: Card[]; taps: Map<string, number> } | null = null;
+  private result: RoundResult | null = null;
+  private final: FinalResult | null = null;
+  private main: NodeJS.Timeout | undefined;
+  private extras = new Set<NodeJS.Timeout>();
+  private graces = new Map<string, NodeJS.Timeout>();
+
+  constructor(
+    readonly code: string,
+    private changed: () => void,
+    private emit: (e: RoomEvent) => void,
+  ) {}
+
+  // ---- people ----
+
+  private find(pid: string) {
+    const p = this.players.find((x) => x.id === pid);
+    if (!p) throw new GameError('You are no longer in this room.');
+    return p;
+  }
+  private get humans() { return this.players.filter((p) => !p.isBot && p.connected); }
+  private get idle() { return this.phase === 'lobby' || this.phase === 'roundEnd' || this.phase === 'gameEnd'; }
+  /** The computer is playing this seat: a bot, or someone who dropped out. */
+  private auto(p: Player) { return p.isBot || !p.connected; }
+  private requireHost(pid: string) {
+    if (pid !== this.hostId) throw new GameError('Only the host can do that.');
+  }
+  private requireIdle() {
+    if (!this.idle) throw new GameError('Wait for this round to finish.');
+  }
+
+  private add(name: string, isBot: boolean): Player {
+    if (this.players.length >= LIMITS.maxPlayers) throw new GameError(`This room is full (${LIMITS.maxPlayers} players).`);
+    const taken = new Set(this.players.map((p) => p.name.toLowerCase()));
+    let unique = name;
+    for (let n = 2; taken.has(unique.toLowerCase()); n++) unique = `${name} ${n}`;
+    const p: Player = {
+      id: id(), token: id() + id(), name: unique, isBot, connected: true, left: false, score: 0,
+      seat: SEAT_ORDER.find((n) => !this.players.some((p) => p.seat === n)) ?? SEATS - 1,
+      hand: [], newCardId: null, rtt: 100, penalty: 0, lastFalseTap: 0,
+      bingos: 0, lasts: 0, falseTaps: 0, reactions: [],
+    };
+    this.players.push(p);
+    return p;
+  }
+
+  join(rawName: unknown): Player {
+    const name = clean(rawName, 14);
+    if (!name) throw new GameError('Type your name first.');
+    const p = this.add(name, false);
+    if (this.phase === 'pick') this.dealIn(p);
+    this.arrived(p);
+    return p;
+  }
+
+  /** Someone walked in while chits are still being grabbed: toss in more and let them play this round. */
+  private dealIn(p: Player) {
+    if (this.order.length >= this.capacity()) return;
+    this.order = this.bySeat([...this.order, p.id]);
+    this.deal = this.makeCards(this.order.length);
+    this.deadline = Math.max(this.deadline, Date.now() + TIMING.pick / 2);
+    clearTimeout(this.main);
+    this.main = setTimeout(() => this.allPicked(), this.deadline - Date.now());
+  }
+  /** Chits go round the table chair by chair. */
+  private bySeat(ids: string[]) { return [...ids].sort((a, b) => this.find(a).seat - this.find(b).seat); }
+
+  seatFor(token: unknown) {
+    return this.players.find((x) => !x.isBot && !x.left && x.token === token) ?? null;
+  }
+
+  rejoin(token: unknown): Player | null {
+    const p = this.seatFor(token);
+    if (!p) return null;
+    p.connected = true;
+    this.arrived(p);
+    return p;
+  }
+
+  private arrived(p: Player) {
+    clearTimeout(this.graces.get(p.id));
+    this.graces.delete(p.id);
+    this.emptySince = null;
+    const host = this.players.find((x) => x.id === this.hostId);
+    if (!host || (!host.connected && !this.graces.has(host.id))) this.hostId = p.id;
+    if (this.paused) { this.paused = false; this.beginTurn(); }
+    this.changed();
+  }
+
+  disconnected(pid: string) {
+    const p = this.players.find((x) => x.id === pid);
+    if (!p || !p.connected) return;
+    p.connected = false;
+    const wait = this.phase === 'lobby' || pid !== this.hostId ? TIMING.lobbyGrace : TIMING.hostGrace;
+    this.graces.set(pid, setTimeout(() => {
+      this.graces.delete(pid);
+      if (pid === this.hostId) this.passHostOn();
+      if (this.phase === 'lobby') this.drop(p);
+      this.changed();
+    }, wait));
+    this.afterAbsence(p);
+  }
+
+  leave(pid: string) {
+    const p = this.find(pid);
+    p.left = true;
+    p.connected = false;
+    if (pid === this.hostId) this.passHostOn();
+    if (this.idle || !this.order.includes(pid)) this.drop(p);
+    this.afterAbsence(p);
+  }
+
+  remove(by: string, pid: string) {
+    this.requireHost(by); this.requireIdle();
+    if (pid === by) throw new GameError('Use Leave to go.');
+    this.drop(this.find(pid));
+    this.changed();
+  }
+
+  addBot(by: string) {
+    this.requireHost(by); this.requireIdle();
+    const used = new Set(this.players.map((p) => p.name));
+    this.add(BOT_NAMES.find((n) => !used.has(n)) ?? 'Bot', true);
+    this.changed();
+  }
+
+  /** The next connected person, in the order they joined, becomes host. */
+  private passHostOn() {
+    const next = this.humans.find((p) => p.id !== this.hostId);
+    if (next) this.hostId = next.id;
+  }
+  private drop(p: Player) {
+    clearTimeout(this.graces.get(p.id));
+    this.graces.delete(p.id);
+    this.players = this.players.filter((x) => x !== p);
+  }
+
+  private afterAbsence(p: Player) {
+    if (!this.humans.length) this.emptySince = Date.now();
+    // Hand their seat to the computer straight away.
+    if (this.phase === 'pick') this.botPicks(p);
+    if (this.phase === 'play' && this.order[this.turnIdx] === p.id) this.beginTurn();
+    if (this.claim && !this.claim.taps.has(p.id) && this.order.includes(p.id)) this.botTap(p);
+    this.changed();
+  }
+
+  // ---- settings and decks ----
+
+  get decks() { return [...BUILT_IN_DECKS, ...this.customDecks]; }
+
+  changeSettings(pid: string, patch: Partial<Settings>) {
+    this.requireHost(pid);
+    if (this.phase !== 'lobby') throw new GameError('Settings can be changed before a game starts.');
+    const s = this.settings;
+    const p = (patch && typeof patch === 'object' ? patch : {}) as Partial<Settings>;
+    const known = new Set(this.decks.map((d) => d.id));
+    this.settings = {
+      room: ROOMS.find((r) => r.id === p.room)?.id ?? s.room,
+      mode: p.mode === 'single' || p.mode === 'multi' ? p.mode : s.mode,
+      deckId: p.deckId && known.has(p.deckId) ? p.deckId : s.deckId,
+      deckIds: Array.isArray(p.deckIds) ? [...new Set(p.deckIds)].filter((d) => known.has(d)) : s.deckIds,
+      cardsEach: whole(p.cardsEach, LIMITS.minCards, LIMITS.maxCards, s.cardsEach),
+      turnSeconds: whole(p.turnSeconds, 3, 15, s.turnSeconds),
+      endBy: p.endBy === 'rounds' || p.endBy === 'points' ? p.endBy : s.endBy,
+      rounds: whole(p.rounds, 1, 30, s.rounds),
+      targetScore: whole(p.targetScore, 500, 10_000, s.targetScore),
+      silent: typeof p.silent === 'boolean' ? p.silent : s.silent,
+      showCategory: typeof p.showCategory === 'boolean' ? p.showCategory : s.showCategory,
+    };
+    this.changed();
+  }
+
+  saveDeck(pid: string, input: { id?: unknown; name?: unknown; words?: unknown }): string {
+    this.requireHost(pid);
+    if (this.phase !== 'lobby') throw new GameError('Decks can be changed before a game starts.');
+    const name = clean(input.name, 24);
+    if (!name) throw new GameError('Give the deck a name.');
+    const seen = new Set<string>();
+    const words: string[] = [];
+    for (const raw of Array.isArray(input.words) ? input.words.slice(0, 200) : []) {
+      const w = clean(raw, LIMITS.maxWordLength);
+      if (w && !seen.has(w.toLowerCase())) { seen.add(w.toLowerCase()); words.push(w); }
+    }
+    if (words.length < LIMITS.minWords) throw new GameError(`Add at least ${LIMITS.minWords} different words.`);
+    if (words.length > LIMITS.maxWords) throw new GameError(`A deck can have up to ${LIMITS.maxWords} words.`);
+    const old = this.customDecks.find((d) => d.id === input.id);
+    if (this.decks.some((d) => d !== old && d.name.toLowerCase() === name.toLowerCase())) {
+      throw new GameError('There is already a deck with that name.');
+    }
+    if (old) { old.name = name; old.words = words; this.changed(); return old.id; }
+    if (this.customDecks.length >= LIMITS.maxCustomDecks) throw new GameError('Delete a deck before adding another.');
+    const deck: Deck = { id: 'c-' + id(), name, words, custom: true };
+    this.customDecks.push(deck);
+    this.changed();
+    return deck.id;
+  }
+
+  deleteDeck(pid: string, deckId: string) {
+    this.requireHost(pid);
+    if (this.phase !== 'lobby') throw new GameError('Decks can be changed before a game starts.');
+    this.customDecks = this.customDecks.filter((d) => d.id !== deckId);
+    const known = new Set(this.decks.map((d) => d.id));
+    this.settings.deckIds = this.settings.deckIds.filter((d) => known.has(d));
+    if (!known.has(this.settings.deckId)) this.settings.deckId = BUILT_IN_DECKS[0].id;
+    this.changed();
+  }
+
+  private usableDecks() {
+    return this.decks.filter((d) => this.settings.deckIds.includes(d.id) && d.words.length >= this.settings.cardsEach);
+  }
+  /** Most players the chosen words can serve. */
+  private capacity() {
+    return this.settings.mode === 'single'
+      ? this.decks.find((d) => d.id === this.settings.deckId)!.words.length
+      : this.usableDecks().length;
+  }
+
+  startProblem(): string | null {
+    const n = this.players.length;
+    if (n < LIMITS.minPlayers) {
+      const need = LIMITS.minPlayers - n;
+      return `${need} more ${need === 1 ? 'player' : 'players'} needed. Share the invite or add a bot.`;
+    }
+    // After the first round, latecomers who don't fit just watch.
+    const cap = this.capacity();
+    if (this.phase === 'lobby' && cap < n) {
+      return this.settings.mode === 'single'
+        ? `${n} players need a deck with ${n} words. This one has ${cap}.`
+        : `${n} players need ${n} categories. Choose ${n - cap} more.`;
+    }
+    return null;
+  }
+
+  // ---- a game ----
+
+  start(pid: string) {
+    this.requireHost(pid);
+    if (this.phase !== 'lobby' && this.phase !== 'gameEnd') throw new GameError('A game is already running.');
+    const problem = this.startProblem();
+    if (problem) throw new GameError(problem);
+    this.round = 0;
+    this.final = null;
+    for (const p of this.players) Object.assign(p, { score: 0, bingos: 0, lasts: 0, falseTaps: 0, reactions: [] });
+    this.startRound();
+  }
+
+  next(pid: string) {
+    this.requireHost(pid);
+    if (this.phase !== 'roundEnd') return;
+    if (this.result?.isLast) return this.finishGame();
+    const problem = this.startProblem();
+    if (problem) throw new GameError(problem);
+    this.startRound();
+  }
+
+  end(pid: string) {
+    this.requireHost(pid);
+    if (this.phase === 'lobby' || this.phase === 'gameEnd') return;
+    this.finishGame();
+  }
+
+  toLobby(pid: string) {
+    this.requireHost(pid);
+    if (this.phase !== 'gameEnd') return;
+    this.phase = 'lobby';
+    this.final = null; this.result = null;
+    this.players.filter((p) => !p.isBot && !p.connected).forEach((p) => this.drop(p));
+    this.changed();
+  }
+
+  /** Builds one group of cards per player. */
+  private makeCards(n: number): Card[] {
+    const { mode, cardsEach: k } = this.settings;
+    if (mode === 'single') {
+      const deck = this.decks.find((d) => d.id === this.settings.deckId)!;
+      this.categories = [deck.name];
+      return shuffle(deck.words).slice(0, n).flatMap((word) =>
+        Array.from({ length: k }, () => ({ id: id(), word, group: word, groupName: word })));
+    }
+    const chosen = shuffle(this.usableDecks()).slice(0, n);
+    this.categories = chosen.map((d) => d.name).sort();
+    const used = new Set<string>();
+    return chosen.flatMap((d) => {
+      // Avoid the same word turning up from two (custom) decks when possible.
+      const words = shuffle(d.words);
+      const fresh = words.filter((w) => !used.has(w.toLowerCase()));
+      const pick = [...fresh, ...words.filter((w) => !fresh.includes(w))].slice(0, k);
+      pick.forEach((w) => used.add(w.toLowerCase()));
+      return pick.map((word) => ({ id: id(), word, group: d.id, groupName: d.name }));
+    });
+  }
+
+  private clearTimers() {
+    clearTimeout(this.main);
+    this.extras.forEach((t) => clearTimeout(t));
+    this.extras.clear();
+  }
+  private later(ms: number, fn: () => void) {
+    const t = setTimeout(() => { this.extras.delete(t); fn(); }, ms);
+    this.extras.add(t);
+  }
+
+  private startRound() {
+    this.clearTimers();
+    this.round++;
+    this.order = this.bySeat(this.players.slice(0, this.capacity()).map((p) => p.id));
+    for (const p of this.players) Object.assign(p, { hand: [], newCardId: null, penalty: 0, lastFalseTap: 0 });
+    this.claim = null; this.result = null; this.passes = 0; this.paused = false;
+    this.taken.clear();
+    this.deal = this.makeCards(this.order.length);
+    this.phase = 'pick';
+    this.deadline = Date.now() + TIMING.pick;
+    this.main = setTimeout(() => this.allPicked(), TIMING.pick);
+    for (const pid of this.order) { const p = this.find(pid); if (this.auto(p)) this.botPicks(p); }
+    this.changed();
+  }
+
+  private picksOf(pid: string) { return [...this.taken.values()].filter((x) => x === pid).length; }
+
+  pick(pid: string, index: number) {
+    if (this.phase !== 'pick' || !this.order.includes(pid)) return;
+    if (!Number.isInteger(index) || index < 0 || index >= this.deal.length) return;
+    if (this.taken.has(index) || this.picksOf(pid) >= this.settings.cardsEach) return;
+    this.taken.set(index, pid);
+    if (this.taken.size === this.deal.length) this.allPicked(); else this.changed();
+  }
+
+  private botPicks(p: Player) {
+    if (!this.order.includes(p.id)) return;
+    this.later(between(500, 1400), () => {
+      if (this.phase !== 'pick' || !this.auto(p) || this.picksOf(p.id) >= this.settings.cardsEach) return;
+      const free = this.deal.map((_, i) => i).filter((i) => !this.taken.has(i));
+      if (free.length) this.pick(p.id, free[randomInt(free.length)]);
+      if (this.phase === 'pick') this.botPicks(p);
+    });
+  }
+
+  /** Chits open together once all are picked. Nobody may start with a full set. */
+  private allPicked() {
+    this.clearTimers();
+    const k = this.settings.cardsEach;
+    for (let tries = 0; tries < 500; tries++) {
+      const cards = shuffle(this.deal);
+      this.order.forEach((pid, i) => { this.find(pid).hand = cards.slice(i * k, (i + 1) * k); });
+      if (!this.order.some((pid) => this.fullSet(this.find(pid)))) break;
+    }
+    this.phase = 'open';
+    this.deadline = Date.now() + TIMING.open;
+    this.main = setTimeout(() => {
+      this.phase = 'play';
+      this.turnIdx = (this.round - 1) % this.order.length; // a new person starts each round
+      this.beginTurn();
+      this.changed();
+    }, TIMING.open);
+    this.changed();
+  }
+
+  private groups(p: Player) {
+    const m = new Map<string, Card[]>();
+    for (const c of p.hand) m.set(c.group, [...(m.get(c.group) ?? []), c]);
+    return m;
+  }
+  private fullSet(p: Player): Card[] | null {
+    for (const cards of this.groups(p).values()) if (cards.length >= this.settings.cardsEach) return cards;
+    return null;
+  }
+
+  // ---- passing, one player at a time ----
+
+  private beginTurn() {
+    clearTimeout(this.main);
+    if (this.phase !== 'play') return;
+    if (!this.humans.length) { this.paused = true; return; }
+    const p = this.find(this.order[this.turnIdx]);
+    const total = this.settings.turnSeconds * 1000;
+    this.deadline = Date.now() + total;
+
+    if (this.claim?.taps.has(p.id)) {
+      // Silent mode: someone who has already tapped just lets chits go past.
+      this.main = setTimeout(() => this.autoPass(p), between(600, 1400));
+    } else if (this.auto(p)) {
+      this.main = setTimeout(() => {
+        if (!this.claim && this.fullSet(p)) this.tap(p.id, { seen: false, reactionMs: 0 });
+        else this.move(p, this.botChoice(p));
+      }, between(900, 2200));
+    } else {
+      this.main = setTimeout(() => this.autoPass(p), total + TIMING.turnGrace);
+    }
+  }
+
+  /** Out of time: a random chit goes, but never one from a finished set if there's a spare. */
+  private autoPass(p: Player) {
+    const set = this.fullSet(p);
+    if (this.claim?.taps.has(p.id) && p.hand.length <= this.settings.cardsEach) return this.move(p, null);
+    const spare = set ? p.hand.filter((c) => !set.includes(c)) : p.hand;
+    const from = spare.length ? spare : p.hand;
+    this.move(p, from.length ? from[randomInt(from.length)] : null);
+  }
+
+  private botChoice(p: Player): Card | null {
+    if (!p.hand.length) return null;
+    const groups = shuffle([...this.groups(p).values()]).sort((a, b) => b.length - a.length);
+    // Now and then a bot changes its mind, so it doesn't sit on the same chits forever.
+    const wavers = groups.length > 1 && groups[0].length < this.settings.cardsEach - 1 && randomInt(100) < 15;
+    const keep = groups[wavers ? 1 : 0];
+    const spare = p.hand.filter((c) => !keep.includes(c));
+    const from = spare.length ? spare : p.hand;
+    return from[randomInt(from.length)];
+  }
+
+  pass(pid: string, cardId: string) {
+    if (this.phase !== 'play' || this.order[this.turnIdx] !== pid || this.claim?.taps.has(pid)) return;
+    const p = this.find(pid);
+    const card = p.hand.find((c) => c.id === cardId);
+    if (card) this.move(p, card);
+  }
+
+  private move(p: Player, card: Card | null) {
+    this.turnIdx = (this.turnIdx + 1) % this.order.length;
+    const next = this.find(this.order[this.turnIdx]);
+    p.newCardId = null;
+    if (card) {
+      p.hand = p.hand.filter((c) => c !== card);
+      next.hand.push(card);
+      next.newCardId = card.id;
+      this.passes++;
+      this.emit({ type: 'passed', from: p.id, to: next.id });
+    }
+    this.beginTurn();
+    this.changed();
+  }
+
+  // ---- bingo ----
+
+  /**
+   * `seen`: the alert was on this player's screen when they tapped.
+   * `reactionMs`: how long it had been there, by their own clock, so that a slow
+   * connection costs nothing. It is checked against what the server saw.
+   */
+  tap(pid: string, info: { seen?: unknown; reactionMs?: unknown }) {
+    if ((this.phase !== 'play' && this.phase !== 'bingo') || !this.order.includes(pid)) return;
+    if (this.claim?.taps.has(pid)) return;
+    const p = this.find(pid);
+    const now = Date.now();
+    const set = this.fullSet(p);
+
+    if (!this.claim) {
+      if (!set) return this.falseTap(p, now);
+      const windowMs = this.settings.silent ? TIMING.silentWindow : TIMING.bingoWindow;
+      this.claim = { byId: pid, at: now, until: now + windowMs, cards: set.slice(0, this.settings.cardsEach), taps: new Map([[pid, 0]]) };
+      p.bingos++;
+      this.later(windowMs, () => this.finishRound());
+      if (!this.settings.silent) { clearTimeout(this.main); this.phase = 'bingo'; }
+      else if (this.order[this.turnIdx] === pid) this.beginTurn();
+      for (const other of this.order.map((x) => this.find(x))) if (other !== p && this.auto(other)) this.botTap(other);
+      return this.changed();
+    }
+
+    // Tapped before the alert reached them: a guess, not a reaction.
+    if (!this.settings.silent && !info.seen && !set) return this.falseTap(p, now);
+    const elapsed = now - this.claim.at;
+    const reported = info.seen && Number.isFinite(info.reactionMs) ? (info.reactionMs as number) : elapsed;
+    const time = Math.max(80, Math.min(elapsed, Math.max(reported, elapsed - p.rtt - 250)));
+    this.claim.taps.set(pid, time);
+    if (!this.auto(p)) p.reactions.push(time);
+    if (this.claim.taps.size === this.order.length) this.finishRound(); else this.changed();
+  }
+
+  private falseTap(p: Player, now: number) {
+    if (now - p.lastFalseTap < TIMING.falseTapCooldown) return;
+    p.lastFalseTap = now;
+    p.penalty += FALSE_TAP_PENALTY;
+    p.score -= FALSE_TAP_PENALTY;
+    p.falseTaps++;
+    this.emit({ type: 'falseTap', playerId: p.id });
+    this.changed();
+  }
+
+  private botTap(p: Player) {
+    const [lo, hi] = this.settings.silent ? [4000, 12000] : [1200, 3800];
+    this.later(between(lo, hi), () => { if (this.claim && this.auto(p)) this.tap(p.id, { seen: true }); });
+  }
+
+  private finishRound() {
+    if (!this.claim) return;
+    this.clearTimers();
+    const { taps, byId, cards } = this.claim;
+    const n = this.order.length;
+    const ranked = [...taps].sort((a, b) => (a[0] === byId ? -1 : b[0] === byId ? 1 : a[1] - b[1])).map(([pid]) => pid);
+    const points = new Map(ranked.map((pid, i) => [pid, (n - i) * 100]));
+    for (const [pid, pts] of points) this.find(pid).score += pts;
+    const missed = this.order.filter((pid) => !taps.has(pid));
+    (missed.length ? missed : ranked.slice(-1)).forEach((pid) => this.find(pid).lasts++);
+
+    const rows = [...ranked, ...missed].map((pid) => {
+      const p = this.find(pid);
+      return { playerId: pid, name: p.name, points: points.get(pid) ?? 0, penalty: p.penalty, timeMs: taps.get(pid) ?? null, score: p.score };
+    });
+    const s = this.settings;
+    this.result = {
+      winnerId: byId, winnerName: this.find(byId).name, setName: cards[0].groupName,
+      cards: cards.map((c) => c.word), passes: this.passes, rows,
+      isLast: s.endBy === 'rounds' ? this.round >= s.rounds : rows.some((r) => r.score >= s.targetScore),
+    };
+    this.claim = null;
+    this.phase = 'roundEnd';
+    this.players.filter((p) => p.left).forEach((p) => this.drop(p));
+    this.changed();
+  }
+
+  private finishGame() {
+    this.clearTimers();
+    this.claim = null; this.paused = false;
+    this.players.filter((p) => p.left).forEach((p) => this.drop(p));
+    const sorted = [...this.players].sort((a, b) => b.score - a.score);
+    const most = (title: string, value: (p: Player) => number, detail: (v: number) => string): Award[] => {
+      const top = Math.max(0, ...this.players.map(value));
+      const who = this.players.filter((p) => value(p) === top);
+      return top > 0 && who.length <= 2 ? [{ title, name: who.map((p) => p.name).join(' and '), detail: detail(top) }] : [];
+    };
+    const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+    const quick = this.players.filter((p) => p.reactions.length)
+      .map((p) => ({ p, avg: p.reactions.reduce((a, b) => a + b, 0) / p.reactions.length }))
+      .sort((a, b) => a.avg - b.avg)[0];
+    this.final = {
+      standings: sorted.map((p) => ({
+        playerId: p.id, name: p.name, score: p.score, place: 1 + sorted.filter((q) => q.score > p.score).length,
+      })),
+      awards: [
+        ...most('Set collector', (p) => p.bingos, (v) => `Called bingo ${times(v)}`),
+        ...(quick ? [{ title: 'Fastest hand', name: quick.p.name, detail: `${(quick.avg / 1000).toFixed(2)}s average tap` }] : []),
+        ...most('Always last', (p) => p.lasts, (v) => `Last to tap ${times(v)}`),
+        ...most('Too excited', (p) => p.falseTaps, (v) => `Tapped too early ${times(v)}`),
+      ],
+      roundsPlayed: this.phase === 'roundEnd' ? this.round : this.round - 1,
+    };
+    this.phase = 'gameEnd';
+    this.changed();
+  }
+
+  react(pid: string, emoji: string) {
+    if (REACTIONS.includes(emoji)) this.emit({ type: 'reaction', playerId: this.find(pid).id, emoji });
+  }
+
+  destroy() {
+    this.clearTimers();
+    this.graces.forEach((t) => clearTimeout(t));
+  }
+
+  // ---- what one player is allowed to see ----
+
+  view(pid: string): RoomView {
+    const me = this.find(pid);
+    const left = Math.max(0, this.deadline - Date.now());
+    const s = this.settings;
+    return {
+      code: this.code, phase: this.phase, meId: pid, hostId: this.hostId,
+      players: this.players.map((p) => ({
+        id: p.id, name: p.name, isBot: p.isBot, connected: p.connected, score: p.score, seat: p.seat,
+        inRound: this.order.includes(p.id),
+        cardCount: this.phase === 'pick' ? this.picksOf(p.id) : p.hand.length,
+      })),
+      settings: s, decks: this.decks, startProblem: this.idle ? this.startProblem() : null,
+      round: this.round, order: this.order, categories: this.categories, passes: this.passes,
+      turn: this.phase === 'play' ? {
+        playerId: this.order[this.turnIdx], nextId: this.order[(this.turnIdx + 1) % this.order.length],
+        msLeft: left, totalMs: s.turnSeconds * 1000,
+      } : null,
+      hand: me.hand.map((c) => ({
+        id: c.id, word: c.word, ...(s.mode === 'multi' && s.showCategory ? { category: c.groupName } : {}),
+      })),
+      newCardId: me.newCardId,
+      pick: this.phase === 'pick'
+        ? { total: this.deal.length, taken: [...this.taken].map(([i, by]) => ({ i, by })), mine: this.picksOf(pid), msLeft: left } : null,
+      openMsLeft: this.phase === 'open' ? left : null,
+      claim: this.claim ? {
+        byId: this.claim.byId, tapped: [...this.claim.taps.keys()], msLeft: Math.max(0, this.claim.until - Date.now()),
+      } : null,
+      result: this.phase === 'roundEnd' ? this.result : null,
+      final: this.final,
+    };
+  }
+}

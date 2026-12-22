@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict';
+import { mock, test, beforeEach, afterEach } from 'node:test';
+import { BUILT_IN_DECKS } from '../server/decks.ts';
+import { Room, TIMING } from '../server/room.ts';
+import type { Settings } from '../shared/types.ts';
+
+beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 }));
+afterEach(() => mock.timers.reset());
+const tick = (ms: number) => { for (let i = 0; i < ms; i += 100) mock.timers.tick(100); };
+
+function game(n = 5, settings: Partial<Settings> = {}) {
+  const room = new Room('TEST', () => {}, () => {});
+  const ps = Array.from({ length: n }, (_, i) => room.join('P' + i));
+  room.changeSettings(ps[0].id, settings);
+  // Listed the way they sit, which is the way chits travel. The host is always first.
+  return { room, ps: [...ps].sort((a, b) => a.seat - b.seat), host: ps[0].id, joined: ps };
+}
+function toPlay(room: Room, host: string) {
+  room.start(host);
+  tick(TIMING.pick + TIMING.open);
+  assert.equal(room.phase, 'play');
+}
+/** Swap cards between hands until this player holds a full set, keeping hand sizes. */
+function giveSet(room: Room, pid: string) {
+  const k = room.settings.cardsEach;
+  const p = room.players.find((x) => x.id === pid)!;
+  const group = p.hand[0].group;
+  for (const o of room.players) if (o !== p) for (const c of [...o.hand]) {
+    if (c.group !== group || p.hand.filter((x) => x.group === group).length >= k) continue;
+    const out = p.hand.find((x) => x.group !== group)!;
+    p.hand[p.hand.indexOf(out)] = c; o.hand[o.hand.indexOf(c)] = out;
+  }
+}
+
+test('no word is in two ready-made packs, and every pack can serve 8 players', () => {
+  const words = BUILT_IN_DECKS.flatMap((d) => d.words.map((w) => w.toLowerCase()));
+  assert.equal(new Set(words).size, words.length);
+  assert.ok(BUILT_IN_DECKS.every((d) => d.words.length >= 8));
+  assert.ok(BUILT_IN_DECKS.length >= 8);
+});
+
+test('one category: 5 players, 4 chits each, 5 words with 4 copies', () => {
+  for (let i = 0; i < 30; i++) {
+    const { room, host } = game();
+    toPlay(room, host);
+    const all = room.players.flatMap((p) => p.hand);
+    assert.equal(all.length, 20);
+    const counts = new Map<string, number>();
+    all.forEach((c) => counts.set(c.word, (counts.get(c.word) ?? 0) + 1));
+    assert.deepEqual([...counts.values()], [4, 4, 4, 4, 4]);
+    for (const p of room.players) { assert.equal(p.hand.length, 4); assert.ok(new Set(p.hand.map((c) => c.group)).size > 1); }
+  }
+});
+
+test('many categories: one category per player, 4 different words from each', () => {
+  const { room, host } = game(5, { mode: 'multi' });
+  toPlay(room, host);
+  const all = room.players.flatMap((p) => p.hand);
+  assert.equal(new Set(all.map((c) => c.word)).size, 20);
+  const groups = new Set(all.map((c) => c.group));
+  assert.equal(groups.size, 5);
+  for (const g of groups) assert.equal(all.filter((c) => c.group === g).length, 4);
+  assert.equal(room.view(host).hand[0].category, undefined, 'category stays hidden unless the hint is on');
+});
+
+test('start is blocked with a clear reason', () => {
+  const two = game(2);
+  assert.throws(() => two.room.start(two.host), /1 more player/);
+  const six = game(6, { mode: 'multi' });
+  assert.throws(() => six.room.start(six.host), /Choose 1 more/);
+});
+
+test('passing goes one at a time to the next player, and times out after 5 seconds', () => {
+  const { room, ps, host } = game();
+  toPlay(room, host);
+  room.pass(ps[1].id, ps[1].hand[0].id); // not their turn
+  assert.equal(ps[1].hand.length, 4);
+  const card = ps[0].hand[0];
+  room.pass(ps[0].id, card.id);
+  assert.equal(ps[0].hand.length, 3);
+  assert.equal(ps[1].hand.at(-1), card);
+  assert.equal(room.view(host).turn!.playerId, ps[1].id);
+  tick(4900); assert.equal(room.view(host).turn!.playerId, ps[1].id);
+  tick(600); assert.equal(room.view(host).turn!.playerId, ps[2].id);
+  assert.equal(ps[1].hand.length, 4);
+});
+
+test('nobody is sent anyone else\'s chits', () => {
+  const { room, ps, host } = game();
+  toPlay(room, host);
+  const seen = JSON.stringify({ ...room.view(ps[0].id), hand: [] });
+  for (const c of ps[1].hand) assert.ok(!seen.includes(c.id));
+});
+
+test('bingo scores 500, 400, 300, 200 and 0 for not tapping; slow internet is not punished', () => {
+  const { room, ps, host } = game();
+  toPlay(room, host);
+  room.tap(ps[3].id, {});                      // no set yet
+  assert.equal(ps[3].score, -50);
+  giveSet(room, ps[2].id);
+  room.tap(ps[2].id, {});
+  assert.equal(room.phase, 'bingo');
+  ps[0].rtt = 600;                             // arrives second but reacted first
+  tick(700); room.tap(ps[1].id, { seen: true, reactionMs: 690 });
+  tick(200); room.tap(ps[0].id, { seen: true, reactionMs: 400 });
+  tick(300); room.tap(ps[3].id, { seen: true, reactionMs: 1 }); // impossible claim is capped
+  tick(TIMING.bingoWindow);
+  assert.equal(room.phase, 'roundEnd');
+  assert.deepEqual(ps.map((p) => p.score), [400, 300, 500, 150, 0]);
+});
+
+test('silent mode keeps passing after bingo and shows only who has tapped', () => {
+  const { room, ps, host } = game(4, { silent: true });
+  toPlay(room, host);
+  giveSet(room, ps[0].id);
+  room.tap(ps[0].id, {});
+  assert.equal(room.phase, 'play');
+  assert.deepEqual(room.view(ps[1].id).claim!.tapped, [ps[0].id]);
+  tick(7000);
+  assert.ok(room.view(host).passes > 0);
+  ps.slice(1).forEach((p) => room.tap(p.id, { seen: true, reactionMs: 5000 }));
+  assert.equal(room.phase, 'roundEnd');
+  assert.equal(room.view(host).result!.cards.length, 4);
+});
+
+test('when the host leaves, the next person who joined becomes host', () => {
+  const { room, joined: ps, host } = game();
+  room.leave(host);
+  assert.equal(room.hostId, ps[1].id);
+  toPlay(room, ps[1].id);
+  room.disconnected(ps[1].id);
+  tick(5000); room.rejoin(ps[1].token);
+  tick(20000); assert.equal(room.hostId, ps[1].id, 'a quick reconnect keeps the host');
+  room.disconnected(ps[1].id);
+  tick(TIMING.hostGrace + 100); assert.equal(room.hostId, ps[2].id);
+});
+
+test('a host sharing the invite in another app for two minutes stays host', () => {
+  const room = new Room('TEST', () => {}, () => {});
+  const a = room.join('A');
+  room.disconnected(a.id);
+  tick(60_000); room.join('B');
+  tick(60_000); room.rejoin(a.token);
+  assert.equal(room.hostId, a.id);
+});
+
+test('everyone gets a chair of their own, spread out, and keeps it', () => {
+  const { room, joined } = game(8);
+  assert.deepEqual(joined.map((p) => p.seat), [0, 4, 2, 6, 1, 5, 3, 7]);
+  assert.throws(() => room.join('Ninth'), /full/);
+  room.leave(joined[2].id);
+  assert.equal(room.join('Late').seat, 2);
+});
+
+test('arriving while chits are being grabbed deals you into that round; later, you watch until the next', () => {
+  const { room, host } = game(4);
+  room.start(host);
+  tick(1000);
+  const early = room.join('Early');
+  assert.equal(room.view(early.id).pick!.total, 20);
+  tick(TIMING.pick + TIMING.open);
+  assert.equal(room.phase, 'play');
+  assert.equal(early.hand.length, 4);
+  assert.deepEqual(room.view(host).order, [...room.players].sort((a, b) => a.seat - b.seat).map((p) => p.id));
+  const late = room.join('Late');
+  const seen = room.view(late.id);
+  assert.equal(seen.hand.length, 0);
+  assert.ok(seen.players.find((p) => p.id === late.id)!.seat >= 0);
+  assert.ok(!seen.order.includes(late.id));
+});
+
+test('a dropped player is covered by the computer and can come back', () => {
+  const { room, ps, host } = game();
+  toPlay(room, host);
+  room.disconnected(ps[0].id);
+  tick(2500);
+  assert.notEqual(room.view(ps[1].id).turn!.playerId, ps[0].id);
+  assert.equal(room.rejoin(ps[0].token), ps[0]);
+  room.leave(ps[3].id);
+  giveSet(room, ps[1].id);
+  room.tap(ps[1].id, {});
+  tick(TIMING.bingoWindow);
+  assert.equal(room.phase, 'roundEnd');
+  assert.ok(!room.players.includes(ps[3]));
+});
+
+test('custom decks: cleaned up, checked, and only the host can add them', () => {
+  const { room, ps, host } = game();
+  assert.throws(() => room.saveDeck(ps[1].id, { name: 'x', words: ['a', 'b', 'c'] }), /host/);
+  assert.throws(() => room.saveDeck(host, { name: 'x', words: ['a', 'A ', ''] }), /at least 3/);
+  const deckId = room.saveDeck(host, { name: 'Friends', words: ['Riya', 'riya', 'Aman', 'Zoya', 'Dev', 'Isha'] });
+  room.changeSettings(host, { deckId });
+  toPlay(room, host);
+  assert.equal(new Set(ps.flatMap((p) => p.hand.map((c) => c.word))).size, 5);
+});
+
+for (const mode of ['single', 'multi'] as const) for (const silent of [false, true]) {
+  test(`a whole game finishes, with no chit lost (${mode}, silent ${silent})`, () => {
+    const room = new Room('BOTS', () => {}, () => {});
+    const me = room.join('Me');
+    for (let i = 0; i < 3; i++) room.addBot(me.id);
+    room.changeSettings(me.id, { mode, silent, rounds: 3 });
+    room.start(me.id);
+    for (let guard = 0; room.phase !== 'gameEnd' && guard < 5000; guard++) {
+      tick(1000);
+      if (room.phase === 'play') assert.equal(room.players.reduce((s, p) => s + p.hand.length, 0), 16);
+      if (room.phase === 'roundEnd') room.next(me.id);
+    }
+    assert.equal(room.phase, 'gameEnd');
+    assert.equal(room.view(me.id).final!.roundsPlayed, 3);
+  });
+}
