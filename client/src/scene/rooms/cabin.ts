@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, planks, rug, FLAT } from '../kit.ts';
-import { type BuildRoom, cushion, eachSeat, falling, floor, gradient, halo, lamp, mug, onTable, shadows, view } from './common.ts';
+import { against, air, ceiling, doorway, floorLamp, lights, picture, sofa, type BuildRoom, cushion, eachSeat, falling, floor, gradient, halo, lamp, mug, onTable, view } from './common.ts';
 
 /** Log walls, a stone fireplace, a dog asleep in front of it. */
 export const cabin: BuildRoom = (g) => {
@@ -11,7 +11,7 @@ export const cabin: BuildRoom = (g) => {
     { r: 0.72, fill: '#e7d3b0' }, { r: 0.69, fill: '#7d2c28', motif: 'zig', n: 26, ink: '#d99b4a' }, { r: 0.55, fill: '#5e211f' }]), undefined), { p: [0, 0.012, 0], r: FLAT }, { clear: true, round: true });
 
   // log walls
-  const log = (len: number, p: [number, number, number], ry: number) => k.cyl(0.19, 0.19, len, '#9c6a40', { p, r: [0, ry, Math.PI / 2], vary: 0.07 }, 12);
+  const log = (len: number, p: [number, number, number], ry: number) => k.cyl(0.19, 0.19, len, '#a8764a', { p, r: [0, ry, Math.PI / 2], vary: 0.07 }, 12);
   for (let i = 0; i < 14; i++) {
     const y = 0.17 + i * 0.345;
     const inWindow = y > 1.05 && y < 2.95;
@@ -19,7 +19,49 @@ export const cabin: BuildRoom = (g) => {
     else { log(6.6, [-3.1, y, -4.6], 0); log(1.5, [5.75, y, -4.6], 0); }
     log(16, [-6.2, y, 3], Math.PI / 2); log(16, [6.2, y, 3], Math.PI / 2);
   }
-  for (const x of [-4.2, 0, 4.2]) k.box(0.3, 0.34, 2.6, '#6b4426', { p: [x, 4.55, -3.4] });
+  k.side = 'top';
+  for (const x of [-4.2, -1.4, 1.4, 4.2]) k.box(0.28, 0.32, 11, '#7a4f2e', { p: [x, 4.6, 0.8] });
+  k.side = null;
+  ceiling(g, paint(512, 512, planks('#8f6238', '#3b2113', 9, 21), [3, 2.6]));
+
+  // the way in: a door with a wreath, a deep sofa, a tall clock
+  against(g, k, 's', (wall) => {
+    for (let i = 0; i < 14; i++) { const y = 0.17 + i * 0.345; if (y < 2.4) for (const s of [-1, 1]) k.cyl(0.19, 0.19, 5.7, '#a8764a', { p: [s * 3.5, y, 0], r: [0, 0, Math.PI / 2], vary: 0.07 }, 10); else k.cyl(0.19, 0.19, 12.6, '#a8764a', { p: [0, y, 0], r: [0, 0, Math.PI / 2], vary: 0.07 }, 10); }
+    k.at({ p: [0, 0, 0.12] }, () => { doorway(k, '#5f7a63', '#6b4326'); for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.283; k.ball(0.062, '#3d5b3c', { p: [Math.cos(a) * 0.22, 1.75 + Math.sin(a) * 0.22, 0.14], vary: 0.12 }, 6); if (i % 4 === 0) k.ball(0.032, '#c43a31', { p: [Math.cos(a) * 0.22, 1.75 + Math.sin(a) * 0.22, 0.2] }, 6); } k.soft(1.3, 0.03, 0.7, 0.012, '#7a5a3a', { p: [0, 0.02, 0.55] }); });
+    sofa(k, 2.9, '#7c4a3a', ['#e4d6bc', '#36594f', '#d99b4a', '#a63f36'], { p: [-3.35, 0, 0.3] });
+    k.soft(0.95, 0.06, 1.0, 0.03, '#d9c7a3', { p: [-2.5, 0.62, 0.86], r: [0.08, 0, 0] }); for (let i = 0; i < 4; i++) k.box(0.96, 0.064, 0.05, '#a63f36', { p: [-2.5, 0.622 - (i - 1.5) * 0.02, 0.58 + i * 0.2], r: [0.08, 0, 0] });
+    picture(wall, k, -4.1, 2.35, 0.7, 0.9, '#5b3820', (c, w, h) => { c.fillStyle = '#dfe6e0'; c.fillRect(0, 0, w, h); c.fillStyle = '#4b6b62'; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(w * (0.1 + i * 0.2), h * 0.25 + (i % 2) * 24); c.lineTo(w * (0.24 + i * 0.2), h * 0.85); c.lineTo(w * (-0.04 + i * 0.2), h * 0.85); c.fill(); } }, 0.02, 0.22);
+    picture(wall, k, -2.8, 2.45, 1.1, 0.75, '#5b3820', (c, w, h) => { c.fillStyle = gradient(c, h, [[0, '#f0c98a'], [1, '#c77a4e']]); c.fillRect(0, 0, w, h); c.fillStyle = '#5a4a58'; c.beginPath(); c.moveTo(0, h); c.lineTo(w * 0.3, h * 0.4); c.lineTo(w * 0.55, h * 0.75); c.lineTo(w * 0.75, h * 0.5); c.lineTo(w, h); c.fill(); }, -0.015, 0.22);
+    k.at({ p: [2.0, 0, 0.42] }, () => { // clock
+      k.soft(0.55, 2.2, 0.36, 0.04, '#6b3f24', { p: [0, 1.1, 0] }); k.soft(0.66, 0.16, 0.44, 0.04, '#5b3820', { p: [0, 0.08, 0] }); k.soft(0.68, 0.14, 0.44, 0.04, '#5b3820', { p: [0, 2.22, 0] }); k.cyl(0.21, 0.21, 0.03, '#f4ead2', { p: [0, 1.82, 0.19], r: [Math.PI / 2, 0, 0] }, 24); k.box(0.016, 0.14, 0.01, '#2d2320', { p: [0, 1.88, 0.21] }); k.box(0.1, 0.016, 0.01, '#2d2320', { p: [0.045, 1.82, 0.21] }); k.box(0.3, 0.95, 0.02, '#2d2320', { p: [0, 0.98, 0.18] }); k.cyl(0.085, 0.085, 0.02, '#d9a441', { p: [0.03, 0.72, 0.2], r: [Math.PI / 2, 0, 0] }, 16); k.cyl(0.008, 0.008, 0.62, '#d9a441', { p: [0.015, 1.05, 0.2], r: [0, 0, -0.04] }, 5);
+    });
+    for (const [x, r] of [[3.0, 0.09], [3.2, 0.05]]) k.soft(0.1, 2.1, 0.03, 0.014, '#c43a31', { p: [x, 1.05, 0.34], r: [-0.08, 0, r] }); // skis
+    for (const [x, c] of [[1.15, '#5b4636'], [1.38, '#5b4636']] as const) { k.soft(0.15, 0.3, 0.17, 0.05, c, { p: [x, 0.15, 0.5] }); k.soft(0.15, 0.11, 0.32, 0.05, c, { p: [x, 0.06, 0.58] }); }
+  });
+  // fir tree and presents in the corner
+  k.at({ p: [4.75, 0, 4.6] }, () => {
+    k.cyl(0.09, 0.12, 0.5, '#5b3a22', { p: [0, 0.25, 0] }, 8); k.cyl(0.26, 0.2, 0.3, '#a63f36', { p: [0, 0.15, 0] }, 14);
+    for (let l = 0; l < 6; l++) { const r = 1.02 - l * 0.155, y = 0.62 + l * 0.42; k.add(new THREE.ConeGeometry(r, 0.72, 14), '#2f5b43', { p: [0, y, 0], r: [0, l, 0], vary: 0.06 }); for (let i = 0; i < 9 - l; i++) { const a = (i / (9 - l)) * 6.283 + l * 0.7, q: [number, number, number] = [Math.sin(a) * r * 0.9, y - 0.27, Math.cos(a) * r * 0.9]; if (i % 2) k.ball(0.06, ['#d3423a', '#e9b949', '#dfe6ea'][(i + l) % 3], { p: q }, 9); else k.bulb(0.034, ['#ffd98a', '#ffb0a0', '#fff1c9'][(i + l) % 3], q); } }
+    k.glow(new THREE.OctahedronGeometry(0.15), '#ffe08a', { p: [0, 3.22, 0], s: [1, 1.3, 0.5] });
+    for (const [x, z, w, h, c, r] of [[-0.75, -0.55, 0.42, 0.3, '#d3423a', '#f1e4c8'], [-1.05, 0.05, 0.32, 0.38, '#f1e4c8', '#36594f'], [-0.35, -0.95, 0.36, 0.24, '#36594f', '#e9b949']] as const) { k.soft(w, h, w, 0.015, c, { p: [x, h / 2, z], r: [0, x * 2, 0] }); k.box(w + 0.01, h + 0.01, 0.06, r, { p: [x, h / 2, z], r: [0, x * 2, 0] }); k.box(0.06, h + 0.01, w + 0.01, r, { p: [x, h / 2, z], r: [0, x * 2, 0] }); k.ball(0.055, r, { p: [x, h + 0.03, z], s: [1.7, 0.8, 1] }, 8); }
+  });
+  halo(g, '#ffd08a', 3.6, [4.6, 1.7, 4.4], 0.28);
+  // reading corner by a second window
+  against(g, k, 'w', (wall) => {
+    view(wall, 1.7, 1.7, [-2.1, 2.05, 0.2], (c, w, h) => { c.fillStyle = gradient(c, h, [[0, '#1a2f52'], [1, '#6f94b4']]); c.fillRect(0, 0, w, h); c.fillStyle = '#e8f1f6'; for (let i = 0; i < 60; i++) c.fillRect(rnd() * w, rnd() * h, 3, 3); c.fillStyle = '#27494a'; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(w * i * 0.2, h * 0.45 + (i % 3) * 20); c.lineTo(w * (i * 0.2 + 0.14), h); c.lineTo(w * (i * 0.2 - 0.14), h); c.fill(); } });
+    for (const x of [-2.98, -2.1, -1.22]) k.box(0.1, 1.86, 0.16, '#5b3820', { p: [x, 2.05, 0.26] }); for (const y of [1.17, 2.05, 2.93]) k.box(1.86, 0.1, 0.16, '#5b3820', { p: [-2.1, y, 0.26] });
+    k.at({ p: [-2.3, 0, 1.0], r: [0, 0.35, 0] }, () => { sofa(k, 1.15, '#36594f', ['#e4d6bc'], { p: [0, 0, -0.45] }); });
+    k.cyl(0.26, 0.26, 0.04, '#7d5130', { p: [-3.35, 0.55, 0.75] }, 18); k.cyl(0.035, 0.05, 0.54, '#5b3820', { p: [-3.35, 0.27, 0.75] }, 8); k.books([-3.48, 0.57, 0.75], 0.24);
+  });
+  floorLamp(g, k, [-5.35, 0, 1.75], '#ffd9a0');
+  lamp(g, '#ffcf95', 9, [-4.7, 1.9, 2.4], 7); lamp(g, '#ffd9a8', 10, [3.6, 2.6, 4.0], 8);
+  against(g, k, 'e', (wall) => {
+    picture(wall, k, 1.1, 2.2, 1.5, 1.0, '#5b3820', (c, w, h) => { c.fillStyle = '#f0e4c8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8c6a48'; c.lineWidth = 2; for (let r = 1; r < 7; r++) { c.beginPath(); for (let a = 0; a < 6.4; a += 0.2) c.lineTo(w * 0.52 + Math.cos(a) * r * 17 * (1 + Math.sin(a * 3) * 0.16), h * 0.5 + Math.sin(a) * r * 11 * (1 + Math.cos(a * 2) * 0.13)); c.stroke(); } c.fillStyle = '#c43a31'; c.beginPath(); c.arc(w * 0.6, h * 0.4, 6, 0, 7); c.fill(); }, 0, 0.22);
+    k.soft(1.7, 0.85, 0.5, 0.04, '#7d5130', { p: [1.1, 0.43, 0.5] }); for (const x of [0.68, 1.52]) for (const y of [0.25, 0.6]) { k.soft(0.74, 0.3, 0.03, 0.01, '#94643c', { p: [x, y, 0.76] }); k.ball(0.028, '#2d2320', { p: [x, y, 0.79] }, 7); }
+    k.at({ p: [1.5, 0.86, 0.5] }, () => { k.soft(0.5, 0.26, 0.24, 0.05, '#b5463b', { p: [0, 0.14, 0] }); k.cyl(0.085, 0.085, 0.02, '#2d2320', { p: [-0.12, 0.14, 0.125], r: [Math.PI / 2, 0, 0] }); k.box(0.16, 0.1, 0.02, '#f4ead2', { p: [0.12, 0.17, 0.12] }); }); k.plant([0.7, 0.86, 0.5], 0.6, '#e4d6bc', '#4b7a4c', 12, 0.8);
+  });
+  lights(g, k, [-6, 4.2, 5.8], [0, 4.3, 5.9], 0.5, 14); lights(g, k, [0, 4.3, 5.9], [6, 4.2, 5.8], 0.5, 14);
+  const cozy = air(g, 0.757, [0, 2, 3, 5, 6]);
 
   // window with a snowy night outside
   view(g, 4.9, 2.1, [2.65, 1.98, -4.85], (c, w, h) => {
@@ -108,14 +150,13 @@ export const cabin: BuildRoom = (g) => {
   // hanging lantern over the table
   k.cyl(0.012, 0.012, 1.5, '#2d2320', { p: [0, 3.8, -0.4] }, 6); k.cyl(0.05, 0.3, 0.2, '#2f3b39', { p: [0, 3.02, -0.4] }, 18); k.bulb(0.1, '#ffe2a6', [0, 2.9, -0.4]);
   halo(g, '#ffce85', 1.7, [0, 2.88, -0.35], 0.5);
-  shadows(g);
   k.finish();
 
   return {
-    tableHeight: 0.757, seatHeight: 0.53, floor: false, background: '#2a1a12', door: [[5.3, 1.2], [3.2, 0.4]],
-    key: { color: '#ffd7a0', power: 34, from: [0.4, 4.2, 0.6] }, sky: ['#ffdcb0', '#5a3420', 1.5],
+    tableHeight: 0.757, seatHeight: 0.53, floor: false, background: '#2a1a12', door: [[0, 5.4], [0, 3.2]], bounce: 0.95,
+    key: { color: '#ffe3bd', power: 40, from: [0.4, 4.2, 0.6] }, sky: ['#ffdcb0', '#7a5236', 1.25],
     tick(t) {
-      snow(t);
+      snow(t); cozy(t);
       flames.forEach((f, i) => f.scale.set(1 + Math.sin(t * 9 + i * 2) * 0.12, 0.85 + Math.sin(t * (11 + i) + i) * 0.22 + Math.sin(t * 23 + i * 5) * 0.08, 1));
       const f = 1 + Math.sin(t * 11) * 0.06 + Math.sin(t * 17.3) * 0.05;
       fire.intensity = 22 * f; glow.scale.setScalar(3.4 * (0.97 + f * 0.03));

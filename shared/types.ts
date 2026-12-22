@@ -6,17 +6,24 @@ export type Phase = 'lobby' | 'pick' | 'open' | 'play' | 'bingo' | 'roundEnd' | 
 export interface Deck {
   id: string;
   name: string;
+  /** Topic, for the ready-made ones. */
+  group?: string;
   words: string[];
   custom: boolean;
 }
 
-/** The five places to sit. The scenes are in client/src/scene/rooms. */
+/** The places to sit. The scenes are in client/src/scene/rooms. */
 export const ROOMS = [
-  { id: 'cabin', name: 'Snowed-in cabin', about: 'A fire, a sleeping dog, snow at the window' },
-  { id: 'baithak', name: 'Haveli baithak', about: 'Floor cushions, brass lamps, marigolds' },
-  { id: 'balcony', name: 'Monsoon balcony', about: 'Cane chairs, chai, rain over the city' },
-  { id: 'attic', name: 'Attic hideout', about: 'Bean bags, fairy lights, a big moon' },
-  { id: 'tatami', name: 'Winter tatami room', about: 'A warm kotatsu by a snowy garden' },
+  { id: 'cabin', name: 'Snowed-in cabin', about: 'A fire, a sleeping dog, snow at the window', outside: false },
+  { id: 'baithak', name: 'Haveli baithak', about: 'Floor cushions, brass lamps, marigolds', outside: false },
+  { id: 'hostel', name: 'Student bedroom', about: 'Unmade bed, posters, a laptop still on', outside: false },
+  { id: 'attic', name: 'Attic hideout', about: 'Bean bags, fairy lights, a big moon', outside: false },
+  { id: 'tatami', name: 'Winter tatami room', about: 'A warm kotatsu by a snowy garden', outside: false },
+  { id: 'balcony', name: 'Monsoon balcony', about: 'Cane chairs, chai, rain over the city', outside: true },
+  { id: 'sakura', name: 'Cherry blossom tree', about: 'A picnic under falling petals', outside: true },
+  { id: 'playground', name: 'Playground', about: 'Swings, a slide and a golden evening', outside: true },
+  { id: 'beach', name: 'Beach bonfire', about: 'Palms, waves and a sky full of stars', outside: true },
+  { id: 'rooftop', name: 'Kite rooftop', about: 'Kites over the old city at sunset', outside: true },
 ] as const;
 export type RoomId = (typeof ROOMS)[number]['id'];
 export const SEATS = 8;
@@ -51,6 +58,8 @@ export interface PlayerView {
   score: number;
   /** Which chair, 0 to 7, going clockwise round the table. */
   seat: number;
+  /** Which character, 0 to 7. Stays the same when they change seats. */
+  look: number;
   inRound: boolean;
   cardCount: number;
 }
@@ -90,7 +99,8 @@ export interface RoomView {
   hostId: string;
   players: PlayerView[];
   settings: Settings;
-  decks: Deck[];
+  /** The decks made in this room. The ready-made ones are in shared/decks.ts. */
+  customDecks: Deck[];
   /** Why the next round can't start, or null when it can. */
   startProblem: string | null;
   round: number;

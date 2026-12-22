@@ -102,19 +102,19 @@ export class Person {
   private nod = Math.random() * 9;
   gone = false;
 
-  constructor(readonly id: string, readonly seat: number, bot: boolean, private spot: THREE.Vector3, private pose: Pose, from: THREE.Vector3[] | null) {
-    const look = LOOKS[seat % LOOKS.length];
+  constructor(readonly id: string, public seat: number, lookIndex: number, bot: boolean, private spot: THREE.Vector3, private pose: Pose, from: THREE.Vector3[] | null) {
+    const look = LOOKS[lookIndex % LOOKS.length];
     const k = new Kit(this.body, 5, false);
     k.pill(0.185, 0.2, look.top, { p: [0, 0.27, 0], s: [1.08, 1, 0.88] });
     k.ball(0.2, look.top, { p: [0, 0.1, 0], s: [1.12, 0.75, 1] });
     if (bot) k.soft(0.2, 0.16, 0.04, 0.02, '#c9d3d8', { p: [0, 0.3, 0.155] });
     else { k.cyl(0.075, 0.085, 0.12, look.skin, { p: [0, 0.5, 0] }, 12); k.ring(0.085, 0.022, new THREE.Color(look.top).offsetHSL(0, 0, 0.13), { p: [0, 0.475, 0.005], r: [Math.PI / 2, 0, 0] }); }
     k.finish();
-    this.head = headMesh(look, bot, seat === 3 || seat === 7);
+    this.head = headMesh(look, bot, lookIndex === 3 || lookIndex === 7);
     this.head.position.y = 0.72;
     this.body.add(this.head);
 
-    const trousers = ['#3a3f55', '#5b4636', '#44503f', '#6a5a4c'][seat % 4];
+    const trousers = ['#3a3f55', '#5b4636', '#44503f', '#6a5a4c'][lookIndex % 4];
     const s = new Kit(this.sitting, 5, false);
     if (pose.floor) {
       for (const x of [-1, 1]) { s.pill(0.085, 0.3, trousers, { p: [x * 0.17, 0.03, 0.2], r: [0.15, x * -0.75, Math.PI / 2] }); s.ball(0.075, bot ? '#8a979d' : look.skin, { p: [x * -0.1, 0.0, 0.33], s: [1.2, 0.7, 0.8] }, 8); }
@@ -146,6 +146,11 @@ export class Person {
   }
   /** Get up and walk out. */
   exit(points: THREE.Vector3[]) { this.leaving = true; this.route([this.spot, ...points]); this.seated = 0; }
+
+  /** Get up and walk to another chair. */
+  moveTo(seat: number, spot: THREE.Vector3, points: THREE.Vector3[]) { this.seat = seat; this.route([this.root.position, ...points, spot]); this.spot = spot; this.seated = 0; }
+  /** While looking through their own eyes, a player doesn't see their own head. */
+  showBody(on: boolean) { this.body.visible = on; }
 
   get settled() { return this.seated >= 1; }
   push() { this.pushed = 1; }

@@ -28,6 +28,7 @@ export interface Player {
   left: boolean;           // pressed Leave; the computer finishes the round for them
   score: number;
   seat: number;
+  look: number;
   hand: Card[];
   newCardId: string | null;
   rtt: number;
@@ -124,6 +125,7 @@ export class Room {
     const p: Player = {
       id: id(), token: id() + id(), name: unique, isBot, connected: true, left: false, score: 0,
       seat: SEAT_ORDER.find((n) => !this.players.some((p) => p.seat === n)) ?? SEATS - 1,
+      look: SEAT_ORDER.find((n) => !this.players.some((p) => p.look === n)) ?? 0,
       hand: [], newCardId: null, rtt: 100, penalty: 0, lastFalseTap: 0,
       bingos: 0, lasts: 0, falseTaps: 0, reactions: [],
     };
@@ -138,6 +140,16 @@ export class Room {
     if (this.phase === 'pick') this.dealIn(p);
     this.arrived(p);
     return p;
+  }
+
+  /** Move to an empty chair. Not in the middle of your own round: chits are travelling chair to chair. */
+  sit(pid: string, seat: unknown) {
+    const p = this.find(pid);
+    if (!Number.isInteger(seat) || (seat as number) < 0 || (seat as number) >= SEATS) return;
+    if (!this.idle && this.order.includes(pid)) throw new GameError('You can change seats when this round is over.');
+    if (this.players.some((x) => x !== p && x.seat === seat)) throw new GameError('Someone just took that seat.');
+    p.seat = seat as number;
+    this.changed();
   }
 
   /** Someone walked in while chits are still being grabbed: toss in more and let them play this round. */
@@ -643,11 +655,11 @@ export class Room {
     return {
       code: this.code, phase: this.phase, meId: pid, hostId: this.hostId,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, isBot: p.isBot, connected: p.connected, score: p.score, seat: p.seat,
+        id: p.id, name: p.name, isBot: p.isBot, connected: p.connected, score: p.score, seat: p.seat, look: p.look,
         inRound: this.order.includes(p.id),
         cardCount: this.phase === 'pick' ? this.picksOf(p.id) : p.hand.length,
       })),
-      settings: s, decks: this.decks, startProblem: this.idle ? this.startProblem() : null,
+      settings: s, customDecks: this.customDecks, startProblem: this.idle ? this.startProblem() : null,
       round: this.round, order: this.order, categories: this.categories, passes: this.passes,
       turn: this.phase === 'play' ? {
         playerId: this.order[this.turnIdx], nextId: this.order[(this.turnIdx + 1) % this.order.length],

@@ -40,14 +40,18 @@ button:disabled { cursor: default; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .app { min-height: 100dvh; display: flex; flex-direction: column; }
-.room-cabin { --back: #2a1a12; } .room-baithak { --back: #4a1c14; } .room-balcony { --back: #22303f; } .room-attic { --back: #1f1730; } .room-tatami { --back: #6b5a3d; }
+.room-cabin { --back: #2a1a12; } .room-baithak { --back: #4a1c14; } .room-balcony { --back: #22303f; } .room-attic { --back: #1f1730; } .room-tatami { --back: #6b5a3d; } .room-hostel { --back: #3c4a48; } .room-sakura { --back: #c99aa2; } .room-playground { --back: #a87c58; } .room-beach { --back: #1f2650; } .room-rooftop { --back: #8c5a5c; }
 .app::before { content: ''; position: fixed; inset: 0; z-index: -2; background: var(--back); }
 .simple { --back: #0b6b5d; }
 
 /* the room */
 .scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
 .scene canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .7s; }
-.scene canvas.on { opacity: 1; }
+.scene canvas.on { opacity: 1; cursor: grab; touch-action: none; } .scene canvas.on:active { cursor: grabbing; }
+.sit { position: absolute; left: 0; top: 0; min-height: 34px; padding: 3px 11px 0; border: 2px dashed var(--paper); border-radius: 17px; font-size: 14px; line-height: 1; color: var(--paper); background: rgb(12 15 38 / .62); white-space: nowrap; }
+.sit::after { content: ''; position: absolute; inset: -7px -2px; }
+.lookbtn { position: absolute; z-index: 3; min-height: 40px; padding: 2px 14px 0; border: 0; border-radius: 20px; font-size: 15px; color: var(--paper); background: rgb(12 15 38 / .72); }
+.lookbtn[aria-pressed=true] { background: var(--marigold); color: #2b1d00; }
 .nametag { position: absolute; left: 0; top: 0; display: grid; justify-items: center; pointer-events: none; will-change: transform; z-index: 1; }
 .nametag.active { z-index: 2; }
 .slip { position: relative; display: flex; align-items: baseline; gap: 6px; max-width: 150px; background: var(--paper); color: var(--ink); font-weight: 700; font-size: 15px; line-height: 1; padding: 6px 9px 4px; border-radius: 2px; white-space: nowrap; box-shadow: 0 2px 5px rgb(0 0 0 / .35); }
@@ -123,6 +127,7 @@ dialog::backdrop { background: rgb(7 45 39 / .8); }
 .rooms { display: grid; grid-auto-flow: column; grid-auto-columns: min(66%, 220px); gap: 12px; overflow-x: auto; margin: 10px -16px 0 0; padding: 4px 16px 10px 4px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--ink-soft) transparent; }
 .rooms li:only-child { grid-column: 1; }
 .rooms button { display: grid; width: 100%; height: 100%; align-content: start; justify-items: start; gap: 0; padding: 0 0 10px; border: 2px solid var(--rule); overflow: hidden; text-align: left; line-height: 1.25; font-weight: 500; scroll-snap-align: start; }
+.lobby h3 { font-size: 18px; margin-top: 14px; }
 .rooms img { width: 100%; height: auto; display: block; margin-bottom: 8px; background: var(--rule); }
 .rooms strong, .rooms span { padding: 0 11px; } .rooms strong { font-size: 18px; } .rooms span { font-size: 15px; color: var(--ink-soft); }
 .rooms button[aria-pressed=true] { border-color: var(--ink); background: #e9effb; box-shadow: 0 0 0 2px var(--ink); }
@@ -143,6 +148,15 @@ dialog::backdrop { background: rgb(7 45 39 / .8); }
 .decks li:has(.edit) > :first-child { border-radius: 8px 0 0 8px; }
 .decks .edit { border-radius: 0 8px 8px 0; border-left: 0; text-decoration: underline; }
 .decks .new { border: 2px dashed var(--ink); font-weight: 700; }
+.picker { display: grid; gap: 14px; }
+.picker .buttons button { min-height: 44px; padding: 2px 14px; }
+.topics { border-top: 1px solid var(--rule); }
+.topics details { border-bottom: 1px solid var(--rule); }
+.topics summary { display: flex; justify-content: space-between; align-items: center; min-height: 48px; cursor: pointer; font-weight: 700; list-style: none; gap: 12px; }
+.topics summary::-webkit-details-marker { display: none; }
+.topics summary::before { content: '+'; width: 16px; font-size: 20px; line-height: 1; } .topics [open] summary::before { content: '−'; }
+.topics summary span { flex: 1; } .topics summary small { color: var(--ink-soft); }
+.topics .decks { padding: 2px 0 16px; }
 .words { font-size: 15px; color: var(--ink-soft); }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .row > div:first-child { flex: 1 1 200px; font-weight: 700; }

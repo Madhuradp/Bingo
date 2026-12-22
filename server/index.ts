@@ -150,6 +150,7 @@ io.on('connection', (socket) => {
     const s = sockets.get(pid);
     if (s) { sockets.delete(pid); s.emit('removed'); s.disconnect(true); }
   });
+  inRoom('sit', (r, d) => r.sit(me, d.seat));
   inRoom('start', (r) => r.start(me));
   inRoom('next', (r) => r.next(me));
   inRoom('end', (r) => r.end(me));

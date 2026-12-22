@@ -17,7 +17,9 @@ To try it alone, add bots, or open the invite link in several tabs. Each tab is 
 
 Put the game on a host that runs Node.js and supports WebSockets.
 
-- Build command: `npm install && npm run build`
+For [Render](https://render.com), `render.yaml` already holds these settings. Every push to the main branch puts the new version online.
+
+- Build command: `npm ci && npm run build`
 - Start command: `npm start`
 - Run **one** instance. Rooms live in its memory, so restarting it ends any games in progress.
 
@@ -29,11 +31,15 @@ Once the game is hosted on an `https://` address, open it and choose **Install t
 
 The app opens without internet, but playing always needs a connection.
 
-## The five rooms
+## The ten places to sit
 
-Snowed-in cabin, Haveli baithak, Monsoon balcony, Attic hideout and Winter tatami room. The host picks one in the room settings, and it changes for everyone. Each has its own background sound.
+Indoors: Snowed-in cabin, Haveli baithak, Student bedroom, Attic hideout, Winter tatami room.
+Outdoors: Monsoon balcony, Cherry blossom tree, Playground, Beach bonfire, Kite rooftop.
 
-There are 8 chairs. Each person gets their own as they walk in, and chits travel chair to chair. Everyone sees the table from their own seat.
+The host picks one in the room settings, and it changes for everyone. Each has its own background sound.
+
+- **Look around:** drag the scene (or press Look around) to see through your own character's eyes. Arrow keys work too. Esc or Back to the table returns.
+- **Change seats:** tap Sit here on any empty chair before a game, between rounds, or while you are only watching. Chits travel clockwise from chair to chair, so moving changes who you pass to.
 
 If a device struggles with 3D, the picture is simplified by itself. **Use the simple view** in the menu turns 3D off.
 
@@ -53,11 +59,11 @@ If a device struggles with 3D, the picture is simplified by itself. **Use the si
 | What | Where |
 |---|---|
 | Timers (grabbing, opening, tap window, reconnecting) | `TIMING` at the top of `server/room.ts` |
-| Ready-made decks | `server/decks.ts` |
+| Ready-made decks, by topic | `shared/decks.ts` |
 | All game rules | `server/room.ts` |
 | Early-tap penalty, player and chit limits, reactions | `shared/types.ts` |
 | Screens | `client/src` |
-| Rooms | `client/src/scene/rooms`, one file each |
+| Places | `client/src/scene/rooms`, one file each. Their names are in `shared/types.ts`, their pictures in `client/public/rooms` |
 | Characters | `client/src/scene/people.ts` |
 | Room sounds | `client/src/sound.ts` |
 | App name, icon and colours | `client/public/manifest.webmanifest`, `client/public/icons` |

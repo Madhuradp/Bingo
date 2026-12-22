@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rug, FLAT } from '../kit.ts';
-import { type BuildRoom, cushion, eachSeat, floor, gradient, halo, lamp, onTable, shadows, view } from './common.ts';
+import { against, air, ceiling, picture, type BuildRoom, cushion, eachSeat, floor, gradient, halo, lamp, onTable, view } from './common.ts';
 
 const arch = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
   // scalloped arch, x,y = bottom centre
@@ -11,7 +11,7 @@ const arch = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 
 /** A Rajasthani sitting room: gaddis and bolsters around a low chowki. */
 export const baithak: BuildRoom = (g) => {
-  const k = new Kit(g, 23), rnd = k.random;
+  const k = new Kit(g, 23);
   // patterned stone floor
   floor(g, paint(256, 256, (c) => {
     c.fillStyle = '#d8b489'; c.fillRect(0, 0, 256, 256);
@@ -45,8 +45,38 @@ export const baithak: BuildRoom = (g) => {
     }
   });
   panel(g, 12.6, 5, wall(12.6, [-4.4, -2.5, 2.5, 4.4]), { p: [0, 2.5, -4.6] });
-  panel(g, 17, 5, wall(17, [-5, -2.6]), { p: [-6.3, 2.5, 3], r: [0, Math.PI / 2, 0] });
-  panel(g, 17, 5, wall(17, [2.6, 5]), { p: [6.3, 2.5, 3], r: [0, -Math.PI / 2, 0] });
+  panel(g, 11, 5, wall(11, [2.2]), { p: [-6.25, 2.5, 0.8], r: [0, Math.PI / 2, 0] });
+  panel(g, 11, 5, wall(11, [-2.2]), { p: [6.25, 2.5, 0.8], r: [0, -Math.PI / 2, 0] });
+
+  // the way in, a swing seat, chests and a mirror
+  against(g, k, 's', (w) => {
+    panel(w, 12.6, 5, wall(12.6, [-4.6, -2.6, 2.6, 4.6]), { p: [0, 2.5, 0] });
+    k.at({ p: [0, 0, 0.05] }, () => { // carved double door
+      for (const s of [-1, 1]) { k.soft(0.2, 2.9, 0.26, 0.04, '#5a2a14', { p: [s * 0.95, 1.45, 0.06] }); k.box(0.82, 2.6, 0.08, '#7a3f1f', { p: [s * 0.42, 1.32, 0.04] }); for (let y = 0; y < 5; y++) for (const x of [0.24, 0.6]) { k.soft(0.3, 0.42, 0.04, 0.015, '#8d4e28', { p: [s * x, 0.36 + y * 0.49, 0.09] }); k.ball(0.036, '#d9a441', { p: [s * x, 0.36 + y * 0.49, 0.115] }, 7); } k.ring(0.075, 0.014, '#d9a441', { p: [s * 0.12, 1.3, 0.12] }); }
+      k.soft(2.3, 0.3, 0.32, 0.05, '#5a2a14', { p: [0, 2.98, 0.08] }); for (let i = 0; i < 21; i++) k.ball(0.06, ['#f08a24', '#f6bf32'][i % 2], { p: [-1 + i * 0.1, 2.76 - Math.abs(Math.sin(i * 0.63)) * 0.12, 0.26] }, 7);
+    });
+    for (const x of [-4.6, -2.6, 2.6, 4.6]) { k.soft(1.15, 0.07, 0.3, 0.03, '#f0d6a6', { p: [x, 1.43, 0.12] }); k.turned([[0, 0], [0.11, 0], [0.05, 0.05], [0.13, 0.1], [0.09, 0.13], [0, 0.11]], '#d9a441', { p: [x, 1.46, 0.14] }); k.glow(new THREE.ConeGeometry(0.03, 0.12, 6), '#ffd98a', { p: [x, 1.66, 0.14] }); }
+    k.at({ p: [3.5, 0, 0.75] }, () => { k.soft(1.5, 0.62, 0.7, 0.05, '#7a3f1f', { p: [0, 0.33, 0] }); k.soft(1.56, 0.12, 0.76, 0.05, '#8d4e28', { p: [0, 0.68, 0] }); for (const x of [-0.5, 0, 0.5]) { k.box(0.07, 0.7, 0.74, '#d9a441', { p: [x, 0.37, 0] }); k.ball(0.04, '#d9a441', { p: [x, 0.5, 0.39] }, 7); } });
+    k.plant([-3.6, 0, 0.8], 1.5, '#2f5f63', '#4f7a3a', 14, 0.9); k.plant([5.2, 0, 0.9], 1.7, '#a3242f', '#5d8a45', 14, 0.95);
+  });
+  against(g, k, 'w', () => { // jhoola: a swing seat on brass chains
+    k.at({ p: [-1.9, 0, 1.15] }, () => {
+      k.soft(1.9, 0.09, 0.75, 0.04, '#6d3519', { p: [0, 0.5, 0] }); k.soft(1.84, 0.14, 0.7, 0.06, '#1f5f6b', { p: [0, 0.6, 0] }); k.soft(1.84, 0.62, 0.08, 0.03, '#6d3519', { p: [0, 0.85, -0.36] }); for (let i = 0; i < 9; i++) k.cyl(0.02, 0.02, 0.5, '#d9a441', { p: [-0.8 + i * 0.2, 0.83, -0.31] }, 6);
+      for (const x of [-0.92, 0.92]) for (const z of [-0.33, 0.33]) for (let i = 0; i < 24; i++) k.ring(0.034, 0.011, '#d9a441', { p: [x, 0.62 + i * 0.17, z * (1 - i * 0.012)], r: [0, i % 2 ? Math.PI / 2 : 0, 0], s: [0.8, 1.9, 1] });
+      for (const [x, c] of [[-0.68, '#e9b949'], [-0.3, '#c23b3a'], [0.62, '#e07f3b']] as const) k.soft(0.42, 0.4, 0.16, 0.075, c, { p: [x, 0.86, -0.18], r: [-0.25, 0, x * 0.2] });
+    });
+    k.at({ p: [-4.3, 0, 0.6] }, () => { k.turned([[0, 0], [0.2, 0], [0.34, 0.3], [0.2, 0.62], [0.24, 0.72], [0, 0.66]], '#a5452f'); for (let i = 0; i < 7; i++) k.leaf(1.1, 0.09, '#c9a15a', { p: [0, 0.68, 0], r: [-1.25 + (i % 3) * 0.12, i * 0.9, 0] }); });
+  });
+  against(g, k, 'e', (w) => {
+    k.ring(0.52, 0.09, '#d9a441', { p: [1.4, 2.1, 0.06] }); for (let i = 0; i < 18; i++) k.ball(0.05, i % 2 ? '#2f8a8a' : '#c23b3a', { p: [1.4 + Math.cos(i * 0.349) * 0.66, 2.1 + Math.sin(i * 0.349) * 0.66, 0.05] }, 7);
+    panel(w, 0.98, 0.98, paint(64, 64, (c) => { c.fillStyle = gradient(c, 64, [[0, '#f3d9a8'], [0.5, '#c98f5a'], [1, '#8a4a30']]); c.fillRect(0, 0, 64, 64); }), { p: [1.4, 2.1, 0.07] }, { round: true });
+    k.soft(1.7, 0.5, 0.5, 0.04, '#6d3519', { p: [1.4, 0.45, 0.4] }); for (const x of [0.7, 2.1]) k.cyl(0.05, 0.035, 0.22, '#542610', { p: [x, 0.11, 0.4] }, 8); for (let i = 0; i < 4; i++) k.soft(0.36, 0.36, 0.03, 0.01, ['#c23b3a', '#2f5f8a'][i % 2], { p: [0.8 + i * 0.4, 0.45, 0.66] });
+    k.at({ p: [1.0, 0.7, 0.4] }, () => { k.ball(0.17, '#d9a441', { p: [0, 0.2, 0], s: [1, 0.9, 1] }); k.cyl(0.05, 0.1, 0.1, '#d9a441', { p: [0, 0.04, 0] }); k.cyl(0.035, 0.05, 0.12, '#d9a441', { p: [0, 0.38, 0] }); }); k.at({ p: [1.8, 0.7, 0.4] }, () => { for (let i = 0; i < 4; i++) k.soft(0.4 - i * 0.03, 0.06, 0.3, 0.012, ['#a3242f', '#1f5f6b', '#e9b949', '#7a2f63'][i], { p: [0, 0.03 + i * 0.062, 0], r: [0, i * 0.2, 0] }); });
+    picture(w, k, 3.6, 2.15, 0.9, 1.2, '#7a3f1f', (c, cw, ch) => { c.fillStyle = '#f3dcae'; c.fillRect(0, 0, cw, ch); c.fillStyle = '#2f5f63'; c.beginPath(); c.ellipse(cw * 0.45, ch * 0.62, cw * 0.2, ch * 0.12, 0.2, 0, 7); c.fill(); for (let i = 0; i < 11; i++) { c.save(); c.translate(cw * 0.5, ch * 0.55); c.rotate(-1.3 + i * 0.2); c.fillStyle = ['#2f8a8a', '#1f3a5f'][i % 2]; c.beginPath(); c.ellipse(0, -ch * 0.3, 9, 46, 0, 0, 7); c.fill(); c.fillStyle = '#e9b949'; c.beginPath(); c.arc(0, -ch * 0.42, 7, 0, 7); c.fill(); c.restore(); } });
+  });
+  ceiling(g, paint(512, 512, (c, w, h) => { c.fillStyle = '#7a3f1f'; c.fillRect(0, 0, w, h); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.fillStyle = '#a3242f'; c.fillRect(x * 128 + 10, y * 128 + 10, 108, 108); c.fillStyle = '#e9b949'; for (let i = 0; i < 8; i++) { c.save(); c.translate(x * 128 + 64, y * 128 + 64); c.rotate(i * 0.785); c.beginPath(); c.ellipse(0, -26, 7, 17, 0, 0, 7); c.fill(); c.restore(); } c.fillStyle = '#1f5f6b'; c.beginPath(); c.arc(x * 128 + 64, y * 128 + 64, 12, 0, 7); c.fill(); } }, [2.4, 2]), 4.95);
+  lamp(g, '#ffbd70', 12, [-3.8, 3.0, 3.6], 8); lamp(g, '#ffbd70', 12, [3.8, 3.0, 3.6], 8);
+  const cozy = air(g, 0.44, [0, 2, 3, 5, 7]);
 
   // jharokha
   view(g, 1.75, 2.35, [0, 2.2, -4.56], (c, w, h) => {
@@ -83,6 +113,7 @@ export const baithak: BuildRoom = (g) => {
     k.glow(new THREE.CylinderGeometry(0.19, 0.19, 0.31, 16), '#ffca70', { p: [0, 0.01, 0] });
   });
   lantern(0, 2.95, -0.9, 1); lantern(-4.3, 2.95, -2.7, 0.75); lantern(4.3, 2.95, -2.7, 0.75);
+  lantern(-3.9, 2.95, 4.3, 0.75); lantern(3.9, 2.95, 4.3, 0.75); halo(g, '#ffb14e', 1.7, [-3.9, 2.95, 4.1], 0.5); halo(g, '#ffb14e', 1.7, [3.9, 2.95, 4.1], 0.5);
   halo(g, '#ffb14e', 2.3, [0, 2.95, -0.6], 0.55); halo(g, '#ffb14e', 1.7, [-4.3, 2.95, -2.5], 0.5); halo(g, '#ffb14e', 1.7, [4.3, 2.95, -2.5], 0.5);
   lamp(g, '#ffab52', 9, [-4.3, 2.7, -2.5], 7); lamp(g, '#ffab52', 9, [4.3, 2.7, -2.5], 7);
 
@@ -109,11 +140,10 @@ export const baithak: BuildRoom = (g) => {
   panel(g, 2.5, 2.5, paint(1024, 1024, rug([{ r: 1, fill: '#7f431f' }, { r: 0.97, fill: '#8d4f28', motif: 'petal', n: 40, ink: '#d9a35f' }, { r: 0.86, fill: '#d9a35f' }, { r: 0.85, fill: '#9a5a30' }, { r: 0.42, fill: '#d9a35f' }, { r: 0.41, fill: '#93532b', motif: 'petal', n: 16, ink: '#c98f4d' }, { r: 0.28, fill: '#9a5a30' }])), { p: [0, 0.4405, 0], r: FLAT }, { round: true });
   for (const s of [0, 2, 3, 5, 7]) onTable(k, s, 0.44, () => { k.turned([[0, 0], [0.04, 0], [0.05, 0.1], [0.044, 0.1], [0.036, 0.015], [0, 0.015]], '#cfe3df', {}, 14); k.cyl(0.043, 0.041, 0.07, '#b9793f', { p: [0, 0.045, 0] }, 12); });
   onTable(k, 4, 0.44, () => { k.cyl(0.2, 0.15, 0.035, brass, { p: [0, 0.018, 0] }); for (let i = 0; i < 8; i++) k.ball(0.048, i % 3 ? '#f0b13c' : '#e8dcc8', { p: [Math.sin(i * 2.4) * 0.1, 0.06 + (i > 5 ? 0.05 : 0), Math.cos(i * 2.4) * 0.1], vary: 0.05 }, 9); });
-  shadows(g);
   k.finish();
-  void rnd;
   return {
-    tableHeight: 0.4405, seatHeight: 0.24, floor: true, background: '#4a1c14', door: [[5.6, 1.4], [3.3, 0.4]],
-    key: { color: '#ffd092', power: 38, from: [0.5, 4.3, 0.4] }, sky: ['#ffd7a3', '#7a3320', 1.35],
+    tableHeight: 0.4405, seatHeight: 0.24, floor: true, background: '#4a1c14', door: [[0, 5.5], [0, 3.2]], bounce: 0.95,
+    key: { color: '#ffdfb4', power: 42, from: [0.5, 4.3, 0.4] }, sky: ['#ffd7a3', '#8a4a30', 1.1],
+    tick(t) { cozy(t); },
   };
 };

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { BUILT_IN_DECKS, DECK_GROUPS } from '../../shared/decks.ts';
 import { LIMITS, ROOMS, type Deck, type RoomView, type Settings } from '../../shared/types.ts';
 import { Dialog } from './bits.tsx';
 import { act, ask, rememberDeck, toast } from './net.ts';
@@ -16,7 +17,8 @@ export function Lobby({ view }: { view: RoomView }) {
   const tooSmall = (d: Deck) => d.words.length < (s.mode === 'single' ? need : s.cardsEach);
   const choose = (d: Deck) => change(s.mode === 'single' ? { deckId: d.id }
     : { deckIds: chosen(d) ? s.deckIds.filter((x) => x !== d.id) : [...s.deckIds, d.id] });
-  const picked = view.decks.filter(chosen);
+  const decks = [...view.customDecks, ...BUILT_IN_DECKS];
+  const picked = decks.filter(chosen);
 
   return (
     <main className="split lobby">
@@ -43,17 +45,26 @@ export function Lobby({ view }: { view: RoomView }) {
 
       <section>
         <h2>Where you’re sitting</h2>
-        <ul className="rooms">
-          {ROOMS.filter((r) => host || r.id === s.room).map((r) => (
-            <li key={r.id}>
-              <button aria-pressed={r.id === s.room} disabled={!host} onClick={() => change({ room: r.id })}>
-                <img src={`/rooms/${r.id}.webp`} alt="" width="320" height="200" />
-                <strong>{r.name}</strong>
-                <span>{r.about}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <p className="words">Drag the scene to look around. Tap an empty chair to move there.</p>
+        {([['Indoors', false], ['Outdoors', true]] as const).map(([title, outside]) => {
+          const list = ROOMS.filter((r) => r.outside === outside && (host || r.id === s.room));
+          return list.length > 0 && (
+            <div key={title}>
+              {host && <h3>{title}</h3>}
+              <ul className="rooms">
+                {list.map((r) => (
+                  <li key={r.id}>
+                    <button aria-pressed={r.id === s.room} disabled={!host} onClick={() => change({ room: r.id })}>
+                      <img src={`/rooms/${r.id}.webp`} alt="" width="480" height="300" loading="lazy" />
+                      <strong>{r.name}</strong>
+                      <span>{r.about}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </section>
 
       <section className="settings">
@@ -69,18 +80,13 @@ export function Lobby({ view }: { view: RoomView }) {
 
         <h3>{s.mode === 'single' ? 'Category' : 'Categories'}
           {s.mode === 'multi' && <small>{picked.length} chosen, {need} needed</small>}</h3>
-        <ul className="decks">
-          {(host ? view.decks : picked).map((d) => (
-            <li key={d.id}>
-              {host
-                ? <button aria-pressed={chosen(d)} disabled={tooSmall(d) && !chosen(d)} onClick={() => choose(d)}
-                    title={d.words.join(', ')}>{d.name}{tooSmall(d) && <small>{d.words.length} words</small>}</button>
-                : <span className="on">{d.name}</span>}
-              {host && d.custom && <button className="edit" aria-label={`Edit ${d.name}`} onClick={() => setEditing(d)}>Edit</button>}
-            </li>
-          ))}
-          {host && <li><button className="new" onClick={() => setEditing('new')}>Make your own deck</button></li>}
-        </ul>
+        {host
+          ? <DeckPicker decks={decks} chosen={chosen} tooSmall={tooSmall} choose={choose} onEdit={setEditing} onNew={() => setEditing('new')}
+              onSurprise={() => {
+                const pool = BUILT_IN_DECKS.filter((d) => d.words.length >= (s.mode === 'single' ? need : s.cardsEach)).sort(() => Math.random() - 0.5);
+                change(s.mode === 'single' ? { deckId: pool[0].id } : { deckIds: pool.slice(0, LIMITS.maxPlayers).map((d) => d.id) });
+              }} onClear={s.mode === 'multi' && picked.length > 0 ? () => change({ deckIds: [] }) : null} picked={picked} />
+          : <ul className="decks">{picked.map((d) => <li key={d.id}><span className="on">{d.name}</span></li>)}</ul>}
         {picked.length === 1 && <p className="words">{picked[0].words.join(', ')}</p>}
         {s.mode === 'multi' && picked.length > n && n >= LIMITS.minPlayers && <p className="words">Each round uses {n} of these, chosen at random.</p>}
 
@@ -166,6 +172,53 @@ function ModeCard({ on, host, onClick, title, text, sample }: { on: boolean; hos
       <span>{text}</span>
       <span className="sample">{sample.map((w, i) => <i key={i}>{w}</i>)}</span>
     </button>
+  );
+}
+
+/** All the decks, by topic. Searching looks at names and at the words inside. */
+function DeckPicker({ decks, picked, chosen, tooSmall, choose, onEdit, onNew, onSurprise, onClear }: {
+  decks: Deck[]; picked: Deck[]; chosen: (d: Deck) => boolean; tooSmall: (d: Deck) => boolean; choose: (d: Deck) => void;
+  onEdit: (d: Deck) => void; onNew: () => void; onSurprise: () => void; onClear: (() => void) | null;
+}) {
+  const [find, setFind] = useState('');
+  const q = find.trim().toLowerCase();
+  const item = (d: Deck) => (
+    <li key={d.id}>
+      <button aria-pressed={chosen(d)} disabled={tooSmall(d) && !chosen(d)} onClick={() => choose(d)} title={d.words.join(', ')}>
+        {d.name}{tooSmall(d) && <small>{d.words.length} words</small>}
+      </button>
+      {d.custom && <button className="edit" aria-label={`Edit ${d.name}`} onClick={() => onEdit(d)}>Edit</button>}
+    </li>
+  );
+  const hits = q ? decks.filter((d) => d.name.toLowerCase().includes(q) || d.words.some((w) => w.toLowerCase().includes(q))) : [];
+  const mine = decks.filter((d) => d.custom);
+  return (
+    <div className="picker">
+      {picked.length > 0 && <ul className="decks">{picked.map(item)}</ul>}
+      <div className="buttons">
+        <button onClick={onSurprise}>Surprise me</button>
+        <button onClick={onNew}>Make your own deck</button>
+        {onClear && <button className="link" onClick={onClear}>Clear all</button>}
+      </div>
+      <label>Find a category
+        <input type="search" value={find} placeholder="Try dance, planets or mango" onChange={(e) => setFind(e.target.value)} />
+      </label>
+      {q
+        ? hits.length ? <ul className="decks">{hits.map(item)}</ul> : <p className="words">Nothing matches “{find.trim()}”. You can make your own deck for it.</p>
+        : <div className="topics">
+            {mine.length > 0 && <Topic name="Your decks" decks={mine} chosen={chosen} item={item} />}
+            {DECK_GROUPS.map((g) => <Topic key={g} name={g} decks={decks.filter((d) => d.group === g)} chosen={chosen} item={item} />)}
+          </div>}
+    </div>
+  );
+}
+function Topic({ name, decks, chosen, item }: { name: string; decks: Deck[]; chosen: (d: Deck) => boolean; item: (d: Deck) => ReactNode }) {
+  const on = decks.filter(chosen).length;
+  return (
+    <details name="topic">
+      <summary><span>{name}</span><small>{on ? `${on} chosen of ${decks.length}` : decks.length}</small></summary>
+      <ul className="decks">{decks.map(item)}</ul>
+    </details>
   );
 }
 

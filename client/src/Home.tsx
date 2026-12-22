@@ -49,7 +49,7 @@ export function Home({ room: scene, onRoom }: { room: RoomId; onRoom: (r: RoomId
       </div>
       <div className="sheet"><form onSubmit={submit}>
         {notice && <p>{notice}</p>}
-        {invited && room && <p>{room.host} saved you a seat in the {ROOMS.find((r) => r.id === room.room)?.name.toLowerCase()}. {room.count} {room.count === 1 ? 'player is' : 'players are'} in the room.</p>}
+        {invited && room && <p>{room.host} saved you a seat. Today’s spot is the {ROOMS.find((r) => r.id === room.room)?.name.toLowerCase()}. {room.count} {room.count === 1 ? 'player is' : 'players are'} in the room.</p>}
         {invited && room?.seat && (
           <button type="button" className="main" disabled={busy} onClick={() => go('rejoin', { code: invited, token: savedToken(invited) })}>
             Continue as {room.seat}

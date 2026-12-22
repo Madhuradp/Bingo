@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { RoomId, RoomView } from '../../shared/types.ts';
+import { SEATS, type RoomId, type RoomView } from '../../shared/types.ts';
 import { points } from './bits.tsx';
 import { act, onEvent } from './net.ts';
 import type { SceneState, Stage } from './scene/stage.ts';
@@ -14,7 +14,7 @@ function sceneState(view: RoomView | null, room: RoomId): SceneState {
     room, meId: view.meId, mySeat: me?.seat ?? 0,
     shot: view.phase === 'pick' ? 'floor' : ['open', 'play', 'bingo'].includes(view.phase) ? 'seat' : 'wide',
     people: view.players.map((p) => ({
-      id: p.id, seat: p.seat, bot: p.isBot, cards: cardsOut ? p.cardCount : 0,
+      id: p.id, seat: p.seat, look: p.look, bot: p.isBot, cards: cardsOut ? p.cardCount : 0,
       tapped: view.claim?.tapped.indexOf(p.id) ?? -1, cheer: winners.includes(p.id),
     })),
     activeId: view.turn?.playerId ?? null,
@@ -28,12 +28,15 @@ export function RoomScene({ view, room }: { view: RoomView | null; room: RoomId 
   const [stage, setStage] = useState<Stage | null>(null);
   const [shouts, setShouts] = useState<{ key: number; id: string; text: string }[]>([]);
   const [grabbed, setGrabbed] = useState<number[]>([]);
+  const [looking, setLooking] = useState(false);
+  const [corner, setCorner] = useState({ top: 0, right: 0 });
 
   useEffect(() => {
     let made: Stage | null = null, off = false;
     import('./scene/stage.ts').then(({ Stage }) => {
       if (off) return;
       made = new Stage(canvas.current!);
+      made.onLook = setLooking;
       setStage(made);
     }).catch(() => setSimple(true, false)); // no 3D on this device: use the simple view
     return () => { off = true; made?.dispose(); };
@@ -46,6 +49,7 @@ export function RoomScene({ view, room }: { view: RoomView | null; room: RoomId 
       const w = innerWidth, h = innerHeight;
       stage.resize(w, h);
       const free = document.querySelector('.window')?.getBoundingClientRect();
+      if (free) setCorner({ top: Math.max(8, free.top + scrollY + 8), right: w - free.right + 10 });
       stage.frameIn(free && free.height > 40 ? { x: free.left + 8, y: free.top + scrollY + 6, w: free.width - 16, h: free.height - 12 } : { x: 0, y: 0, w, h });
     };
     fit();
@@ -69,7 +73,22 @@ export function RoomScene({ view, room }: { view: RoomView | null; room: RoomId 
     });
   }, [stage]);
 
+  // While looking around, the arrow keys turn my head too.
+  useEffect(() => {
+    if (!stage || !looking) return;
+    const turn: Record<string, [number, number]> = { ArrowLeft: [0.16, 0], ArrowRight: [-0.16, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] };
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, textarea, dialog')) return;
+      if (e.key === 'Escape') stage.lookAround(false);
+      else if (turn[e.key]) { e.preventDefault(); stage.turn(...turn[e.key]); }
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [stage, looking]);
+
   const pick = view?.pick;
+  // Between rounds, or while only watching, any empty chair is yours to take.
+  const canMove = !!view && (['lobby', 'roundEnd', 'gameEnd'].includes(view.phase) || !view.order.includes(view.meId));
   const canGrab = !!pick && !!view && view.order.includes(view.meId) && pick.mine < view.settings.cardsEach;
   const scored = view && view.phase !== 'lobby';
   return (
@@ -90,6 +109,14 @@ export function RoomScene({ view, room }: { view: RoomView | null; room: RoomId 
           </div>
         );
       })}
+      {stage && view && canMove && !pick && Array.from({ length: SEATS }, (_, i) => !view.players.some((p) => p.seat === i) && (
+        <button key={'s' + i} className="sit" ref={(el) => stage.anchor('s:' + i, el)} onClick={() => act('sit', { seat: i })}>Sit here</button>
+      ))}
+      {stage && !pick && (
+        <button className="lookbtn" style={corner} aria-pressed={looking} onClick={() => stage.lookAround(!looking)}>
+          {looking ? 'Back to the table' : 'Look around'}
+        </button>
+      )}
       {stage && pick && Array.from({ length: pick.total }, (_, i) => {
         const gone = grabbed.includes(i) || pick.taken.some((t) => t.i === i);
         return (

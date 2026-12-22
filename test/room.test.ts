@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mock, test, beforeEach, afterEach } from 'node:test';
-import { BUILT_IN_DECKS } from '../server/decks.ts';
+import { BUILT_IN_DECKS } from '../shared/decks.ts';
 import { Room, TIMING } from '../server/room.ts';
 import type { Settings } from '../shared/types.ts';
 
@@ -35,7 +35,8 @@ function giveSet(room: Room, pid: string) {
 test('no word is in two ready-made packs, and every pack can serve 8 players', () => {
   const words = BUILT_IN_DECKS.flatMap((d) => d.words.map((w) => w.toLowerCase()));
   assert.equal(new Set(words).size, words.length);
-  assert.ok(BUILT_IN_DECKS.every((d) => d.words.length >= 8));
+  assert.equal(new Set(BUILT_IN_DECKS.map((d) => d.id)).size, BUILT_IN_DECKS.length);
+  for (const d of BUILT_IN_DECKS) { assert.ok(d.words.length >= 8, d.name); for (const w of d.words) assert.ok([...w].length <= 24, w); }
   assert.ok(BUILT_IN_DECKS.length >= 8);
 });
 
@@ -150,6 +151,24 @@ test('everyone gets a chair of their own, spread out, and keeps it', () => {
   assert.throws(() => room.join('Ninth'), /full/);
   room.leave(joined[2].id);
   assert.equal(room.join('Late').seat, 2);
+});
+
+test('you can move to an empty chair between rounds, and chits then follow the new seating', () => {
+  const { room, joined, host } = game(3);              // chairs 0, 4, 2
+  const [a, b, c] = joined;
+  room.sit(a.id, 5);
+  assert.equal(a.seat, 5);
+  const look = a.look;
+  assert.throws(() => room.sit(b.id, 2), /took that seat/);
+  room.sit(b.id, 99); room.sit(b.id, 'x'); assert.equal(b.seat, 4);
+  toPlay(room, host);
+  assert.deepEqual(room.view(host).order, [c.id, b.id, a.id]);
+  assert.throws(() => room.sit(c.id, 0), /round is over/);
+  const late = room.join('Late');
+  room.sit(late.id, 7);                                // only watching, so free to move
+  assert.equal(late.seat, 7);
+  assert.equal(new Set(room.players.map((p) => p.look)).size, 4);
+  assert.equal(a.look, look);
 });
 
 test('arriving while chits are being grabbed deals you into that round; later, you watch until the next', () => {

@@ -16,6 +16,6 @@
   ],
   "screenshots": [
     { "src": "/rooms/wide.webp", "sizes": "1280x720", "type": "image/webp", "form_factor": "wide", "label": "Playing in the snowed-in cabin" },
-    { "src": "/rooms/phone.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Playing in the haveli baithak" }
+    { "src": "/rooms/phone.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Playing under the cherry blossom" }
   ]
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, FLAT } from '../kit.ts';
-import { type BuildRoom, cat, cushion, eachSeat, falling, floor, gradient, halo, lamp, onTable, shadows, view } from './common.ts';
+import { against, air, ceiling, floorLamp, picture, type BuildRoom, cat, cushion, eachSeat, falling, floor, gradient, halo, lamp, onTable, view } from './common.ts';
 
 /** Morning light, sliding screens open to a snowy garden, legs under a warm kotatsu. */
 export const tatami: BuildRoom = (g) => {
@@ -13,6 +13,32 @@ export const tatami: BuildRoom = (g) => {
     };
     mat(0, 0, 341, 170); mat(341, 0, 171, 341); mat(171, 341, 341, 171); mat(0, 170, 171, 342); mat(171, 170, 170, 171);
   }, [5.5, 5.5]));
+
+  // painted sliding doors behind, bonsai shelf and folded bedding at the sides
+  against(g, k, 's', (wall) => {
+    k.box(12.6, 2.4, 0.1, '#e4d3b2', { p: [0, 3.85, 0] }); k.box(12.6, 0.16, 0.22, '#6d4a2f', { p: [0, 2.72, 0.05] }); k.box(12.6, 0.07, 0.22, '#6d4a2f', { p: [0, 0.03, 0.05] });
+    for (let i = 0; i < 8; i++) {
+      const x = -5.42 + i * 1.55;
+      panel(wall, 1.5, 2.6, paint(300, 520, (c, w, h) => {
+        c.fillStyle = gradient(c, h, [[0, '#f2e2b8'], [0.65, '#ead09a'], [1, '#dcb978']]); c.fillRect(0, 0, w, h);
+        c.fillStyle = 'rgba(255,250,232,.75)'; for (let j = 0; j < 4; j++) { c.beginPath(); c.ellipse(((i * 90 + j * 130) % 400) - 40, h * (0.2 + j * 0.2), 110, 20, 0, 0, 7); c.fill(); }
+        c.strokeStyle = '#3e5a52'; c.lineWidth = 9; c.beginPath(); c.moveTo(((8 - i) * 60) % 300, h); c.quadraticCurveTo(w * 0.4, h * 0.7, w * (0.2 + (i % 3) * 0.3), h * 0.5); c.stroke(); c.fillStyle = '#4f7a5e'; for (let j = 0; j < 9; j++) { c.beginPath(); c.ellipse(w * (0.2 + (i % 3) * 0.3) + ((j * 37) % 130) - 65, h * 0.5 + ((j * 23) % 80) - 40, 34, 13, 0, 0, 7); c.fill(); }
+        if (i % 2 === 0) { c.save(); c.translate(w * 0.55, h * 0.3); c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-66, -26); c.quadraticCurveTo(-10, -20, 0, 6); c.quadraticCurveTo(20, -30, 72, -44); c.quadraticCurveTo(40, 4, 8, 26); c.lineTo(-14, 30); c.quadraticCurveTo(-30, 0, -66, -26); c.fill(); c.fillStyle = '#d3423a'; c.beginPath(); c.arc(-22, 34, 6, 0, 7); c.fill(); c.fillStyle = '#2e3531'; c.fillRect(-52, 30, 26, 4); c.restore(); }
+      }), { p: [x, 1.38, 0.07 + (i % 2) * 0.05] });
+      for (const s of [-1, 1]) k.box(0.05, 2.62, 0.05, '#5b3a22', { p: [x + s * 0.76, 1.38, 0.08 + (i % 2) * 0.05] }); k.cyl(0.05, 0.05, 0.02, '#2f2a28', { p: [x + (i % 2 ? -0.6 : 0.6), 1.25, 0.1 + (i % 2) * 0.05], r: [Math.PI / 2, 0, 0] }, 14);
+    }
+  });
+  against(g, k, 'w', (wall) => {
+    ['#b8493f', '#3f5d7f', '#d9a54a'].forEach((c, i) => picture(wall, k, 0.7 + i * 1.05, 1.9, 0.72, 1.1, '#6d4a2f', (q, w, h) => { q.fillStyle = '#f7efdc'; q.fillRect(0, 0, w, h); q.strokeStyle = c; q.lineWidth = 5; for (let r = 1; r < 5; r++) for (let x = 0; x < 4; x++) { q.beginPath(); q.arc(x * w * 0.33 + (r % 2 ? 0 : w * 0.16), h * (0.45 + r * 0.14), w * 0.16, Math.PI, 0); q.stroke(); } q.fillStyle = c; q.beginPath(); q.arc(w * (0.3 + i * 0.2), h * 0.22, w * 0.13, 0, 7); q.fill(); }, 0, 0.1));
+    k.soft(1.9, 0.9, 0.55, 0.03, '#7d4a2c', { p: [-2.2, 0.45, 0.45] }); for (const x of [-2.65, -1.75]) k.soft(0.86, 0.74, 0.03, 0.01, '#95603c', { p: [x, 0.46, 0.74] });
+    k.at({ p: [-2.6, 0.9, 0.45] }, () => { k.soft(0.5, 0.1, 0.34, 0.03, '#3f5d7f', { p: [0, 0.05, 0] }); k.line([[0, 0.1, 0], [0.06, 0.24, 0], [-0.08, 0.36, 0.02], [0.05, 0.5, 0]], 0.028, '#5b4238', 12); for (const [x, y, s] of [[-0.16, 0.36, 0.13], [0.15, 0.42, 0.12], [0.04, 0.56, 0.15], [-0.02, 0.4, 0.1]]) k.ball(s, '#4f7a4a', { p: [x, y, 0], s: [1.25, 0.55, 1], vary: 0.1 }, 9); });
+    k.at({ p: [-1.6, 0.9, 0.45] }, () => { for (let i = 0; i < 3; i++) k.turned([[0, 0], [0.07, 0], [0.1, 0.05], [0.09, 0.05], [0, 0.015]], ['#4f6d6a', '#b8493f', '#e8dcc4'][i], { p: [-0.2 + i * 0.22, 0, 0] }, 14); });
+    for (let i = 0; i < 4; i++) k.soft(1.25, 0.17, 0.85, 0.08, ['#f3ede2', '#8fa8b8', '#f3ede2', '#d9a54a'][i], { p: [-4.35, 0.09 + i * 0.165, 0.7] }); k.soft(0.7, 0.16, 0.34, 0.075, '#fdfaf2', { p: [-4.35, 0.76, 0.6] });
+  });
+  against(g, k, 'e', () => { for (let i = 0; i < 7; i++) { const a = -0.95 + i * 0.316; k.box(0.32, 0.72, 0.012, ['#f7efdc', '#e78aa5'][i % 2], { p: [2.4 + Math.sin(a) * 0.42, 1.75 + Math.cos(a) * 0.42, 0.13 + i * 0.004], r: [0, 0, -a] }); }  k.at({ p: [2.4, 0, 0.6] }, () => { k.soft(1.5, 0.06, 0.6, 0.02, '#6d4a2f', { p: [0, 0.42, 0] }); for (const x of [-0.65, 0.65]) k.box(0.07, 0.4, 0.5, '#6d4a2f', { p: [x, 0.2, 0] }); k.soft(0.52, 0.36, 0.32, 0.05, '#e8dcc4', { p: [-0.35, 0.64, 0] }); k.cyl(0.09, 0.09, 0.02, '#3a2c24', { p: [-0.42, 0.64, 0.165], r: [Math.PI / 2, 0, 0] }, 16); k.plant([0.4, 0.45, 0], 0.6, '#4f6d6a', '#6d9a5a', 14, 0.75); }); });
+  floorLamp(g, k, [4.9, 0, 5.2], '#fff0cf', '#6d4a2f'); floorLamp(g, k, [-4.9, 0, 5.2], '#fff0cf', '#6d4a2f'); lamp(g, '#ffe0ae', 8, [-4, 2, 4.4], 7); lamp(g, '#ffe0ae', 8, [4, 2, 4.4], 7);
+  ceiling(g, paint(512, 512, (c, w, h) => { c.fillStyle = '#b98f63'; c.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { c.fillStyle = `rgba(90,56,30,${rnd() * 0.12})`; c.fillRect(rnd() * w, 0, 2, h); } c.fillStyle = '#6d4a2f'; for (let i = 0; i < 4; i++) { c.fillRect(i * 128, 0, 9, h); c.fillRect(0, i * 128, w, 9); } }, [2.6, 2.3]), 4.7);
+  const cozy = air(g, 0.43, [0, 2, 3, 5, 7], '#ffffff');
 
   // garden
   view(g, 9, 5.2, [0, 2.2, -8.6], (c, w, h) => {
@@ -46,8 +72,9 @@ export const tatami: BuildRoom = (g) => {
   for (const x of [-3.6, 3.6]) k.box(0.2, 4.8, 0.24, dark, { p: [x, 2.4, -4.5] });
   const plaster = '#e4d3b2';
   k.box(7.2, 2.1, 0.12, plaster, { p: [0, 3.88, -4.55] }); for (let i = 0; i < 13; i++) k.box(0.05, 0.62, 0.08, wood, { p: [-3.3 + i * 0.55, 3.22, -4.46] }); k.box(7.2, 0.06, 0.1, wood, { p: [0, 3.53, -4.46] });
-  for (const s of [-1, 1]) k.box(0.14, 5, 17, plaster, { p: [s * 6.3, 2.5, 3.6] });
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.box(0.2, 5, 0.18, dark, { p: [s * 6.22, 2.5, -4.4 + i * 2.6] });
+  for (const s of [-1, 1]) k.box(0.14, 5, 11.2, plaster, { p: [s * 6.3, 2.5, 0.8] });
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.box(0.2, 5, 0.18, dark, { p: [s * 6.22, 2.5, -4.4 + i * 2.6] });
+  for (const s of [-1, 1]) k.box(0.2, 0.14, 10.8, dark, { p: [s * 6.22, 2.75, 0.8] });
 
   // left alcove: scroll and flowers. right: chest of drawers
   k.box(2.6, 5, 0.12, '#cdb58c', { p: [-4.95, 2.5, -4.75] }); k.box(2.6, 0.2, 1.0, dark, { p: [-4.95, 0.1, -4.35] });
@@ -79,11 +106,10 @@ export const tatami: BuildRoom = (g) => {
   for (const [s, c] of [[0, '#4f6d6a'], [2, '#e8dcc4'], [3, '#3f5d7f'], [5, '#4f6d6a'], [7, '#b8493f']] as const) onTable(k, s, 0.4315, () => { k.turned([[0, 0], [0.04, 0], [0.056, 0.05], [0.055, 0.1], [0.046, 0.1], [0.04, 0.02], [0, 0.02]], c, {}, 14); k.cyl(0.048, 0.044, 0.01, '#8fae5a', { p: [0, 0.082, 0] }, 12); });
   onTable(k, 4, 0.4315, () => { k.turned([[0, 0], [0.12, 0], [0.21, 0.09], [0.195, 0.09], [0.1, 0.02], [0, 0.02]], '#6d4a2f'); for (let i = 0; i < 7; i++) { const p: [number, number, number] = [Math.sin(i * 1.05) * (i < 6 ? 0.1 : 0), i < 6 ? 0.1 : 0.17, Math.cos(i * 1.05) * (i < 6 ? 0.1 : 0)]; k.ball(0.062, '#f0932b', { p, s: [1, 0.82, 1] }, 10); k.leaf(0.05, 0.03, '#4f7a3a', { p: [p[0], p[1] + 0.05, p[2]], r: [0, i, 0] }); } });
   cat(k, '#f3ede2', { p: [2.55, 0.02, -2.75], r: [0, 2.4, 0], s: 1.3 });
-  shadows(g);
   k.finish();
   return {
-    tableHeight: 0.4315, seatHeight: 0.23, floor: true, background: '#d5c4a4', door: [[5.6, 1.5], [3.3, 0.5]],
-    key: { color: '#fff0d6', power: 40, from: [-1.6, 4.4, -0.6] }, sky: ['#eaf2fa', '#b09a72', 2.7], exposure: 1.05,
-    tick(t) { snow(t); petals(t); },
+    tableHeight: 0.4315, seatHeight: 0.23, floor: true, background: '#d5c4a4', door: [[0, 5.6], [0, 3.2]], bounce: 0.9,
+    key: { color: '#fff0d6', power: 34, from: [-1.6, 4.4, -0.6] }, sky: ['#eaf2fa', '#b09a72', 1.7], exposure: 1.02,
+    tick(t) { cozy(t); snow(t); petals(t); },
   };
 };

@@ -88,6 +88,13 @@ function startAmbience() {
   }
   if (room === 'tatami') { hiss('lowpass', 420, 0.05, 0.07); often(3500, 9000, () => { const f = [1175, 1319, 1568, 1760, 2093][Math.floor(Math.random() * 5)]; tone(f, 2.6, 0.02); tone(f * 2.76, 1.4, 0.006); }); }
 
+  if (room === 'hostel') { hiss('lowpass', 240, 0.06, 3.1); often(2500, 9000, () => { for (let i = 0; i < 3 + Math.random() * 6; i++) tone(1900 + Math.random() * 500, 0.018, 0.012, 'square', i * 0.11 + Math.random() * 0.05); }); }
+  const chirp = (base: number) => { const n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) { tone(base + Math.random() * 700, 0.09, 0.014, 'sine', i * 0.13); tone(base * 1.22, 0.05, 0.008, 'sine', i * 0.13 + 0.05); } };
+  if (room === 'sakura') { hiss('lowpass', 520, 0.06, 0.09); hiss('highpass', 3200, 0.007); often(1400, 5200, () => chirp(2600)); often(11000, 24000, () => { [1175, 1568, 1760].forEach((f, i) => tone(f, 2.4, 0.012, 'sine', i * 0.5)); }); }
+  if (room === 'playground') { hiss('lowpass', 480, 0.05, 0.12); often(1200, 4200, () => chirp(3000)); often(3900, 4200, () => { tone(620, 0.32, 0.007, 'triangle'); tone(540, 0.3, 0.007, 'triangle', 1.9); }); often(9000, 26000, () => { tone(880, 0.12, 0.012, 'triangle'); tone(1175, 0.2, 0.012, 'triangle', 0.14); }); }
+  if (room === 'beach') { hiss('lowpass', 620, 0.13, 0.11); hiss('highpass', 2400, 0.012, 0.11); often(90, 620, () => tone(900 + Math.random() * 2400, 0.03, 0.03 * Math.random(), 'square')); }
+  if (room === 'rooftop') { hiss('lowpass', 420, 0.06, 0.1); often(2400, 8000, () => chirp(2300)); often(14000, 38000, () => { tone(392, 0.35, 0.007, 'triangle'); tone(392, 0.25, 0.007, 'triangle', 0.5); }); }
+
   playing = { room, stop: () => {
     timers.forEach(clearTimeout);
     out.gain.cancelScheduledValues(c.currentTime); out.gain.setTargetAtTime(0, c.currentTime, 0.4);
