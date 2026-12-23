@@ -15,7 +15,7 @@
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "screenshots": [
-    { "src": "/rooms/wide.webp", "sizes": "1280x720", "type": "image/webp", "form_factor": "wide", "label": "Playing in the snowed-in cabin" },
-    { "src": "/rooms/phone.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Playing under the cherry blossom" }
+    { "src": "/rooms/wide.webp", "sizes": "1280x720", "type": "image/webp", "form_factor": "wide", "label": "Passing chits in the haveli" },
+    { "src": "/rooms/phone.webp", "sizes": "780x1560", "type": "image/webp", "form_factor": "narrow", "label": "Getting ready at the beach bonfire" }
   ]
 }

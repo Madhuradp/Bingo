@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SEATS, type RoomId, type RoomView } from '../../shared/types.ts';
 import { points } from './bits.tsx';
 import { WallBar } from './Photos.tsx';
-import { act, onEvent } from './net.ts';
+import { act, local, onEvent, saved, toast } from './net.ts';
 import { setCamera, usePrints } from './photo.ts';
-import type { SceneState, Stage } from './scene/stage.ts';
+import { loadRoom } from './scene/rooms/index.ts';
+import type { SceneState, Stage, Tuning } from './scene/stage.ts';
 import { sound } from './sound.ts';
 import { setSimple } from './ui.ts';
 
@@ -29,10 +30,15 @@ function sceneState(view: RoomView | null, room: RoomId, preview: string, cheer:
   };
 }
 
+/** What this device managed last time. Forgotten after a week, in case it was just a bad day. */
+const tuned = (): Partial<Tuning> => { try { const t = JSON.parse(saved.get(local, 'tuning') || '{}'); return Date.now() - t.at < 7 * 864e5 ? t : {}; } catch { return {}; } };
+
 /** The 3D room behind everything, with name tags that follow people around. */
 export function RoomScene({ view, room, preview }: { view: RoomView | null; room: RoomId; preview: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
+  const [shown, setShown] = useState(false);            // the first place has been drawn
+  const [here, setHere] = useState<RoomId | null>(null); // the newest place that has been fetched
   const [shouts, setShouts] = useState<{ key: number; id: string; text: string }[]>([]);
   const [grabbed, setGrabbed] = useState<number[]>([]);
   const [looking, setLooking] = useState(false);
@@ -46,7 +52,9 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
     // The sign on the photo wall is written in the game's own handwriting, so that has to be here first.
     Promise.all([import('./scene/stage.ts'), document.fonts.load('700 40px Kalam').catch(() => null)]).then(([{ Stage }]) => {
       if (off) return;
-      made = new Stage(canvas.current!);
+      made = new Stage(canvas.current!, tuned());
+      made.onReady = () => setShown(true);
+      made.onTuned = (t) => saved.set(local, 'tuning', JSON.stringify({ ...t, at: Date.now() }));
       made.onLook = setLooking;
       made.onVisit = setVisiting;
       setStage(made);
@@ -76,9 +84,14 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
 
   const greeted = useRef(preview);
   useEffect(() => { if (view || greeted.current === preview) return; greeted.current = preview; setCheer(true); const t = setTimeout(() => setCheer(false), 1300); return () => clearTimeout(t); }, [preview, !view]);
-  useEffect(() => { stage?.update(sceneState(view, room, preview, cheer)); }, [stage, view, room, preview, cheer]);
-  useEffect(() => { if (stage && view) setCamera({ snap: (p) => stage.snap(p), flash: () => stage.flashNow(), visit: (at) => stage.goToPhoto(at) }); return () => setCamera(null); }, [stage, !view]);
-  useEffect(() => { stage?.hang(prints); }, [stage, prints, room]);
+  useEffect(() => {
+    let off = false;
+    loadRoom(room).then(() => { if (!off) setHere(room); }, () => { if (!off) toast('That place didn’t load. Check your internet and reload the page.'); });
+    return () => { off = true; };
+  }, [room]);
+  useEffect(() => { if (here === room) stage?.update(sceneState(view, room, preview, cheer)); }, [stage, here, view, room, preview, cheer]);
+  useEffect(() => { if (stage && shown && view) setCamera({ snap: (p) => stage.snap(p), flash: () => stage.flashNow(), visit: (at) => stage.goToPhoto(at) }); return () => setCamera(null); }, [stage, shown, !view]);
+  useEffect(() => { if (here === room) stage?.hang(prints); }, [stage, here, prints, room]);
   useEffect(() => { if (view?.phase === 'bingo') stage?.thump(); }, [stage, view?.phase]);
 
   useEffect(() => {
@@ -107,12 +120,13 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
   const pick = view?.pick;
   // Between rounds, or while only watching, any empty chair is yours to take.
   const canMove = !!view && isFree(view);
-  const canGrab = !!pick && !!view && view.order.includes(view.meId) && pick.mine < view.settings.cardsEach;
+  const canGrab = !!pick && !!view && !view.pause && view.order.includes(view.meId) && pick.mine < view.settings.cardsEach;
   const scored = view && view.phase !== 'lobby';
   return (
     <div className="scene">
-      <canvas ref={canvas} aria-hidden="true" className={stage ? 'on' : ''} />
-      {stage && view && view.players.map((p) => {
+      {!shown && <img className="still" src={`/rooms/${room}.webp`} alt="" />}
+      <canvas ref={canvas} aria-hidden="true" className={shown ? 'on' : ''} />
+      {stage && shown && view && view.players.map((p) => {
         const shout = shouts.find((s) => s.id === p.id);
         return (
           <div key={p.id} className={`nametag${view.turn?.playerId === p.id ? ' active' : ''}`} ref={(el) => stage.anchor('p:' + p.id, el)}>
@@ -127,16 +141,16 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
           </div>
         );
       })}
-      {stage && view && canMove && !pick && Array.from({ length: SEATS }, (_, i) => !view.players.some((p) => p.seat === i) && (
+      {stage && shown && view && canMove && !pick && Array.from({ length: SEATS }, (_, i) => !view.players.some((p) => p.seat === i) && (
         <button key={'s' + i} className="sit" ref={(el) => stage.anchor('s:' + i, el)} onClick={() => act('sit', { seat: i })}>Sit here</button>
       ))}
       {visiting !== false && <WallBar at={visiting} />}
-      {stage && !pick && visiting === false && (
+      {stage && shown && !pick && visiting === false && (
         <button className="lookbtn" style={corner} aria-pressed={looking} onClick={() => stage.lookAround(!looking)}>
           {looking ? 'Back to the table' : 'Look around'}
         </button>
       )}
-      {stage && pick && Array.from({ length: pick.total }, (_, i) => {
+      {stage && shown && pick && Array.from({ length: pick.total }, (_, i) => {
         const gone = grabbed.includes(i) || pick.taken.some((t) => t.i === i);
         return (
           <button key={`${view!.round}-${i}`} className="grab" ref={(el) => stage.anchor('c:' + i, el)} hidden={gone} disabled={!canGrab} aria-label={`Folded chit ${i + 1}`}

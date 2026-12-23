@@ -1,6 +1,5 @@
 import type { RoomId } from '../../shared/types.ts';
-import { mascotPicture } from '../../shared/mascots.ts';
-import { loadPicture, type Print } from './photo.ts';
+import { loadFace, loadPicture, type Print } from './photo.ts';
 
 // The picture of the whole game: a scrapbook page set in the place everyone played in.
 // Its backdrop, stickers and stamps are pictures of the real 3D place, in client/public/album.
@@ -73,7 +72,7 @@ export async function keepsake(photos: Print[], { title, room, place, rounds, da
   const [page, stickers, stamps, , ...faces] = await Promise.all([
     loadPicture(`/album/${room}-page.webp`), loadPicture(`/album/${room}-stickers.webp`), loadPicture(`/album/${room}-stamps.webp`),
     Promise.all(['700 40px Kalam', '700 30px "Baloo 2"'].map((f) => document.fonts.load(f).catch(() => null))),
-    ...scores.map((s) => loadPicture(mascotPicture(s.mascot))),
+    ...scores.map((s) => loadFace(s.mascot)),
   ]);
   let seed = 41 + photos.length * 97 + room.length; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const { spots, H } = arrange(photos.length, r), look = LOOKS[room], canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = canvas.getContext('2d')!;

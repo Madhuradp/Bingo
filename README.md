@@ -18,11 +18,11 @@
 </p>
 
 <p align="center">
-  <sub>If nobody has played for a while, the first visit can take about a minute to wake up.</sub>
+  <sub>If nobody has played for a while, your first visit can take about a minute, because the server has to wake up.</sub>
 </p>
 
 <p align="center">
-  <img src="docs/passing.gif" width="640" alt="Seven mascots around a table in a snowed-in cabin, passing folded chits from one to the next.">
+  <img src="docs/passing.gif" width="640" alt="A hamster, an axolotl, a frog, a bear, a unicorn and a strawberry around a table in a snowed-in cabin, passing folded chits from one to the next.">
 </p>
 
 ## How a round goes
@@ -30,7 +30,7 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/1-mascot.jpg" alt="The first screen, with a fox at the table and a grid of mascots to choose from.">
+      <img src="docs/1-mascot.jpg" alt="The first screen, with a red panda at the table and a grid of mascots to choose from.">
       <h3>1. Pick who you are</h3>
       Type your name and choose a mascot. Nobody in a room shares one, so be quick if you want the samosa.
     </td>
@@ -47,14 +47,14 @@
       They land folded in the middle. Take yours, open them, and get a few seconds to look and drag them into order.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/4-pass.jpg" alt="Your turn: three chits say Kiwi, one says Grapes and one says Banana.">
+      <img src="docs/4-pass.jpg" alt="Your turn: two chits say Lychee, and the others say Grapes, Chikoo and Kiwi.">
       <h3>4. Pass one on</h3>
-      Three Kiwis? Get rid of the Banana. You have five seconds, and if you freeze, a random one goes for you.
+      Two Lychees? Keep them and get rid of the Kiwi. You have five seconds, and if you freeze, a random one goes for you.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/5-bingo.jpg" alt="Four chits that all say Pomegranate, just after calling bingo.">
+      <img src="docs/5-bingo.jpg" alt="Four chits that all say Guava, just after calling bingo.">
       <h3>5. Call bingo, then race</h3>
       The game never tells you when you have a full set, so watch your chits. The moment someone calls it, everyone else slams a hand down. Slower hands get fewer points.
     </td>
@@ -74,9 +74,11 @@ Every place is a full 3D scene with its own music and background sound. Drag to 
 
 <p><img src="docs/places.jpg" width="100%" alt="All ten places with mascots at the table: Snowed-in cabin, Haveli baithak, Student bedroom, Attic hideout, Winter tatami room, Monsoon balcony, Cherry blossom tree, Playground, Beach bonfire and Kite rooftop."></p>
 
-## Thirty-six mascots
+## Fifty mascots
 
-<p><img src="docs/mascots.jpg" width="100%" alt="All 36 mascots with their names: animals, characters, the snack gang and people."></p>
+<p><img src="docs/mascots.jpg" width="100%" alt="All 50 mascots with their names: animals, characters, the snack gang and people."></p>
+
+They blink, watch whoever is passing, and close their eyes happily when they win.
 
 The bots are robots, so you always know who's real.
 
@@ -99,8 +101,10 @@ Play in the browser, or install it like an app. Open the game and choose **Insta
 - **Your own words.** Make a deck from inside jokes, your class, your family, anything.
 - **Silent bingo.** No alarm when someone gets a set, only a small hand by their name. Keep looking up.
 - **Drop out, come back.** If your internet goes, the computer plays for you until you return.
+- **Someone at the door?** The host can pause the game. Every timer stops until they press Resume.
 - **Fair on slow internet.** Your reaction time is measured on your own device and checked by the server.
 - **Music that notices.** It picks up while a round is on. Music, place sounds and game sounds have their own sliders.
+- **Light on your data.** The first screen needs less than half a megabyte, 3D place included. After that the game opens from your own device, even while the server is still waking up.
 - **Older phone or laptop?** The picture simplifies itself if 3D is a struggle, and there is a simple view with no 3D at all.
 
 ## The full rules
@@ -119,6 +123,7 @@ Play in the browser, or install it like an app. Open the game and choose **Insta
 - With 5 players, points are 500, 400, 300, 200 and 100. Not tapping in time gets 0. A wrong bingo costs 50.
 - Someone who arrives while chits are being grabbed is dealt in. Later than that, they sit down, watch, and get chits in the next round.
 - If the host leaves, the next person who joined becomes the host.
+- The host can pause at any time in a round, except in the few seconds when everyone is racing to tap. Chits lie face down until the host presses Resume. Then there's a 3-2-1, and whoever's turn it was gets their full time again.
 - Stalemates are not handled yet. The host can use "End game" if a round gets stuck. The number of passes is shown, so you can see how long rounds really take.
 
 </details>
@@ -186,7 +191,7 @@ There are no 3D model files and no sound files in this repository. Every chair, 
 | Screens | `client/src` |
 | Places | `client/src/scene/rooms`, one file each. Their names are in `shared/types.ts`, their pictures in `client/public/rooms` |
 | Props and photo walls | `client/src/scene/rooms/extras.ts` |
-| Mascots | Names in `shared/mascots.ts`, shapes in `client/src/scene/mascots.ts`, pictures in `client/public/mascots` |
+| Mascots | Names in `shared/mascots.ts`, shapes in `client/src/scene/mascots.ts`, pictures in `client/public/portraits` |
 | The scrapbook picture | Layout and colours in `client/src/keepsake.ts`, backdrops, stickers and stamps in `client/public/album` |
 | Music and sounds | `client/src/music.ts`, `client/src/sound.ts` |
 | App name, icon and colours | `client/public/manifest.webmanifest`, `client/public/icons` |

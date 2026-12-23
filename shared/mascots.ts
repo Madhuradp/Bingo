@@ -1,4 +1,4 @@
-/** Who you can be at the table. Their 3D shapes are in client/src/scene/mascots.ts, their pictures in client/public/mascots. */
+/** Who you can be at the table. Their 3D shapes are in client/src/scene/mascots.ts, their pictures in client/public/portraits. */
 export const MASCOTS = [
   { id: 'tiger', name: 'Tiger', group: 'Animals' },
   { id: 'panda', name: 'Panda', group: 'Animals' },
@@ -14,6 +14,14 @@ export const MASCOTS = [
   { id: 'koala', name: 'Koala', group: 'Animals' },
   { id: 'lion', name: 'Lion', group: 'Animals' },
   { id: 'peacock', name: 'Peacock', group: 'Animals' },
+  { id: 'redpanda', name: 'Red panda', group: 'Animals' },
+  { id: 'axolotl', name: 'Axolotl', group: 'Animals' },
+  { id: 'hamster', name: 'Hamster', group: 'Animals' },
+  { id: 'chick', name: 'Chick', group: 'Animals' },
+  { id: 'sheep', name: 'Sheep', group: 'Animals' },
+  { id: 'cow', name: 'Cow', group: 'Animals' },
+  { id: 'bear', name: 'Bear', group: 'Animals' },
+  { id: 'bee', name: 'Bee', group: 'Animals' },
   { id: 'astronaut', name: 'Astronaut', group: 'Characters' },
   { id: 'pirate', name: 'Pirate', group: 'Characters' },
   { id: 'wizard', name: 'Wizard', group: 'Characters' },
@@ -24,10 +32,16 @@ export const MASCOTS = [
   { id: 'dragon', name: 'Dragon', group: 'Characters' },
   { id: 'unicorn', name: 'Unicorn', group: 'Characters' },
   { id: 'ghost', name: 'Ghost', group: 'Characters' },
+  { id: 'snowman', name: 'Snowman', group: 'Characters' },
+  { id: 'cloud', name: 'Little cloud', group: 'Characters' },
   { id: 'mango', name: 'Mango', group: 'Snack gang' },
   { id: 'samosa', name: 'Samosa', group: 'Snack gang' },
   { id: 'icecream', name: 'Ice cream', group: 'Snack gang' },
   { id: 'cactus', name: 'Cactus', group: 'Snack gang' },
+  { id: 'momo', name: 'Momo', group: 'Snack gang' },
+  { id: 'chai', name: 'Chai', group: 'Snack gang' },
+  { id: 'strawberry', name: 'Strawberry', group: 'Snack gang' },
+  { id: 'boba', name: 'Boba tea', group: 'Snack gang' },
   { id: 'asha', name: 'Asha', group: 'People' },
   { id: 'kabir', name: 'Kabir', group: 'People' },
   { id: 'mia', name: 'Mia', group: 'People' },
@@ -40,4 +54,10 @@ export const MASCOTS = [
 export const MASCOT_GROUPS = ['Animals', 'Characters', 'Snack gang', 'People'] as const;
 export const isMascot = (id: unknown): id is string => MASCOTS.some((m) => m.id === id);
 /** Bots are always robots, in eight colours: bot0 to bot7. */
-export const mascotPicture = (id: string) => `/mascots/${id}.webp`;
+/** Everyone in a group shares one picture, five across, in the order of the list above. A phone then fetches five files instead of fifty-eight. */
+export const ACROSS = 5;
+export function portrait(id: string) {
+  const who = MASCOTS.find((m) => m.id === id), group = who ? MASCOTS.filter((m) => m.group === who.group) : null;
+  const at = who ? group!.indexOf(who) : Number(id.replace('bot', '')) || 0, rows = Math.ceil((group?.length ?? 8) / ACROSS);
+  return { src: `/portraits/${(who?.group ?? 'Robots').toLowerCase().replace(' ', '-')}.webp`, x: at % ACROSS, y: Math.floor(at / ACROSS), rows };
+}

@@ -4,6 +4,7 @@ import { AppleInstall, HowToPlay } from './bits.tsx';
 import { Home } from './Home.tsx';
 import { Lobby } from './Lobby.tsx';
 import { MascotDialog, savedMascot } from './MascotPicker.tsx';
+import { PauseButton } from './Paused.tsx';
 import { Album, Photographer } from './Photos.tsx';
 import { Final, RoundEnd } from './Results.tsx';
 import { RoomScene, isFree } from './RoomScene.tsx';
@@ -25,7 +26,8 @@ export function App() {
   const inRoom = !!view;
 
   useEffect(() => { ambience(inRoom ? room : null); if (inRoom) saved.set(local, 'room', room); }, [inRoom, room]);
-  useEffect(() => { mood(['pick', 'open', 'play'].includes(view?.phase ?? ''), view?.phase === 'bingo'); }, [view?.phase]);
+  const paused = !!view?.pause;
+  useEffect(() => { mood(!paused && ['pick', 'open', 'play'].includes(view?.phase ?? ''), view?.phase === 'bingo'); }, [view?.phase, paused]);
   useEffect(() => { void stayAwake(inRoom); }, [inRoom]);
   useEffect(() => { scrollTo(0, 0); }, [view?.phase]);
 
@@ -53,7 +55,8 @@ function TopBar() {
   return (
     <header className="bar">
       <strong>{running ? `Round ${view.round}${view.settings.endBy === 'rounds' ? ` of ${view.settings.rounds}` : ''}` : ROOMS.find((r) => r.id === view.settings.room)?.name}</strong>
-      <span>{running && view.settings.endBy === 'points' ? `First to ${view.settings.targetScore}` : `Room ${view.code}`}</span>
+      <span>{running && view.settings.endBy === 'points' ? `First to ${view.settings.targetScore}` : <><i>Room </i>{view.code}</>}</span>
+      <PauseButton />
       <PhotosButton />
       <SoundPanel />
       <Menu canEnd={running && view.hostId === view.meId} />

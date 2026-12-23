@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Photo, RoomId } from '../../../shared/types.ts';
 import { PHOTO_H, PHOTO_W, framePhoto, lineUp } from '../photo.ts';
 import { Person } from './people.ts';
 import { BUILDERS } from './rooms/index.ts';
 import { ROWS, photoWall } from './rooms/extras.ts';
 import { SEAT_R, seatSpot, type BuiltRoom } from './rooms/common.ts';
-import { REACH, rng, sideOf, type Side } from './kit.ts';
+import { REACH, rng, roundedBox, sideOf, type Side } from './kit.ts';
 
 export type Shot = 'wide' | 'seat' | 'floor';
 export interface SceneState {
@@ -22,6 +21,9 @@ export interface SceneState {
   floor: { total: number; seed: string; taken: { i: number; by: string }[] } | null;
 }
 export interface Rect { x: number; y: number; w: number; h: number }
+
+/** How finely to draw. Each device finds out what it can manage and remembers it. */
+export interface Tuning { quality: number; shadows: boolean }
 
 const CHITS = 80;
 const TOSS = 0.75;
@@ -68,13 +70,24 @@ export class Stage {
   private hover = { x: 0, y: 0, toX: 0, toY: 0 };
   private anchors = new Map<string, HTMLElement>();
   private clock = 0; private last = 0; private frame = 0; private slow = 0; private drawn = 0;
-  private quality = Math.min(devicePixelRatio || 1, 2);
+  private touch = matchMedia('(pointer: coarse)').matches;
+  private quality = Math.min(devicePixelRatio || 1, this.touch ? 1.5 : 2);
+  /** Until this moment, draw as smoothly as possible. After it, a phone may draw half as often to stay cool. */
+  private awake = 0;
+  onTuned: ((t: Tuning) => void) | undefined;
+  /** Fires when a place is ready to be seen. */
+  onReady: (() => void) | undefined;
+  private ready = false;
+  /** Done when the newest place is ready. */
+  settled: Promise<void> = Promise.resolve();
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private shake = 0;
   private shadows = true;
   running = true;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, tuned?: Partial<Tuning>) {
+    if (tuned?.quality) this.quality = Math.min(this.quality, Math.max(0.75, tuned.quality));
+    if (tuned?.shadows === false) this.shadows = false;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -111,6 +124,7 @@ export class Stage {
 
   private listen() {
     const c = this.canvas, down = new Map<number, { x: number; y: number }>();
+    for (const type of ['pointerdown', 'pointermove', 'wheel'] as const) c.addEventListener(type, () => this.stir(), { passive: true });
     let moved = false, spread = 0;
     const gap = () => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     c.addEventListener('pointerdown', (e) => { if (!down.size) moved = false; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); c.setPointerCapture(e.pointerId); if (down.size === 2) spread = gap(); });
@@ -166,6 +180,9 @@ export class Stage {
     this.onLook?.(on);
   }
 
+  /** Something is about to move. */
+  private stir(ms = 1800) { this.awake = Math.max(this.awake, performance.now() + ms); }
+
   private place(seat: number) { const [x, z] = seatSpot(seat); return new THREE.Vector3(x, 0, z); }
   /** Round the outside of the chairs from one direction to another, the short way. */
   private arc(a0: number, a1: number) {
@@ -189,7 +206,7 @@ export class Stage {
     });
     this.scene.remove(this.roomGroup);
     this.roomGroup = new THREE.Group();
-    this.room = BUILDERS[id](this.roomGroup);
+    this.room = BUILDERS.get(id)!(this.roomGroup);
     this.wall = photoWall(this.roomGroup, id);
     this.scene.add(this.roomGroup);
     this.scene.background = new THREE.Color(this.room.background);
@@ -209,18 +226,39 @@ export class Stage {
     this.flights = [];
     this.sides = this.roomGroup.children.filter((o) => !(o as THREE.Light).isLight)
       .map((object) => ({ object, side: (object.userData.side as Side) ?? sideOf(new THREE.Box3().setFromObject(object)) }));
-    // Photograph the room from the table and let that light everything in it.
-    this.showSides(true);
-    this.scene.environment = null;
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.chits.visible = false;
-    const next = pmrem.fromScene(this.scene, 0.05, 0.1, 150, { size: 128, position: new THREE.Vector3(0, 1.7, 0) });
-    this.chits.visible = true;
-    pmrem.dispose(); this.bounce?.dispose(); this.bounce = next;
-    this.scene.environment = next.texture;
-    this.scene.environmentIntensity = this.room.bounce ?? 0.7;
-    this.drawn = 0;
+    this.ready = false;
+    this.settled = this.prepare(id).catch((e) => { console.warn(e); this.show(id); }); // without its finest light, but there
   }
+
+  /** Gets a new place ready to draw. The slow part happens in the background where the device can, so typing and tapping never freeze. */
+  private async prepare(id: RoomId) {
+    const { renderer, scene } = this, compiled = () => Promise.race([renderer.compileAsync(scene, this.camera), new Promise((r) => setTimeout(r, 6000))]);
+    await null; // people are added right after the room
+    // Photograph the room from the table and let that light everything in it.
+    scene.environment = null;
+    const usual = renderer.toneMapping, plain = new THREE.WebGLRenderTarget(1, 1);
+    renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(plain);
+    const first = compiled();
+    renderer.setRenderTarget(null); renderer.toneMapping = usual;
+    await first; plain.dispose();
+    if (this.roomId !== id || this.over) return;
+    this.showSides(true);
+    const people = [...this.people.values(), ...this.leaving], pmrem = new THREE.PMREMGenerator(renderer);
+    this.chits.visible = false; people.forEach((p) => { p.root.visible = false; });
+    const next = pmrem.fromScene(scene, 0.05, 0.1, 150, { size: 128, position: new THREE.Vector3(0, 1.7, 0) });
+    this.chits.visible = true; people.forEach((p) => { p.root.visible = true; });
+    pmrem.dispose(); this.bounce?.dispose(); this.bounce = next;
+    scene.environment = next.texture;
+    scene.environmentIntensity = this.room.bounce ?? 0.7;
+    await compiled();
+    this.show(id);
+  }
+  private show(id: RoomId) {
+    if (this.roomId !== id || this.over) return;
+    this.drawn = 0; this.slow = 0; this.ready = true; this.stir();
+    this.onReady?.();
+  }
+  private over = false;
 
   /** From the table view, hide whatever stands between the camera and the table. */
   private showSides(all: boolean) {
@@ -252,7 +290,7 @@ export class Stage {
     const wide = Math.max(2.5, (Math.max(front, back) - 1) * 0.72 + 1.3), cam = new THREE.PerspectiveCamera(34, PHOTO_W / PHOTO_H, 0.1, 160);
     const d = Math.max(wide / 2 / (Math.tan(0.2967) * cam.aspect), back ? 3.7 : 3.2);
     const before = this.camera; this.camera = cam;
-    cam.position.set(0.25, 1.45, 3.2 + d); cam.lookAt(0, back ? 1.12 : 0.88, 3.0); cam.updateMatrixWorld();
+    cam.position.set(0.25, 1.45, 3.2 + d); cam.lookAt(0, back ? 1.04 : 0.8, 3.0); cam.updateMatrixWorld();
     this.showSides(false);
     this.flash.position.set(-1.2, 3.2, 3.2 + d); this.flash.target.position.set(0, 0.9, 3); this.flash.target.updateMatrixWorld(); this.flash.intensity = 1.15;
     this.renderer.setPixelRatio(1); this.renderer.setSize(PHOTO_W, PHOTO_H, false);
@@ -279,7 +317,7 @@ export class Stage {
       const object = new THREE.Group(), w = 0.62, h = w * 0.85, map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
       const add = (g: THREE.BufferGeometry, m: THREE.MeshStandardMaterialParameters, x: number, y: number, z: number) => { const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial(m)); mesh.position.set(x, y, z); object.add(mesh); };
-      if (!line) add(new RoundedBoxGeometry(w + 0.07, h + 0.07, 0.045, 2, 0.014), { color: ['#6b3f24', '#d9a441', '#3b3f55', '#8a3b32', '#2f6a62'][round % 5], roughness: 0.45, metalness: round % 5 === 1 ? 0.7 : 0 }, 0, 0, 0.02);
+      if (!line) add(roundedBox(w + 0.07, h + 0.07, 0.045, 2, 0.014), { color: ['#6b3f24', '#d9a441', '#3b3f55', '#8a3b32', '#2f6a62'][round % 5], roughness: 0.45, metalness: round % 5 === 1 ? 0.7 : 0 }, 0, 0, 0.02);
       // partly lit by itself, so faces can be made out in dim corners
       add(new THREE.PlaneGeometry(w, h), { map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.55, color: '#a8a8a8', roughness: 0.5, side: THREE.DoubleSide }, 0, 0, 0.048);
       if (line) for (const x of [-0.24, 0.24]) add(new THREE.BoxGeometry(0.03, 0.085, 0.035), { color: ['#e8574a', '#f2b84b', '#4f9a8a'][round % 3], roughness: 0.6 }, x, h / 2 + 0.005, 0.05);
@@ -300,7 +338,9 @@ export class Stage {
     wall.getWorldQuaternion(v.turn);
   }
 
+  /** The place in `s` has to be fetched first, with `loadRoom`. */
   update(s: SceneState) {
+    this.stir();
     const first = this.state?.meId !== s.meId, moved = this.state?.mySeat !== s.mySeat, newRoom = this.roomId !== s.room;
     this.state = s;
     this.setRoom(s.room);
@@ -503,6 +543,7 @@ export class Stage {
     }
     this.leaving = this.leaving.filter((p) => { busy = p.update(this.clock, dt, this.calm) || busy; p.showLegs(); if (p.gone) { p.dispose(); return false; } return true; });
     if (this.flashT > 0) { this.flashT = Math.max(0, this.flashT - dt * 2.6); this.flash.intensity = this.flashT ** 2 * 7; }
+    if (busy || this.look.on || this.visit.on || this.flashT > 0) this.stir(900);
     this.drawChits(dt);
     this.moveCamera(dt);
     this.moveLabels();
@@ -513,21 +554,23 @@ export class Stage {
 
   private loop = (now: number) => {
     this.frame = requestAnimationFrame(this.loop);
-    if (!this.running || document.hidden) { this.last = now; return; }
-    const gap = now - this.last;
-    if (gap < 14) return;
+    if (!this.running || !this.ready || document.hidden) { this.last = now; return; }
+    const gap = now - this.last, pace = this.touch && now > this.awake ? 30 : 14;
+    if (gap < pace) return;
     this.last = now;
     this.step(Math.min(0.05, gap / 1000));
     // On a slow device, draw fewer pixels, then drop shadows.
-    this.slow = this.slow * 0.96 + (gap > 34 ? 1 : 0) * 0.04;
+    this.slow = this.slow * 0.96 + (gap > pace + 20 ? 1 : 0) * 0.04;
     if (this.drawn > 60 && this.slow > 0.6) {
       this.slow = 0; this.drawn = 6;
       if (this.quality > 0.8) { this.quality = Math.max(0.75, this.quality * 0.75); this.resize(this.size.w, this.size.h); }
       else if (this.shadows) this.shadows = this.key.castShadow = this.sun.castShadow = false;
+      this.onTuned?.({ quality: this.quality, shadows: this.shadows });
     }
   };
 
   dispose() {
+    this.over = true;
     cancelAnimationFrame(this.frame); removeEventListener('pointermove', this.lean);
     this.people.forEach((p) => p.dispose()); this.leaving.forEach((p) => p.dispose());
     this.bounce?.dispose();

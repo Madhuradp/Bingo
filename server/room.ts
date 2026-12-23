@@ -15,8 +15,11 @@ export const TIMING = {
   hostGrace: 15_000,       // a host who drops out mid-game has this long to come back
   lobbyGrace: 180_000,     // before a game: long enough to go and share the invite in another app
   falseTapCooldown: 1_500,
+  getReady: 3_000,         // after a pause, a moment for everyone to look up
 };
 
+/** Something that will happen at a moment on the room's own clock. */
+interface Job { due: number; fn: () => void; timer?: NodeJS.Timeout }
 interface Card { id: string; word: string; group: string; groupName: string }
 
 export interface Player {
@@ -86,13 +89,17 @@ export class Room {
   private turnIdx = 0;
   private passes = 0;
   private deadline = 0;
-  private paused = false;
+  private waiting = false;                 // everybody has gone, so turns stand still
+  private stoppedAt: number | null = null; // the host pressed Pause
+  private resumeAt: number | null = null;  // ...and then Resume: the game goes on at this moment
+  private restart: NodeJS.Timeout | undefined;
+  private lost = 0;                        // time spent paused so far
   private claim: { byId: string; at: number; until: number; cards: Card[]; taps: Map<string, number> } | null = null;
   private result: RoundResult | null = null;
   private final: FinalResult | null = null;
   private photos: Photo[] = [];
-  private main: NodeJS.Timeout | undefined;
-  private extras = new Set<NodeJS.Timeout>();
+  private main: Job | undefined;           // the one that moves the round along
+  private jobs = new Set<Job>();
   private graces = new Map<string, NodeJS.Timeout>();
 
   constructor(
@@ -100,6 +107,60 @@ export class Room {
     private changed: () => void,
     private emit: (e: RoomEvent) => void,
   ) {}
+
+  // ---- the room's own clock ----
+
+  /** In milliseconds, like Date.now(), but it stands still while the game is paused. */
+  private now() { return (this.stoppedAt ?? Date.now()) - this.lost; }
+  /** Everything timed in a round goes through here, so a pause can hold all of it. */
+  private later(ms: number, fn: () => void) {
+    const job: Job = { due: this.now() + ms, fn };
+    this.jobs.add(job);
+    if (this.stoppedAt === null) this.run(job);
+    return job;
+  }
+  private run(job: Job) {
+    job.timer = setTimeout(() => { this.jobs.delete(job); job.fn(); }, job.due - this.now());
+  }
+  private cancel(job: Job | undefined) {
+    if (!job) return;
+    clearTimeout(job.timer);
+    this.jobs.delete(job);
+  }
+  private clearTimers() { this.jobs.forEach((job) => this.cancel(job)); }
+
+  /** Turns, bots and every countdown stop where they are. */
+  pause(pid: string) {
+    this.requireHost(pid);
+    if (this.phase === 'bingo') throw new GameError('Someone just called bingo. You can pause after this round.');
+    if (this.idle) return;
+    clearTimeout(this.restart);
+    this.resumeAt = null;
+    if (this.stoppedAt === null) {
+      this.stoppedAt = Date.now();
+      this.jobs.forEach((job) => clearTimeout(job.timer));
+    }
+    this.changed();
+  }
+  resume(pid: string) {
+    this.requireHost(pid);
+    if (this.stoppedAt === null || this.resumeAt !== null) return;
+    this.resumeAt = Date.now() + TIMING.getReady;
+    this.restart = setTimeout(() => {
+      this.startClock();
+      this.beginTurn(); // whoever's turn it is gets the full time again
+      this.changed();
+    }, TIMING.getReady);
+    this.changed();
+  }
+  private startClock() {
+    clearTimeout(this.restart);
+    this.resumeAt = null;
+    if (this.stoppedAt === null) return;
+    this.lost += Date.now() - this.stoppedAt;
+    this.stoppedAt = null;
+    this.jobs.forEach((job) => this.run(job));
+  }
 
   // ---- people ----
 
@@ -176,9 +237,9 @@ export class Room {
     if (this.order.length >= this.capacity()) return;
     this.order = this.bySeat([...this.order, p.id]);
     this.deal = this.makeCards(this.order.length);
-    this.deadline = Math.max(this.deadline, Date.now() + TIMING.pick / 2);
-    clearTimeout(this.main);
-    this.main = setTimeout(() => this.allPicked(), this.deadline - Date.now());
+    this.deadline = Math.max(this.deadline, this.now() + TIMING.pick / 2);
+    this.cancel(this.main);
+    this.main = this.later(this.deadline - this.now(), () => this.allPicked());
   }
   /** Chits go round the table chair by chair. */
   private bySeat(ids: string[]) { return [...ids].sort((a, b) => this.find(a).seat - this.find(b).seat); }
@@ -201,7 +262,7 @@ export class Room {
     this.emptySince = null;
     const host = this.players.find((x) => x.id === this.hostId);
     if (!host || (!host.connected && !this.graces.has(host.id))) this.hostId = p.id;
-    if (this.paused) { this.paused = false; this.beginTurn(); }
+    if (this.waiting) { this.waiting = false; this.beginTurn(); }
     this.changed();
   }
 
@@ -410,27 +471,18 @@ export class Room {
     });
   }
 
-  private clearTimers() {
-    clearTimeout(this.main);
-    this.extras.forEach((t) => clearTimeout(t));
-    this.extras.clear();
-  }
-  private later(ms: number, fn: () => void) {
-    const t = setTimeout(() => { this.extras.delete(t); fn(); }, ms);
-    this.extras.add(t);
-  }
-
   private startRound() {
     this.clearTimers();
+    this.startClock();
     this.round++;
     this.order = this.bySeat(this.players.slice(0, this.capacity()).map((p) => p.id));
     for (const p of this.players) Object.assign(p, { hand: [], newCardId: null, penalty: 0, lastFalseTap: 0 });
-    this.claim = null; this.result = null; this.passes = 0; this.paused = false;
+    this.claim = null; this.result = null; this.passes = 0; this.waiting = false;
     this.taken.clear();
     this.deal = this.makeCards(this.order.length);
     this.phase = 'pick';
-    this.deadline = Date.now() + TIMING.pick;
-    this.main = setTimeout(() => this.allPicked(), TIMING.pick);
+    this.deadline = this.now() + TIMING.pick;
+    this.main = this.later(TIMING.pick, () => this.allPicked());
     for (const pid of this.order) { const p = this.find(pid); if (this.auto(p)) this.botPicks(p); }
     this.changed();
   }
@@ -438,7 +490,7 @@ export class Room {
   private picksOf(pid: string) { return [...this.taken.values()].filter((x) => x === pid).length; }
 
   pick(pid: string, index: number) {
-    if (this.phase !== 'pick' || !this.order.includes(pid)) return;
+    if (this.phase !== 'pick' || this.stoppedAt !== null || !this.order.includes(pid)) return;
     if (!Number.isInteger(index) || index < 0 || index >= this.deal.length) return;
     if (this.taken.has(index) || this.picksOf(pid) >= this.settings.cardsEach) return;
     this.taken.set(index, pid);
@@ -466,13 +518,13 @@ export class Room {
     }
     this.phase = 'open';
     const look = this.settings.lookSeconds * 1000;
-    this.deadline = Date.now() + look;
-    this.main = setTimeout(() => {
+    this.deadline = this.now() + look;
+    this.main = this.later(look, () => {
       this.phase = 'play';
       this.turnIdx = (this.round - 1) % this.order.length; // a new person starts each round
       this.beginTurn();
       this.changed();
-    }, look);
+    });
     this.changed();
   }
 
@@ -489,23 +541,23 @@ export class Room {
   // ---- passing, one player at a time ----
 
   private beginTurn() {
-    clearTimeout(this.main);
     if (this.phase !== 'play') return;
-    if (!this.humans.length) { this.paused = true; return; }
+    this.cancel(this.main);
+    if (!this.humans.length) { this.waiting = true; return; }
     const p = this.find(this.order[this.turnIdx]);
     const total = this.settings.turnSeconds * 1000;
-    this.deadline = Date.now() + total;
+    this.deadline = this.now() + total;
 
     if (this.claim?.taps.has(p.id)) {
       // Silent mode: someone who has already tapped just lets chits go past.
-      this.main = setTimeout(() => this.autoPass(p), between(600, 1400));
+      this.main = this.later(between(600, 1400), () => this.autoPass(p));
     } else if (this.auto(p)) {
-      this.main = setTimeout(() => {
+      this.main = this.later(between(900, 2200), () => {
         if (!this.claim && this.fullSet(p)) this.tap(p.id, { seen: false, reactionMs: 0 });
         else this.move(p, this.botChoice(p));
-      }, between(900, 2200));
+      });
     } else {
-      this.main = setTimeout(() => this.autoPass(p), total + TIMING.turnGrace);
+      this.main = this.later(total + TIMING.turnGrace, () => this.autoPass(p));
     }
   }
 
@@ -530,7 +582,7 @@ export class Room {
   }
 
   pass(pid: string, cardId: string) {
-    if (this.phase !== 'play' || this.order[this.turnIdx] !== pid || this.claim?.taps.has(pid)) return;
+    if (this.phase !== 'play' || this.stoppedAt !== null || this.order[this.turnIdx] !== pid || this.claim?.taps.has(pid)) return;
     const p = this.find(pid);
     const card = p.hand.find((c) => c.id === cardId);
     if (card) this.move(p, card);
@@ -559,10 +611,10 @@ export class Room {
    * connection costs nothing. It is checked against what the server saw.
    */
   tap(pid: string, info: { seen?: unknown; reactionMs?: unknown }) {
-    if ((this.phase !== 'play' && this.phase !== 'bingo') || !this.order.includes(pid)) return;
+    if ((this.phase !== 'play' && this.phase !== 'bingo') || this.stoppedAt !== null || !this.order.includes(pid)) return;
     if (this.claim?.taps.has(pid)) return;
     const p = this.find(pid);
-    const now = Date.now();
+    const now = this.now();
     const set = this.fullSet(p);
 
     if (!this.claim) {
@@ -571,7 +623,7 @@ export class Room {
       this.claim = { byId: pid, at: now, until: now + windowMs, cards: set.slice(0, this.settings.cardsEach), taps: new Map([[pid, 0]]) };
       p.bingos++;
       this.later(windowMs, () => this.finishRound());
-      if (!this.settings.silent) { clearTimeout(this.main); this.phase = 'bingo'; }
+      if (!this.settings.silent) { this.cancel(this.main); this.phase = 'bingo'; }
       else if (this.order[this.turnIdx] === pid) this.beginTurn();
       for (const other of this.order.map((x) => this.find(x))) if (other !== p && this.auto(other)) this.botTap(other);
       return this.changed();
@@ -637,7 +689,8 @@ export class Room {
 
   private finishGame() {
     this.clearTimers();
-    this.claim = null; this.paused = false;
+    this.startClock();
+    this.claim = null; this.waiting = false;
     this.players.filter((p) => p.left).forEach((p) => this.drop(p));
     const sorted = [...this.players].sort((a, b) => b.score - a.score);
     const most = (title: string, value: (p: Player) => number, detail: (v: number) => string): Award[] => {
@@ -671,6 +724,7 @@ export class Room {
 
   destroy() {
     this.clearTimers();
+    clearTimeout(this.restart);
     this.graces.forEach((t) => clearTimeout(t));
   }
 
@@ -678,12 +732,12 @@ export class Room {
 
   view(pid: string): RoomView {
     const me = this.find(pid);
-    const left = Math.max(0, this.deadline - Date.now());
+    const left = Math.max(0, this.deadline - this.now());
     const s = this.settings;
     return {
       code: this.code, phase: this.phase, meId: pid, hostId: this.hostId,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, isBot: p.isBot, connected: p.connected, score: p.score, seat: p.seat, mascot: p.mascot, gained: p.gained,
+        id: p.id, name: p.name, isBot: p.isBot, connected: p.connected, left: p.left, score: p.score, seat: p.seat, mascot: p.mascot, gained: p.gained,
         inRound: this.order.includes(p.id),
         cardCount: this.phase === 'pick' ? this.picksOf(p.id) : p.hand.length,
       })),
@@ -700,9 +754,10 @@ export class Room {
       pick: this.phase === 'pick'
         ? { total: this.deal.length, taken: [...this.taken].map(([i, by]) => ({ i, by })), mine: this.picksOf(pid), msLeft: left } : null,
       photos: this.photos,
+      pause: this.stoppedAt === null ? null : { msLeft: this.resumeAt === null ? null : Math.max(0, this.resumeAt - Date.now()) },
       openMsLeft: this.phase === 'open' ? left : null,
       claim: this.claim ? {
-        byId: this.claim.byId, tapped: [...this.claim.taps.keys()], msLeft: Math.max(0, this.claim.until - Date.now()),
+        byId: this.claim.byId, tapped: [...this.claim.taps.keys()], msLeft: Math.max(0, this.claim.until - this.now()),
       } : null,
       result: this.phase === 'roundEnd' ? this.result : null,
       final: this.final,

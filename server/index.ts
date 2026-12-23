@@ -27,13 +27,21 @@ app.get('/info', (req, res) => {
   const local = req.hostname === 'localhost' || req.hostname === '127.0.0.1';
   res.json({ lan: local ? lanAddress() : null });
 });
+// The build leaves a Brotli copy beside each script and style sheet, about a quarter of the size to download.
+const assets = path.join(dist, 'assets'), forever = 'public, max-age=31536000, immutable';
+app.use('/assets', (req, res, next) => {
+  const file = path.join(assets, path.basename(req.path));
+  if (!/\.(js|css)$/.test(file) || !req.acceptsEncodings('br') || !existsSync(file + '.br')) return next();
+  res.set({ 'Content-Encoding': 'br', Vary: 'Accept-Encoding', 'Cache-Control': forever }).type(path.extname(file)).sendFile(file + '.br', { cacheControl: false });
+});
 app.use(express.static(dist, {
   index: false,
   setHeaders: (res, file) => {
     // Built files have a fingerprint in their name, so they can be kept. The rest must be checked each time.
-    res.setHeader('Cache-Control', file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache');
+    res.setHeader('Cache-Control', file.includes(`${path.sep}assets${path.sep}`) ? forever : 'no-cache');
   },
 }));
+app.use('/assets', (_req, res) => { res.status(404).end(); }); // a file from an older version, not a page
 const page = path.join(dist, 'index.html');
 let html = '';
 app.use((req, res) => {
@@ -43,7 +51,8 @@ app.use((req, res) => {
     const host = room?.players.find((p) => p.id === room.hostId);
     const invite = room && host ? { host: host.name, place: ROOMS.find((r) => r.id === room.settings.room)!.name, people: room.players.length } : null;
     const site = siteOf(req.get('host'), req.get('x-forwarded-proto'), req.protocol);
-    res.set('Cache-Control', 'no-cache').type('html').send(withPreview(html, previewTags(site, invite ? req.path : '/', invite)));
+    // The installed app looks for X-Chits to tell the game's own page from a "waking up" page of the host.
+    res.set({ 'Cache-Control': 'no-cache', 'X-Chits': '1' }).type('html').send(withPreview(html, previewTags(site, invite ? req.path : '/', invite)));
   } else res.status(503).send('The game screens are not built yet. Run "npm run build", then start again.');
 });
 
@@ -165,6 +174,8 @@ io.on('connection', (socket) => {
   inRoom('start', (r) => r.start(me));
   inRoom('next', (r) => r.next(me));
   inRoom('end', (r) => r.end(me));
+  inRoom('pause', (r) => r.pause(me));
+  inRoom('resume', (r) => r.resume(me));
   inRoom('toLobby', (r) => r.toLobby(me));
   inRoom('pick', (r, d) => r.pick(me, d.index));
   inRoom('pass', (r, d) => r.pass(me, String(d.id)));

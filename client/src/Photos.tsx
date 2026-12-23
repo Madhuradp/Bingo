@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ROOMS, type FinalResult, type Photo, type RoomId, type RoomView } from '../../shared/types.ts';
 import { Dialog, points } from './bits.tsx';
-import { keepsake } from './keepsake.ts';
 import { addPrint, download, hasPrint, keepPrints, keyOf, save, simplePhoto, useCamera, usePrints } from './photo.ts';
 import { sound } from './sound.ts';
 import { useUi } from './ui.ts';
@@ -85,10 +84,10 @@ export function GamePicture({ view, final, title }: { view: RoomView; final: Fin
     if (!whole) return;
     let off = false, url = '';
     const place = ROOMS.find((r) => r.id === view.settings.room)?.name, date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-    void keepsake(prints, {
+    void import('./keepsake.ts').then(({ keepsake }) => keepsake(prints, {
       title, room: view.settings.room, place: place ?? '', date, rounds: `${final.roundsPlayed} ${final.roundsPlayed === 1 ? 'round' : 'rounds'}`,
       scores: final.standings.map((s) => ({ place: s.place, name: s.name, points: `${points(s.score)} points`, mascot: view.players.find((p) => p.id === s.playerId)?.mascot ?? 'ghost' })),
-    }).then((blob) => { if (blob && !off) { url = URL.createObjectURL(blob); setMade({ blob, url }); } });
+    })).then((blob) => { if (blob && !off) { url = URL.createObjectURL(blob); setMade({ blob, url }); } });
     return () => { off = true; if (url) URL.revokeObjectURL(url); setMade(null); };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- scores no longer change once the game is over
   }, [prints, whole, title]);

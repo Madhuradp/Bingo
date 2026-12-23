@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { Kit, type Stuff } from './kit.ts';
-import { design } from './mascots.ts';
+import { HeadKit, design } from './mascots.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
+/** Height of the hips when standing. Short legs. */
+const STAND = 0.37;
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 
 /** One stretchy arm: a sleeve from shoulder to wherever the hand is. */
@@ -41,6 +43,8 @@ export class Person {
   readonly root = new THREE.Group();   // at the hips
   private body = new THREE.Group();
   private head: THREE.Group;
+  private eyes: THREE.Group; private happy: THREE.Group;
+  private blink = 1 + Math.random() * 4;
   private sitting = new THREE.Group();
   private walking = new THREE.Group();
   private legs: THREE.Object3D[] = [];
@@ -59,15 +63,15 @@ export class Person {
     const d = design(mascot), wide = d.wide ?? 1, body = { of: d.stuff };
     const k = new Kit(this.body, 5, false);
     // a soft pear shape, with round shoulders
-    k.turned([[0, -0.07], [0.1, -0.06], [0.175, 0], [0.212, 0.09], [0.21, 0.19], [0.188, 0.3], [0.158, 0.39], [0.112, 0.46], [0.07, 0.5], [0, 0.52]], d.top, { s: [1.04 * wide, 1, 0.88 * wide], ...body }, 28);
+    k.turned([[0, -0.085], [0.11, -0.075], [0.192, -0.015], [0.23, 0.08], [0.226, 0.17], [0.196, 0.28], [0.156, 0.38], [0.11, 0.455], [0.07, 0.5], [0, 0.52]], d.top, { s: [1.04 * wide, 1, 0.88 * wide], ...body }, 28);
     for (const x of [-1, 1]) k.ball(0.074, d.sleeve ?? d.top, { p: [x * 0.17 * wide, 0.405, 0.01], ...body }, 14);
-    d.body?.(k);
+    k.at({ s: [1.07 * wide, 1, 1.07 * wide] }, () => d.body?.(k)); // what they wear fits their size
     k.finish();
     this.head = new THREE.Group();
-    const h = new Kit(this.head, 3, false);
-    h.at({ s: 1.14 }, () => d.head(h));
-    h.finish();
-    this.head.position.y = 0.745;
+    const h = new HeadKit(this.head);
+    h.draw(d.head);
+    this.eyes = h.eyes; this.happy = h.happy;
+    this.head.position.y = 0.752;
     this.body.add(this.head);
 
     const s = new Kit(this.sitting, 5, false), leg = { of: d.stuff === 'fur' ? 'fur' as const : 'cloth' as const }, shoe = { of: d.stuff === 'fur' ? 'fur' as const : 'plain' as const };
@@ -80,7 +84,7 @@ export class Person {
     for (const x of [-0.1, 0.1]) {
       const one = new THREE.Group(); one.position.x = x;
       const l = new Kit(one, 5, false);
-      l.pill(0.09, 0.25, d.legs, { p: [0, -0.18, 0], ...leg }); l.soft(0.14, 0.1, 0.23, 0.048, d.shoes, { p: [0, -0.4, 0.04], ...shoe });
+      l.pill(0.094, 0.14, d.legs, { p: [0, -0.13, 0], ...leg }); l.soft(0.155, 0.105, 0.23, 0.05, d.shoes, { p: [0, -0.318, 0.035], ...shoe });
       l.finish(); this.legs.push(one); this.walking.add(one);
     }
     this.left = new Arm(this.root, new THREE.Vector3(0.17 * wide, 0.405, 0.01), d.sleeve ?? d.top, d.paw, d.stuff);
@@ -108,6 +112,8 @@ export class Person {
 
   get settled() { return this.seated >= 1; }
   push() { this.pushed = 1; }
+  /** Eyes shut happily, as in ^ ^. */
+  private beam(on: boolean) { this.happy.visible = on; this.eyes.visible = !on; }
 
   private face(target: THREE.Vector3, follow: number) {
     const want = Math.atan2(target.x - this.root.position.x, target.z - this.root.position.z);
@@ -125,12 +131,13 @@ export class Person {
       [[0.36, 0.92, 0.1], [-0.36, 0.92, 0.1]], [[0.3, 0.1, 0.05], [-0.24, 0.98, 0.16]], [[0.24, 0.98, 0.16], [-0.3, 0.1, 0.05]],
       [[0.08, 0.34, 0.27], [-0.08, 0.34, 0.27]], [[0.5, 0.52, 0.06], [-0.5, 0.52, 0.06]], [[0.26, 0.2, 0.2], [-0.46, 0.78, 0.06]],
     ] as [[number, number, number], [number, number, number]][])[pose % 6];
-    this.root.position.set(x, 0.46 + y, z); this.root.rotation.y = turn;
+    this.root.position.set(x, STAND + y, z); this.root.rotation.y = turn;
     this.sitting.visible = false; this.walking.visible = true;
     this.head.rotation.set(0, 0, [0.06, -0.12, 0.12, 0, -0.06, 0.1][pose % 6]);
     this.left.want.set(...l); this.right.want.set(...r);
     this.left.update(1); this.right.update(1);
     if (this.legs[0]) { this.legs[0].rotation.x = 0; this.legs[1].rotation.x = 0; }
+    this.beam(pose === 0);
   }
 
   /** Returns true while something is moving. */
@@ -145,7 +152,7 @@ export class Person {
       const a = this.path[i], b = this.path[i + 1];
       const f = Math.min(1, left / Math.max(0.01, a.distanceTo(b)));
       const step = t * 11;
-      this.root.position.set(a.x + (b.x - a.x) * f, 0.46 + Math.abs(Math.sin(step)) * 0.05, a.z + (b.z - a.z) * f);
+      this.root.position.set(a.x + (b.x - a.x) * f, STAND + Math.abs(Math.sin(step)) * 0.05, a.z + (b.z - a.z) * f);
       this.face(b, 1 - Math.exp(-dt * 10));
       this.legs[0].rotation.x = Math.sin(step) * 0.7; this.legs[1].rotation.x = -Math.sin(step) * 0.7;
       this.left.want.set(0.27, 0.12, Math.sin(-step) * 0.18); this.right.want.set(-0.27, 0.12, Math.sin(step) * 0.18);
@@ -155,7 +162,7 @@ export class Person {
         busy = true;
         this.seated = Math.min(1, this.seated + dt * 2.4);
         const s = smooth(this.seated);
-        this.root.position.copy(this.spot).setY(0.46 + (this.pose.seatHeight - 0.46) * s + Math.sin(s * Math.PI) * 0.12);
+        this.root.position.copy(this.spot).setY(STAND + (this.pose.seatHeight - STAND) * s + Math.sin(s * Math.PI) * 0.12);
       }
       this.face(new THREE.Vector3(), k);
       const onTable = this.pose.tableHeight - this.pose.seatHeight + 0.045;
@@ -184,6 +191,12 @@ export class Person {
       yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(yaw), Math.cos(yaw)))); pitch = 0;
     }
     if (!calm) yaw += Math.sin(t * 0.6 + this.nod * 3) * 0.12;
+    // a curious tilt of the head, and a blink every few seconds
+    const tilt = calm ? 0 : Math.sin(t * 0.43 + this.nod * 5) * 0.07 + (this.cheering ? Math.sin(t * 9) * 0.1 : 0);
+    this.head.rotation.z += (tilt - this.head.rotation.z) * k * 0.6;
+    this.beam(this.cheering && this.settled);
+    if (!calm && (this.blink -= dt) < 0) this.blink = Math.random() < 0.2 ? 0.3 : 2 + Math.random() * 4;
+    this.eyes.scale.y = this.blink < 0.15 ? 1 - Math.sin((this.blink / 0.15) * Math.PI) * 0.92 : 1;
     this.head.rotation.y += (yaw - this.head.rotation.y) * k * 0.6;
     this.head.rotation.x += (pitch - this.body.rotation.x * 0.7 - this.head.rotation.x) * k * 0.6;
     const quick = 1 - Math.exp(-dt * (this.tapped ? 22 : 10));

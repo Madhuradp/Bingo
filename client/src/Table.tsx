@@ -4,6 +4,7 @@ import { Board } from './Board.tsx';
 import { Hand } from './Hand.tsx';
 import { Countdown, points, wobble } from './bits.tsx';
 import { act, onEvent, tap } from './net.ts';
+import { Paused } from './Paused.tsx';
 import { sound } from './sound.ts';
 
 /** Seats go round clockwise from me at the bottom, so chits travel the way they would on the floor. */
@@ -23,23 +24,25 @@ export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
   const tapped = view.claim?.tapped ?? [];
   const iTapped = tapped.includes(view.meId);
   const waiting = view.order.filter((id) => !tapped.includes(id)).map(name);
+  const paused = !!view.pause;
   const myTurn = view.turn?.playerId === view.meId && !iTapped;
 
   useEffect(() => {
+    if (paused) return;
     const key = (e: KeyboardEvent) => { if (e.key.toLowerCase() === 'b' && !e.repeat && !e.ctrlKey && !e.metaKey) tap(); };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
-  }, []);
+  }, [paused]);
 
   if (view.pick) return <Floor view={view} me={me} simple={simple} />;
 
   return (
-    <main className="table">
+    <main className={`table${paused ? ' stopped' : ''}`}>
       <div className="status" aria-live="polite">
-        {view.phase === 'open' && <><b>Look at your chits</b><Countdown key="open" msLeft={view.openMsLeft ?? 0} totalMs={view.settings.lookSeconds * 1000} /></>}
+        {view.phase === 'open' && <><b>Look at your chits</b><Countdown key={`open-${paused}`} msLeft={view.openMsLeft ?? 0} totalMs={view.settings.lookSeconds * 1000} /></>}
         {view.turn && <>
           <b>{myTurn ? `Pass one to ${name(view.turn.nextId)}` : `${name(view.turn.playerId) === 'you' ? 'You' : name(view.turn.playerId)} passing to ${name(view.turn.nextId)}`}</b>
-          <Countdown key={`${view.passes}-${view.turn.playerId}`} msLeft={view.turn.msLeft} totalMs={view.turn.totalMs} />
+          <Countdown key={`${view.passes}-${view.turn.playerId}-${paused}`} msLeft={view.turn.msLeft} totalMs={view.turn.totalMs} />
         </>}
         {view.phase === 'bingo' && view.claim && (iTapped || !me) && <>
           <b>{view.claim.byId === view.meId ? 'You called bingo!' : me ? 'You’re in!' : `${name(view.claim.byId)} called bingo!`} {waiting.length ? `Waiting for ${waiting.join(', ')}` : ''}</b>
@@ -56,13 +59,14 @@ export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
       {me ? (
         <div className="mine">
           <p className="prompt">{iTapped ? (view.settings.silent ? 'You’re safe. Keep a straight face.' : 'You’re safe.') : myTurn ? 'Your turn. Tap a chit to pass it.' : view.phase === 'open' ? 'Drag to arrange. Passing starts soon.' : 'Your chits. Drag to arrange them.'}</p>
-          <Hand view={view} live={myTurn} />
-          <button className="bingo" disabled={view.phase === 'open' || iTapped} onClick={() => tap()}>{iTapped ? 'Hand down' : 'Bingo!'}</button>
+          <Hand view={view} live={myTurn && !paused} hidden={paused} />
+          <button className="bingo" disabled={view.phase === 'open' || iTapped || paused} onClick={() => tap()}>{iTapped ? 'Hand down' : 'Bingo!'}</button>
           <Reactions />
         </div>
       ) : <p className="watching">You’ve got a seat. This round is already going, so you’ll get chits in the next one.</p>}
 
       {view.phase === 'bingo' && view.claim && me && !iTapped && <Alarm view={view} by={name(view.claim.byId)} />}
+      <Paused view={view} />
     </main>
   );
 }
@@ -127,12 +131,13 @@ function Floor({ view, me, simple }: { view: RoomView; me: boolean; simple: bool
   const pick = view.pick!;
   const [grabbed, setGrabbed] = useState<number[]>([]);
   const left = view.settings.cardsEach - pick.mine;
+  const paused = !!view.pause;
   const columns = Math.ceil(Math.sqrt(pick.total * 0.85));
   const rows = Math.ceil(pick.total / columns);
   return (
-    <main className="table">
+    <main className={`table${paused ? ' stopped' : ''}`}>
       <div className="status" aria-live="polite"><b>{!me ? 'You’re watching this round.' : left > 0 ? `Grab ${left} ${left === 1 ? 'chit' : 'chits'}` : 'Waiting for the others to grab theirs'}</b>
-        <Countdown key={view.order.length} msLeft={pick.msLeft} totalMs={15000} />
+        <Countdown key={`${view.order.length}-${paused}`} msLeft={pick.msLeft} totalMs={15000} />
       </div>
       <Board view={view} />
       <div className="window">{simple && <div className="floor">
@@ -140,7 +145,7 @@ function Floor({ view, me, simple }: { view: RoomView; me: boolean; simple: bool
           const seed = `${view.code}${view.round}-${i}`;
           const gone = pick.taken.some((t) => t.i === i) || grabbed.includes(i);
           return (
-            <button key={i} className={`folded${gone ? ' gone' : ''}`} disabled={gone || !me || left <= 0} aria-label={`Folded chit ${i + 1}`}
+            <button key={i} className={`folded${gone ? ' gone' : ''}`} disabled={gone || !me || left <= 0 || paused} aria-label={`Folded chit ${i + 1}`}
               style={{
                 left: `${((i % columns) + 0.5) * (100 / columns) + wobble(seed + 'x', 22 / columns)}%`,
                 top: `${(Math.floor(i / columns) + 0.5) * (100 / rows) + wobble(seed + 'y', 20 / rows)}%`,
@@ -151,6 +156,7 @@ function Floor({ view, me, simple }: { view: RoomView; me: boolean; simple: bool
         })}
       </div>}</div>
       <Reactions />
+      <Paused view={view} />
     </main>
   );
 }

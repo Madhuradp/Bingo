@@ -17,8 +17,10 @@ export function Home({ room: scene, onRoom, mascot, onMascot }: { room: RoomId; 
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<'help' | 'apple' | null>(null);
   const { canInstall, installed } = useUi();
-  const [late, setLate] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setLate(true), 4000); return () => clearTimeout(t); }, []);
+  // The free server sleeps when nobody plays, and takes about a minute to wake.
+  const [waited, setWaited] = useState(0);
+  useEffect(() => { if (online) return setWaited(0); const t = setInterval(() => setWaited((s) => s + 1), 1000); return () => clearInterval(t); }, [online]);
+  const lost = !online && waited >= 3 && (!navigator.onLine || waited > 120);
   const [room, setRoom] = useState<Peek | null>(null);
 
   useEffect(() => {
@@ -65,6 +67,7 @@ export function Home({ room: scene, onRoom, mascot, onMascot }: { room: RoomId; 
           <p className="chosen"><Face id={mascot} size={72} /><b>{mascotName(mascot)}</b>{room?.taken?.includes(mascot) && <small>Someone in the room is already this one. Pick another, or you’ll get one that’s free.</small>}</p>
           <MascotPicker value={mascot} taken={room?.taken ?? []} onPick={onMascot} />
         </fieldset>
+        {!online && waited >= 3 && !lost && <p className="waking" role="status"><i />Waking the game up. It sleeps when nobody is playing and needs about a minute. You can get ready meanwhile.</p>}
         {invited
           ? <button className={room?.seat ? '' : 'main'} disabled={busy || !online}>Join room {invited}</button>
           : <>
@@ -78,7 +81,7 @@ export function Home({ room: scene, onRoom, mascot, onMascot }: { room: RoomId; 
               </div>
             </>}
         {error && <p className="error" role="alert">{error}</p>}
-        {!online && late && <p className="error" role="status">Can’t reach the game. You need internet to play, so check your connection.</p>}
+        {lost && <p className="error" role="status">Can’t reach the game. You need internet to play, so check your connection.</p>}
       </form>
       <div className="buttons">
         <button className="link" onClick={() => setDialog('help')}>How to play</button>

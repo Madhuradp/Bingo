@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Photo, RoomId } from '../../shared/types.ts';
-import { mascotPicture } from '../../shared/mascots.ts';
+import { ACROSS, portrait } from '../../shared/mascots.ts';
 import { isApple } from './ui.ts';
 
 // Group photos are drawn on each player's own device and kept only in memory: closing the game or starting a new one clears them.
@@ -64,10 +64,18 @@ export function lineUp(photo: Photo): { people: Photo['people']; front: number }
 }
 
 export const loadPicture = (src: string) => new Promise<HTMLImageElement | null>((done) => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
+/** One mascot's portrait, cut out of its group's picture. */
+export async function loadFace(id: string) {
+  const { src, x, y } = portrait(id), sheet = await loadPicture(src);
+  if (!sheet) return null;
+  const s = sheet.width / ACROSS, canvas = Object.assign(document.createElement('canvas'), { width: s, height: s });
+  canvas.getContext('2d')!.drawImage(sheet, x * s, y * s, s, s, 0, 0, s, s);
+  return canvas;
+}
 /** The photo for devices using the simple view: mascot pictures in front of the place. */
 export async function simplePhoto(photo: Photo, room: RoomId): Promise<HTMLCanvasElement> {
   const { people, front } = lineUp(photo);
-  const [place, ...faces] = await Promise.all([loadPicture(`/rooms/${room}.webp`), ...people.map((p) => loadPicture(mascotPicture(p.mascot)))]);
+  const [place, ...faces] = await Promise.all([loadPicture(`/rooms/${room}.webp`), ...people.map((p) => loadFace(p.mascot))]);
   const canvas = Object.assign(document.createElement('canvas'), { width: PHOTO_W, height: PHOTO_H }), c = canvas.getContext('2d')!;
   c.fillStyle = '#cfe0f5'; c.fillRect(0, 0, PHOTO_W, PHOTO_H);
   if (place) { c.filter = 'blur(3px)'; c.drawImage(place, -60, -40, PHOTO_W + 120, (PHOTO_W + 120) * 0.625 + 80); c.filter = 'none'; }

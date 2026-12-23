@@ -1,8 +1,12 @@
+import type { CSSProperties } from 'react';
 import type { RoomView } from '../../shared/types.ts';
-import { mascotPicture } from '../../shared/mascots.ts';
+import { ACROSS, portrait } from '../../shared/mascots.ts';
 import { points } from './bits.tsx';
 
-export const Face = ({ id, size = 34 }: { id: string; size?: number }) => <img className="face" src={mascotPicture(id)} alt="" width={size} height={size} draggable={false} />;
+export function Face({ id, size = 34 }: { id: string; size?: number }) {
+  const { src, x, y, rows } = portrait(id);
+  return <span className="face" aria-hidden="true" style={{ '--size': `${size}px`, backgroundImage: `url(${src})`, backgroundSize: `${ACROSS * 100}% ${rows * 100}%`, backgroundPosition: `${(x / (ACROSS - 1)) * 100}% ${rows > 1 ? (y / (rows - 1)) * 100 : 0}%` } as CSSProperties} />;
+}
 
 /** Who is ahead. A panel beside the room on wide screens, a strip along the top on phones. */
 export function Board({ view, inline = false }: { view: RoomView; inline?: boolean }) {

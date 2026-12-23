@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Shade } from './bake.ts';
 
@@ -10,6 +9,20 @@ export interface Place { p?: V3; r?: V3; s?: V3 | number; vary?: number; of?: St
 const STUFF = { plain: 0, wood: 1, cloth: 4, metal: 5, glaze: 6, fur: 7 };
 const isBrown = (c: THREE.Color) => { const h = c.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace); return h.h > 0.035 && h.h < 0.105 && h.s > 0.2 && h.s < 0.75 && h.l > 0.1 && h.l < 0.68; };
 const isGold = (c: THREE.Color) => { const h = c.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace); return h.h > 0.09 && h.h < 0.14 && h.s > 0.45 && h.l > 0.38 && h.l < 0.64; };
+
+/** A box with soft corners. Its corners are shared between triangles, which three's own version doesn't do. */
+export function roundedBox(w: number, h: number, d: number, segments: number, radius: number) {
+  const n = segments * 2 + 1, g = new THREE.BoxGeometry(1, 1, 1, n, n, n), p = g.attributes.position.array, m = g.attributes.normal.array;
+  const box = [w / 2 - radius, h / 2 - radius, d / 2 - radius], half = 0.5 / n;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = Math.sign(p[i]), y = Math.sign(p[i + 1]), z = Math.sign(p[i + 2]);
+    let a = p[i] - x * half, b = p[i + 1] - y * half, c = p[i + 2] - z * half;
+    const l = Math.hypot(a, b, c) || 1; a /= l; b /= l; c /= l;
+    p[i] = box[0] * x + a * radius; p[i + 1] = box[1] * y + b * radius; p[i + 2] = box[2] * z + c * radius;
+    m[i] = a; m[i + 1] = b; m[i + 2] = c;
+  }
+  return g;
+}
 
 /** Repeatable randomness, so a room looks the same for everyone. */
 export function rng(seed: number) {
@@ -47,8 +60,10 @@ export class Kit {
     // measured before it is moved into place
     geometry.computeBoundingBox();
     const whole = geometry.boundingBox!.clone();
-    const g = geometry.index ? geometry.toNonIndexed() : geometry;
-    for (const name of Object.keys(g.attributes)) if (!['position', 'normal'].includes(name)) g.deleteAttribute(name);
+    const g = new THREE.BufferGeometry(), { position, normal } = geometry.attributes;
+    g.setAttribute('position', (position as THREE.BufferAttribute).clone()); g.setAttribute('normal', (normal as THREE.BufferAttribute).clone());
+    // Neighbouring triangles share their corners: about a quarter of the points to work out, send and draw.
+    g.setIndex(geometry.index ?? Array.from({ length: position.count }, (_, i) => i));
     g.applyMatrix4(matrix(place)).applyMatrix4(this.frames.at(-1)!);
     const c = new THREE.Color(color);
     const of = place.of ?? this.of ?? 'plain';
@@ -77,7 +92,7 @@ export class Kit {
   }
   box(w: number, h: number, d: number, color: THREE.ColorRepresentation, place?: Place) { this.add(new THREE.BoxGeometry(w, h, d), color, this.guess(color, place, 'plain', false)); }
   soft(w: number, h: number, d: number, radius: number, color: THREE.ColorRepresentation, place?: Place) {
-    this.add(new RoundedBoxGeometry(w, h, d, Math.max(w, h, d) < 0.3 ? 1 : 2, Math.min(radius, w / 2.01, h / 2.01, d / 2.01)), color, radius >= 0.06 && Math.max(w, h, d) > 0.3 ? { of: 'cloth', ...place } : this.guess(color, place, 'plain', false));
+    this.add(roundedBox(w, h, d, Math.max(w, h, d) < 0.3 ? 1 : 2, Math.min(radius, w / 2.01, h / 2.01, d / 2.01)), color, radius >= 0.06 && Math.max(w, h, d) > 0.3 ? { of: 'cloth', ...place } : this.guess(color, place, 'plain', false));
   }
   cyl(top: number, bottom: number, h: number, color: THREE.ColorRepresentation, place?: Place, sides = 20) {
     this.add(new THREE.CylinderGeometry(top, bottom, h, sides), color, this.guess(color, place));

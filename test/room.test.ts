@@ -179,7 +179,7 @@ test('mascots: you get the one you ask for, nobody shares, and bots are robots',
   const other = c.mascot === 'fox' ? 'owl' : 'fox';
   if (b.mascot !== other) { room.changeMascot(c.id, other); assert.equal(c.mascot, other); }
   room.start(a.id);
-  assert.throws(() => room.changeMascot(a.id, 'ninja'), /between rounds/);
+  assert.throws(() => room.changeMascot(a.id, a.mascot), /between rounds/);
 });
 
 test('one group photo for each round, gone when the next game starts or settings open', () => {
@@ -260,3 +260,122 @@ for (const mode of ['single', 'multi'] as const) for (const silent of [false, tr
     assert.equal(room.view(me.id).final!.roundsPlayed, 3);
   });
 }
+
+test('pausing stops the turn for as long as it takes, then gives that player their full time', () => {
+  const { room, ps, host } = game();
+  toPlay(room, host);
+  tick(4000);
+  assert.throws(() => room.pause(ps[1].id), /Only the host/);
+  room.pause(host);
+  tick(10 * 60_000);
+  room.pass(ps[0].id, ps[0].hand[0].id); room.tap(ps[1].id, {});
+  let v = room.view(ps[1].id);
+  assert.equal(v.turn!.playerId, ps[0].id);
+  assert.equal(v.passes, 0);
+  assert.equal(ps[1].score, 0, 'hitting Bingo while paused costs nothing');
+  assert.deepEqual(v.pause, { msLeft: null });
+
+  assert.throws(() => room.resume(ps[1].id), /Only the host/);
+  room.resume(host);
+  assert.equal(room.view(host).pause!.msLeft, TIMING.getReady);
+  tick(TIMING.getReady - 200); assert.ok(room.view(host).pause);
+  tick(200);
+  v = room.view(host);
+  assert.equal(v.pause, null);
+  assert.equal(v.turn!.msLeft, 5000);
+  tick(4900); assert.equal(room.view(host).turn!.playerId, ps[0].id);
+  tick(600); assert.equal(room.view(host).turn!.playerId, ps[1].id);
+});
+
+test('pausing while chits are grabbed or read keeps the time that was left', () => {
+  const { room, ps, host } = game();
+  room.start(host);
+  tick(5000);
+  room.pause(host);
+  tick(60_000);
+  room.pick(ps[0].id, 0);
+  assert.equal(room.view(host).pick!.taken.length, 0);
+  assert.equal(room.view(host).pick!.msLeft, TIMING.pick - 5000);
+  room.resume(host); tick(TIMING.getReady);
+  tick(TIMING.pick - 5100); assert.equal(room.phase, 'pick');
+  tick(100); assert.equal(room.phase, 'open');
+  tick(3000);
+  room.pause(host); tick(60_000);
+  assert.equal(room.view(host).openMsLeft, 7000);
+  room.resume(host); tick(TIMING.getReady + 6900); assert.equal(room.phase, 'open');
+  tick(100); assert.equal(room.phase, 'play');
+});
+
+test('bots stop too, and pressing Pause again during the countdown keeps the game stopped', () => {
+  const { room, host } = game(1);
+  for (let i = 0; i < 3; i++) room.addBot(host);
+  toPlay(room, host);
+  tick(5400); // my turn runs out; a bot is next
+  room.pause(host);
+  const { passes } = room.view(host);
+  tick(60_000); assert.equal(room.view(host).passes, passes);
+  room.resume(host); tick(1000); room.pause(host);
+  tick(60_000);
+  assert.deepEqual(room.view(host).pause, { msLeft: null });
+  assert.equal(room.view(host).passes, passes);
+  room.resume(host); tick(TIMING.getReady + 2300);
+  assert.ok(room.view(host).passes > passes || room.phase !== 'play', 'the bot passed one on, or called bingo');
+});
+
+test('no pausing once bingo is called; in silent mode a pause does not count as slow tapping', () => {
+  const loud = game();
+  toPlay(loud.room, loud.host);
+  giveSet(loud.room, loud.ps[2].id);
+  loud.room.tap(loud.ps[2].id, {});
+  assert.throws(() => loud.room.pause(loud.host), /just called bingo/);
+
+  const { room, ps, host } = game(3, { silent: true });
+  toPlay(room, host);
+  giveSet(room, ps[0].id);
+  room.tap(ps[0].id, {});
+  tick(1000);
+  room.pause(host); tick(5 * 60_000); room.resume(host); tick(TIMING.getReady);
+  room.tap(ps[1].id, { seen: true, reactionMs: 400_000 });
+  assert.equal(room.phase, 'play', 'the time to tap was held as well');
+  room.tap(ps[2].id, { seen: true, reactionMs: 400_000 });
+  assert.equal(room.phase, 'roundEnd');
+  assert.ok(room.view(host).result!.rows[1].timeMs! <= 1100);
+});
+
+test('a paused game survives people leaving: they can come back, and a new host can carry on', () => {
+  const { room, joined: [host, second, third] } = game();
+  toPlay(room, host.id);
+  room.pause(host.id);
+  room.disconnected(third.id);
+  tick(5 * 60_000);
+  assert.equal(room.view(host.id).passes, 0);
+  assert.equal(room.rejoin(third.token), third);
+  assert.ok(room.view(third.id).pause);
+  assert.equal(third.hand.length, 4);
+
+  room.leave(host.id);
+  assert.equal(room.view(second.id).players.find((p) => p.id === host.id)!.left, true);
+  assert.equal(room.view(second.id).hostId, second.id);
+  room.resume(second.id); tick(TIMING.getReady);
+  assert.equal(room.view(second.id).pause, null);
+
+  // Ending a paused game leaves nothing stuck for the next one.
+  room.pause(second.id); room.end(second.id);
+  assert.equal(room.phase, 'gameEnd');
+  assert.equal(room.view(second.id).pause, null);
+  toPlay(room, second.id);
+});
+
+test('everybody drops out of a paused game and one comes back', () => {
+  const { room, ps, host } = game(3);
+  toPlay(room, host);
+  room.pause(host);
+  for (const p of ps) room.disconnected(p.id);
+  tick(60_000);
+  const back = ps.find((p) => p.id !== host)!;
+  room.rejoin(back.token);
+  assert.equal(room.view(back.id).hostId, back.id);
+  assert.deepEqual(room.view(back.id).pause, { msLeft: null });
+  room.resume(back.id); tick(TIMING.getReady + 20_000);
+  assert.ok(room.view(back.id).passes > 0);
+});

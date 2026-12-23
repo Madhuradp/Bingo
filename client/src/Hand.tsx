@@ -6,8 +6,8 @@ import { sound } from './sound.ts';
 
 let remembered: string[] = []; // survives switching between views in the same round
 
-/** My chits, in the order I like. Drag one to move it; on my turn, tap one to pass it. */
-export function Hand({ view, live }: { view: RoomView; live: boolean }) {
+/** My chits, in the order I like. Drag one to move it; on my turn, tap one to pass it. `hidden`: face down, while the game is paused. */
+export function Hand({ view, live, hidden = false }: { view: RoomView; live: boolean; hidden?: boolean }) {
   const [order, setOrder] = useState(remembered);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -22,6 +22,7 @@ export function Hand({ view, live }: { view: RoomView; live: boolean }) {
   ];
   const ids = cards.map((c) => c.id).join();
   useEffect(() => { remembered = ids ? ids.split(',') : []; setOrder((o) => (o.join() === ids ? o : remembered)); }, [ids]);
+  useEffect(() => { if (hidden) { press.current = null; setDrag(null); } }, [hidden]);
   useEffect(() => { if (drag && !view.hand.some((c) => c.id === drag.id)) { press.current = null; setDrag(null); } }, [view.hand, drag]);
 
   const move = (id: string, to: number) => {
@@ -70,7 +71,7 @@ export function Hand({ view, live }: { view: RoomView; live: boolean }) {
   };
 
   return (
-    <div ref={box} className={`hand${live ? ' live' : ''}`} role="group" aria-label="Your chits. Use the arrow keys to move one."
+    <div ref={box} className={`hand${live ? ' live' : ''}`} inert={hidden} role="group" aria-label="Your chits. Use the arrow keys to move one."
       style={{ '--n': view.settings.cardsEach + 1, '--per': view.settings.cardsEach > 5 ? 4 : 3 } as CSSProperties}>
       {cards.map((c, i) => (
         <button key={c.id} data-id={c.id} className={`${c.id === view.newCardId ? 'new' : ''}${drag?.id === c.id ? ' held' : ''}`}
@@ -78,7 +79,7 @@ export function Hand({ view, live }: { view: RoomView; live: boolean }) {
           style={drag?.id === c.id ? { transform: `translate(${drag.x}px, ${drag.y}px)` } : undefined}
           onPointerDown={down(c.id)} onPointerMove={go} onPointerUp={up} onPointerCancel={up} onKeyDown={key(c.id, i)}
           onClick={(e) => { if (live && e.timeStamp - dropped.current > 350) void act('pass', { id: c.id }); }}>
-          <Chit word={c.word} category={c.category} seed={c.id} />
+          <Chit word={hidden ? '' : c.word} category={hidden ? undefined : c.category} seed={c.id} />
         </button>
       ))}
     </div>

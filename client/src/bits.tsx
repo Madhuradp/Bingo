@@ -62,7 +62,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         <li>Got a set? Hit Bingo. The game won’t tell you, so watch your chits.</li>
         <li>Everyone else taps as fast as they can. The quicker you are, the more points you get. Not tapping gets you nothing.</li>
       </ol>
-      <p>Hitting Bingo without a set costs 50 points.</p>
+      <p>Hitting Bingo without a set costs 50 points. If someone has to step away, the host can press Pause at the top.</p>
       <button className="main" onClick={onClose}>Got it</button>
     </Dialog>
   );

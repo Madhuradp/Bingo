@@ -8,6 +8,9 @@ const DIRS: [number, number, number][] = Array.from({ length: 22 }, (_, i) => {
   return [Math.cos(a) * r, y, Math.sin(a) * r];
 });
 
+const STEPS: number[] = [];
+for (let s = 0.24; s < REACH; s += 0.16) STEPS.push(s);
+
 export class Shade {
   private grid = new Uint8Array(X * Y * Z);
 
@@ -15,28 +18,30 @@ export class Shade {
     const i = Math.floor((x - X0) / CELL), j = Math.floor(y / CELL), k = Math.floor((z - Z0) / CELL);
     if (i >= 0 && i < X && j >= 0 && j < Y && k >= 0 && k < Z) this.grid[(k * Y + j) * X + i] = 1;
   }
-  private full(x: number, y: number, z: number) {
-    if (y < 0) return true;
-    const i = Math.floor((x - X0) / CELL), j = Math.floor(y / CELL), k = Math.floor((z - Z0) / CELL);
-    return i >= 0 && i < X && j < Y && k >= 0 && k < Z && this.grid[(k * Y + j) * X + i] === 1;
-  }
   /** Mark the space a shape fills. */
   add(g: THREE.BufferGeometry) {
-    const p = g.attributes.position.array;
-    for (let t = 0; t < p.length; t += 9) {
-      const ax = p[t], ay = p[t + 1], az = p[t + 2], ux = p[t + 3] - ax, uy = p[t + 4] - ay, uz = p[t + 5] - az, vx = p[t + 6] - ax, vy = p[t + 7] - ay, vz = p[t + 8] - az;
-      const m = Math.min(200, Math.ceil(Math.hypot(ux, uy, uz) / CELL / 0.9)) || 1, n = Math.min(200, Math.ceil(Math.hypot(vx, vy, vz) / CELL / 0.9)) || 1;
+    const p = g.attributes.position.array, index = g.index!.array;
+    for (let t = 0; t < index.length; t += 3) {
+      const a = index[t] * 3, b = index[t + 1] * 3, c = index[t + 2] * 3;
+      const ax = p[a], ay = p[a + 1], az = p[a + 2], ux = p[b] - ax, uy = p[b + 1] - ay, uz = p[b + 2] - az, vx = p[c] - ax, vy = p[c + 1] - ay, vz = p[c + 2] - az;
+      const m = Math.min(200, Math.ceil(Math.sqrt(ux * ux + uy * uy + uz * uz) / CELL / 0.9)) || 1, n = Math.min(200, Math.ceil(Math.sqrt(vx * vx + vy * vy + vz * vz) / CELL / 0.9)) || 1;
       for (let i = 0; i <= m; i++) for (let j = 0; j <= n; j++) { const u = i / m, v = j / n; if (u + v > 1.001) break; this.put(ax + ux * u + vx * v, ay + uy * u + vy * v, az + uz * u + vz * v); }
     }
   }
-  /** 1 = open to the light, lower = tucked away. */
+  /** 1 = open to the light, lower = tucked away. This runs for every corner of every shape, so it is written for speed. */
   at(x: number, y: number, z: number, nx: number, ny: number, nz: number) {
+    const grid = this.grid, ox = (x + nx * 0.04 - X0) / CELL, oy = (y + ny * 0.04) / CELL, oz = (z + nz * 0.04 - Z0) / CELL;
     let blocked = 0, total = 0;
-    for (const [dx, dy, dz] of DIRS) {
-      const w = dx * nx + dy * ny + dz * nz;
+    for (let d = 0; d < DIRS.length; d++) {
+      const dir = DIRS[d], w = dir[0] * nx + dir[1] * ny + dir[2] * nz;
       if (w < 0.12) continue;
       total += w;
-      for (let s = 0.24; s < REACH; s += 0.16) if (this.full(x + dx * s + nx * 0.04, y + dy * s + ny * 0.04, z + dz * s + nz * 0.04)) { blocked += w * (1 - s / (REACH + 0.15)); break; }
+      const dx = dir[0] / CELL, dy = dir[1] / CELL, dz = dir[2] / CELL;
+      for (let n = 0; n < STEPS.length; n++) {
+        const s = STEPS[n], j = oy + dy * s, i = ox + dx * s, k = oz + dz * s;
+        // under the floor, or in a filled cell
+        if (j < 0 || (j < Y && i >= 0 && i < X && k >= 0 && k < Z && grid[((k | 0) * Y + (j | 0)) * X + (i | 0)] === 1)) { blocked += w * (1 - s / (REACH + 0.15)); break; }
+      }
     }
     return total ? 1 - blocked / total : 1;
   }

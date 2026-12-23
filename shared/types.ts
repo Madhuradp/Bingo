@@ -57,6 +57,8 @@ export interface PlayerView {
   name: string;
   isBot: boolean;
   connected: boolean;
+  /** Pressed Leave: they are not coming back. */
+  left: boolean;
   score: number;
   /** Which chair, 0 to 7, going clockwise round the table. */
   seat: number;
@@ -124,6 +126,8 @@ export interface RoomView {
   newCardId: string | null;
   pick: { total: number; taken: { i: number; by: string }[]; mine: number; msLeft: number } | null;
   openMsLeft: number | null;
+  /** Set while the host has paused the game. msLeft: they pressed Resume, and it goes on in this long. */
+  pause: { msLeft: number | null } | null;
   /** One for each finished round. Gone once a new game starts or everyone goes back to the settings. */
   photos: Photo[];
   claim: { byId: string; tapped: string[]; msLeft: number } | null;

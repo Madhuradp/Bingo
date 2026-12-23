@@ -104,10 +104,15 @@ socket.on('state', (view: RoomView) => {
   if (before) {
     const mine = (v: RoomView) => v.turn?.playerId === v.meId;
     if (view.phase === 'bingo' && before.phase !== 'bingo') { sound.bingo(); buzz(250); }
-    else if (mine(view) && !mine(before) && !view.claim?.tapped.includes(view.meId)) { sound.turn(); buzz(40); }
+    else if (mine(view) && !view.pause && (!mine(before) || before.pause) && !view.claim?.tapped.includes(view.meId)) { sound.turn(); buzz(40); }
     if (view.phase === 'pick' && before.phase !== 'pick') sound.toss();
     if (view.phase === 'open' && before.phase === 'pick') sound.pass();
     if (view.phase === 'gameEnd' && before.phase !== 'gameEnd') sound.win();
+    if (view.pause?.msLeft === null && before.pause?.msLeft !== null) sound.move();
+    if (view.hostId === view.meId && !view.pause && ['pick', 'open', 'play'].includes(view.phase)) {
+      const gone = view.players.find((p) => !p.isBot && !p.connected && !p.left && before.players.some((q) => q.id === p.id && q.connected));
+      if (gone) toast(`${gone.name} is away. Press Pause to wait for them.`);
+    }
   }
   set({ view });
 });
