@@ -24,38 +24,18 @@ const LOOKS: Record<RoomId, { paper: string; ink: string; tape: [string, string]
   rooftop: { paper: '#fff1de', ink: '#7a2a5c', tape: [['#e0507a', '#ffe1ea'], ['#f3b83a', '#fff2cf']], bit: 'kite', bits: ['#d3423a', '#3f7fc0', '#58a55c', '#f3b83a'] },
 };
 
-const W = 2000, H = 2500;
+const W = 2000, TOP = 480, FOOT = 440;
 interface Box { x: number; y: number; w: number; h: number }
 const shared = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
-/** Where each photo goes: rows of different lengths, so some come out big and some small, filling the space as well as they can. */
-function arrange(n: number, area: Box, r: () => number) {
-  let best = { cover: -1, counts: [n], scale: 1 };
-  for (let rows = 1; rows <= n; rows++) {
-    const base = Math.floor(n / rows), more = n % rows, counts = Array.from({ length: rows }, () => base);
-    for (let i = 0; i < more; i++) counts[Math.floor(((i + 0.5) * rows) / more)]++;
-    // even rows look like a table: move one photo from the first row to the last
-    if (!more && rows > 1 && base > 1) { counts[0]--; counts[rows - 1]++; }
-    const heights = counts.map((c) => (area.w / c) * 0.85), total = heights.reduce((a, h) => a + h * 1.02, 0);
-    const scale = Math.min(1.03, area.h / total), cover = counts.reduce((a, c, i) => a + c * (area.w / c) * heights[i], 0) * scale * scale;
-    if (cover > best.cover) best = { cover, counts, scale };
-  }
-  const { counts, scale } = best, most = n === 1 ? 1430 : 1240;
-  const widths = counts.map((c) => Math.min(most, (area.w / c) * scale)), heights = widths.map((w) => w * 0.85);
-  const spare = Math.max(-20, (area.h - heights.reduce((a, h) => a + h, 0)) / counts.length);
-  const spots: { x: number; y: number; w: number; h: number; turn: number }[] = [];
-  let y = area.y + spare / 2;
-  counts.forEach((c, row) => {
-    const w = widths[row], h = heights[row], room = area.w - w * c;
-    // a row that doesn't fill the page leans to one side, the next to the other
-    const start = area.x + room / 2 + (c * w < area.w * 0.86 ? (row % 2 ? 1 : -1) * room * 0.32 : 0);
-    for (let i = 0; i < c; i++) {
-      const size = w * (c > 1 ? 0.985 + r() * 0.055 : 1), high = size * 0.85;
-      spots.push({ x: start + w * (i + 0.5), y: y + h / 2 + (c > 1 ? (i % 2 ? 1 : -1) * h * 0.028 : 0), w: size, h: high, turn: (r() * 0.5 + 0.5) * ((i + row) % 2 ? 1 : -1) * (c > 3 ? 0.055 : 0.042) });
-    }
-    y += h + spare;
+/** Where each photo goes: tidy rows, every photo the same size, a short last row in the middle. The page is as tall as they need. */
+function arrange(n: number, r: () => number) {
+  const cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols), side = 120, cell = Math.min(1320, (W - side * 2) / cols), gap = cell * 0.055, w = cell - gap, h = w * 0.85;
+  const spots = Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / cols), inRow = row === rows - 1 ? n - row * cols : cols;
+    return { x: W / 2 + ((i % cols) - (inRow - 1) / 2) * cell, y: TOP + row * (h + gap) + h / 2, w, h, turn: ((i + row) % 2 ? 1 : -1) * (0.012 + r() * 0.014) };
   });
-  return spots;
+  return { spots, H: Math.round(TOP + rows * (h + gap) + FOOT) };
 }
 
 /** Paper torn along its edges, showing the white inside. Drawn with its middle at 0,0. */
@@ -78,10 +58,6 @@ function tape(c: CanvasRenderingContext2D, w: number, [main, stripe]: [string, s
   else for (let x = -w / 2 + h * 0.3; x < w / 2; x += h * 0.5) for (const y of [-0.24, 0.24]) { c.beginPath(); c.arc(x + (y > 0 ? h * 0.25 : 0), y * h, h * 0.095, 0, 7); c.fill(); }
   c.restore();
 }
-function pin(c: CanvasRenderingContext2D, color: string, s: number) {
-  c.save(); c.shadowColor = 'rgba(20,12,24,.5)'; c.shadowBlur = 9; c.shadowOffsetX = 5; c.shadowOffsetY = 9; c.fillStyle = color; c.beginPath(); c.arc(0, 0, s, 0, 7); c.fill(); c.restore();
-  const g = c.createRadialGradient(-s * 0.35, -s * 0.4, s * 0.1, 0, 0, s); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(0.4, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, s, 0, 7); c.fill();
-}
 function bit(c: CanvasRenderingContext2D, kind: Bit, color: string, s: number) {
   c.save(); c.shadowColor = 'rgba(20,12,24,.35)'; c.shadowBlur = 5; c.shadowOffsetY = 3; c.fillStyle = c.strokeStyle = color; c.lineCap = 'round'; c.beginPath();
   if (kind === 'flake') { c.lineWidth = s * 0.17; for (let i = 0; i < 6; i++) { c.rotate(1.0472); c.moveTo(0, 0); c.lineTo(0, -s); c.moveTo(-s * 0.3, -s * 0.9); c.lineTo(0, -s * 0.6); c.lineTo(s * 0.3, -s * 0.9); } c.stroke(); }
@@ -99,29 +75,25 @@ export async function keepsake(photos: Print[], { title, room, place, rounds, da
     Promise.all(['700 40px Kalam', '700 30px "Baloo 2"'].map((f) => document.fonts.load(f).catch(() => null))),
     ...scores.map((s) => loadPicture(mascotPicture(s.mascot))),
   ]);
-  const look = LOOKS[room], canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = canvas.getContext('2d')!;
   let seed = 41 + photos.length * 97 + room.length; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const { spots, H } = arrange(photos.length, r), look = LOOKS[room], canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = canvas.getContext('2d')!;
   const at = (x: number, y: number, turn: number, draw: () => void) => { c.save(); c.translate(x, y); c.rotate(turn); draw(); c.restore(); };
   const fit = (text: string, size: number, most: number, font = 'Kalam, cursive') => { do c.font = `700 ${size}px ${font}`; while (c.measureText(text).width > most && (size -= 2) > 18); return c.measureText(text).width; };
   c.textAlign = 'center';
 
-  // the place itself, a little darker towards the edges
+  // the place itself: blurred, and in a colour its photos stand out from
   c.fillStyle = look.ink; c.fillRect(0, 0, W, H);
-  if (page) c.drawImage(page, 0, 0, W, H);
-  const dim = c.createRadialGradient(W / 2, H * 0.45, W * 0.45, W / 2, H * 0.5, H * 0.72); dim.addColorStop(0, 'rgba(18,10,26,.08)'); dim.addColorStop(1, 'rgba(18,10,26,.5)'); c.fillStyle = dim; c.fillRect(0, 0, W, H);
+  if (page) { const k = Math.max(W / page.width, H / page.height), pw = page.width * k, ph = page.height * k; c.drawImage(page, (W - pw) / 2, (H - ph) * 0.4, pw, ph); }
 
   // photos
-  const spots = arrange(photos.length, { x: 84, y: 462, w: W - 168, h: 1612 }, r), faceZones: Box[] = [], captions: Box[] = [];
-  // from the last to the first, so a photo can cover the top of the one below it but never the names on the one above
-  spots.map((s, i) => ({ s, i })).reverse().forEach(({ s, i }) => at(s.x, s.y, s.turn, () => {
-    c.shadowColor = 'rgba(14,8,20,.55)'; c.shadowBlur = 30; c.shadowOffsetY = 12;
+  const faceZones: Box[] = [], captions: Box[] = [];
+  spots.forEach((s, i) => at(s.x, s.y, s.turn, () => {
+    c.shadowColor = 'rgba(14,8,20,.5)'; c.shadowBlur = 30; c.shadowOffsetY = 12;
     c.drawImage(photos[i].canvas, -s.w / 2, -s.h / 2, s.w, s.h);
     c.shadowColor = 'transparent'; c.shadowBlur = c.shadowOffsetY = 0;
-    const t = Math.max(84, Math.min(230, s.w * 0.24)), kind = i % 3;
-    if (kind === 0) at((r() - 0.5) * s.w * 0.14, -s.h / 2, (r() - 0.5) * 0.14, () => tape(c, t, look.tape[i % 2], r));
-    else if (kind === 1) for (const side of [-1, 1]) at((side * s.w) / 2 - side * t * 0.16, -s.h / 2 + t * 0.16, side * 0.78, () => tape(c, t * 0.82, look.tape[(i + 1) % 2], r));
-    else at(0, -s.h / 2 + s.h * 0.03, 0, () => pin(c, look.tape[i % 2][0], Math.max(12, s.w * 0.021)));
-    faceZones.push({ x: s.x - s.w * 0.38, y: s.y - s.h * 0.3, w: s.w * 0.76, h: s.h * 0.6 });
+    const t = Math.max(76, Math.min(210, s.w * 0.24));
+    at(0, -s.h / 2, (r() - 0.5) * 0.12, () => tape(c, t, look.tape[i % 2], r));
+    faceZones.push({ x: s.x - s.w * 0.38, y: s.y - s.h * 0.37, w: s.w * 0.76, h: s.h * 0.67 });
     captions.push({ x: s.x - s.w * 0.4, y: s.y + s.h * 0.33, w: s.w * 0.8, h: s.h * 0.16 });
   }));
 
@@ -155,41 +127,47 @@ export async function keepsake(photos: Print[], { title, room, place, rounds, da
   }
 
   // final scores
-  const strip: Box = { x: 0, y: 2085, w: W, h: 415 }, each = Math.min(330, (W - 190) / scores.length), face = Math.min(200, each * 0.87);
-  at(W / 2, 2345, 0.004, () => torn(c, Math.max(900, Math.min(W - 90, each * scores.length + 130)), 218, look.paper, r));
+  const strip: Box = { x: 0, y: H - 445, w: W, h: 445 }, each = Math.min(330, (W - 190) / scores.length), face = Math.min(200, each * 0.87);
+  at(W / 2, H - 155, 0.004, () => torn(c, Math.max(900, Math.min(W - 90, each * scores.length + 130)), 218, look.paper, r));
   scores.forEach((s, i) => {
     const x = W / 2 + (i - (scores.length - 1) / 2) * each, first = s.place === 1, d = first ? face * 1.12 : face;
-    c.save(); c.shadowColor = 'rgba(14,8,20,.45)'; c.shadowBlur = 16; c.shadowOffsetY = 6; c.fillStyle = first ? '#ffc93f' : look.tape[i % 2][1]; c.beginPath(); c.arc(x, 2200, d * 0.54, 0, 7); c.fill(); c.shadowColor = 'transparent'; c.lineWidth = 9; c.strokeStyle = '#ffffff'; c.stroke(); c.restore();
-    if (faces[i]) c.drawImage(faces[i]!, x - d * 0.47, 2200 - d * 0.5, d * 0.94, d * 0.94);
-    c.fillStyle = look.ink; fit(`${s.place}. ${s.name}`, 50, each - 16); c.fillText(`${s.place}. ${s.name}`, x, 2366);
-    c.globalAlpha = 0.78; fit(s.points, 42, each - 16); c.fillText(s.points, x, 2422); c.globalAlpha = 1;
+    c.save(); c.shadowColor = 'rgba(14,8,20,.45)'; c.shadowBlur = 16; c.shadowOffsetY = 6; c.fillStyle = first ? '#ffc93f' : look.tape[i % 2][1]; c.beginPath(); c.arc(x, H - 300, d * 0.54, 0, 7); c.fill(); c.shadowColor = 'transparent'; c.lineWidth = 9; c.strokeStyle = '#ffffff'; c.stroke(); c.restore();
+    if (faces[i]) c.drawImage(faces[i]!, x - d * 0.47, H - 300 - d * 0.5, d * 0.94, d * 0.94);
+    c.fillStyle = look.ink; fit(`${s.place}. ${s.name}`, 50, each - 16); c.fillText(`${s.place}. ${s.name}`, x, H - 134);
+    c.globalAlpha = 0.78; fit(s.points, 42, each - 16); c.fillText(s.points, x, H - 78); c.globalAlpha = 1;
   });
 
-  // things from the place, wherever they cover the least: never a face or a name if it can be helped
-  const busy: Box[] = [heading, stampBox, strip], rowHigh = Math.min(...spots.map((s) => s.h)), big = Math.max(225, Math.min(345, rowHigh * 0.56));
-  const free = (b: Box) => !faceZones.some((z) => shared(b, z)) && !captions.some((z) => shared(b, z)) && !busy.some((z) => shared(b, z));
-  if (stickers) for (let i = 0; i < 6; i++) {
-    const s = big * (0.92 + r() * 0.16), half = s / 2;
-    let best = { cost: Infinity, x: 0, y: 0 };
-    for (let y = 470; y < 2120; y += 30) for (let x = 90; x <= W - 90; x += 34) {
-      const b = { x: x - half * 0.86, y: y - half * 0.86, w: s * 0.86, h: s * 0.86 };
-      const off = Math.max(0, half * 0.8 - x) + Math.max(0, x + half * 0.8 - W);
-      // keep them apart, and shared out between left and right
-      const near = busy.slice(3).reduce((a, z) => a + Math.max(0, 1 - Math.hypot(z.x + z.w / 2 - x, z.y + z.h / 2 - y) / 700), 0);
-      const cost = faceZones.reduce((a, z) => a + shared(b, z) * 3, 0) + captions.reduce((a, z) => a + shared(b, z) * 4, 0) + busy.reduce((a, z) => a + shared(b, z) * 9, 0) + off * s * 0.7 + near * s * s * 0.42 + r() * s * s * 0.03;
-      if (cost < best.cost) best = { cost, x, y };
+  // four things from the place, only where they cover no face, name or each other; different ones for games of different lengths
+  const busy: Box[] = [heading, stampBox, strip], big = Math.max(190, Math.min(300, spots[0].w * 0.42));
+  if (stickers) for (let i = 0; i < 4; i++) {
+    const which = (photos.length + i) % 6;
+    let best = { cost: Infinity, x: 0, y: 0, s: 0 };
+    for (const size of [1, 0.82, 0.68]) { // smaller, if there's only a little room
+      const s = big * size, half = s / 2, edge = half * 0.88;
+      for (let y = 250; y < H - 420; y += 20) for (let x = edge + 34; x <= W - edge - 34; x += 24) {
+        const b = { x: x - edge, y: y - edge, w: edge * 2, h: edge * 2 };
+        if (faceZones.some((z) => shared(b, z)) || captions.some((z) => shared(b, z)) || busy.some((z) => shared(b, z))) continue;
+        // at most a corner of a photo, and only along the sides of the page
+        const over = spots.reduce((a, q) => a + shared(b, { x: q.x - q.w / 2, y: q.y - q.h / 2, w: q.w, h: q.h }), 0) / (edge * edge * 4);
+        if (over > (Math.min(x, W - x) < 300 ? 0.45 : 0.06)) continue;
+        const near = busy.slice(3).reduce((a, z) => a + Math.max(0, 1 - Math.hypot(z.x + z.w / 2 - x, z.y + z.h / 2 - y) / 1100), 0);
+        if (over + near * 0.8 < best.cost) best = { cost: over + near * 0.8, x, y, s };
+      }
+      if (best.s) break;
     }
-    busy.push({ x: best.x - half * 0.86, y: best.y - half * 0.86, w: s * 0.86, h: s * 0.86 });
-    at(best.x, best.y, (r() - 0.5) * 0.36, () => { c.shadowColor = 'rgba(14,8,20,.5)'; c.shadowBlur = 16; c.shadowOffsetY = 8; c.drawImage(stickers, (i % 3) * 400, Math.floor(i / 3) * 400, 400, 400, -half, -half, s, s); });
+    if (!best.s) continue;
+    const { x, y, s } = best, half = s / 2;
+    busy.push({ x: x - half, y: y - half, w: s, h: s });
+    at(x, y, (r() - 0.5) * 0.28, () => { c.shadowColor = 'rgba(14,8,20,.45)'; c.shadowBlur = 16; c.shadowOffsetY = 8; c.drawImage(stickers, (which % 3) * 400, Math.floor(which / 3) * 400, 400, 400, -half, -half, s, s); });
   }
-  for (let i = 0, n = 0; i < 900 && n < 46; i++) {
-    const s = 13 + r() * 15, x = r() * W, y = 30 + r() * (H - 60);
-    if (!free({ x: x - s, y: y - s, w: s * 2, h: s * 2 })) continue;
-    // most of them lie beside the photos, not on them
-    if (n % 4 && spots.some((q) => Math.abs(q.x - x) < q.w / 2 && Math.abs(q.y - y) < q.h / 2)) continue;
-    n++; at(x, y, r() * 6.28, () => bit(c, look.bit, look.bits[n % look.bits.length], s));
+  // a light scatter, never on top of anything
+  const scattered: Box[] = [];
+  for (let i = 0; i < 900 && scattered.length < 16; i++) {
+    const s = 13 + r() * 10, x = 60 + r() * (W - 120), y = 60 + r() * (H - 120), b = { x: x - s * 1.6, y: y - s * 1.6, w: s * 3.2, h: s * 3.2 }, wide = { x: x - 90, y: y - 90, w: 180, h: 180 };
+    if (busy.some((z) => shared(b, z)) || scattered.some((z) => shared(wide, z)) || spots.some((q) => shared(b, { x: q.x - q.w / 2, y: q.y - q.h / 2, w: q.w, h: q.h }))) continue;
+    scattered.push(b); at(x, y, r() * 6.28, () => bit(c, look.bit, look.bits[scattered.length % look.bits.length], s));
   }
   // stitched round the edge, like the page of an album
-  c.strokeStyle = look.paper; c.globalAlpha = 0.8; c.lineWidth = 5; c.setLineDash([24, 15]); c.strokeRect(26, 26, W - 52, H - 52);
+  c.strokeStyle = look.paper; c.globalAlpha = 0.6; c.lineWidth = 4; c.setLineDash([24, 15]); c.strokeRect(26, 26, W - 52, H - 52);
   return new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.9));
 }

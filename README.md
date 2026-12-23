@@ -1,23 +1,160 @@
-# Chits
+<p align="center">
+  <a href="https://bingo-gds2.onrender.com/"><img src="docs/hero.jpg" width="100%" alt="Chits. Pass. Collect. Call bingo! A frog, a tiger, a unicorn, a panda and a samosa sit under a cherry blossom tree, each holding up a chit. Together the chits spell BINGO."></a>
+</p>
 
-An online version of the pass-the-chits game, for 3 to 8 friends. Sit around a table in a cozy 3D room, collect a full set, call bingo, and don't be the last to tap.
+<h1 align="center">Chits, the paper-slip game, online with your friends</h1>
 
-## Play on your computer
+<p align="center">
+  You know the one. Tear up some paper, write four of each word, fold, toss, grab, pass.<br>
+  Get a full set, shout <b>bingo</b>, and don't be the last hand down.
+</p>
+
+<p align="center">
+  <a href="https://bingo-gds2.onrender.com/"><img src="docs/play-button.png" width="260" alt="Play it now"></a>
+</p>
+
+<p align="center">
+  For 3 to 8 players, on a phone or a laptop. Free, with no sign-up: make a room and send the link.
+</p>
+
+<p align="center">
+  <sub>If nobody has played for a while, the first visit can take about a minute to wake up.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/passing.gif" width="640" alt="Seven mascots around a table in a snowed-in cabin, passing folded chits from one to the next.">
+</p>
+
+## How a round goes
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/1-mascot.jpg" alt="The first screen, with a fox at the table and a grid of mascots to choose from.">
+      <h3>1. Pick who you are</h3>
+      Type your name and choose a mascot. Nobody in a room shares one, so be quick if you want the samosa.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/2-lobby.jpg" alt="Five friends seated under a cherry blossom tree, with the room code and invite buttons beside them.">
+      <h3>2. Get everyone to the table</h3>
+      Share the link or the five-letter code. The host picks the place and the words, and empty chairs can be filled with bots.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/3-grab.jpg" alt="Looking straight down at a round table with twenty folded chits scattered on it.">
+      <h3>3. Grab your chits</h3>
+      They land folded in the middle. Take yours, open them, and get a few seconds to look and drag them into order.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/4-pass.jpg" alt="Your turn: three chits say Kiwi, one says Grapes and one says Banana.">
+      <h3>4. Pass one on</h3>
+      Three Kiwis? Get rid of the Banana. You have five seconds, and if you freeze, a random one goes for you.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/5-bingo.jpg" alt="Four chits that all say Pomegranate, just after calling bingo.">
+      <h3>5. Call bingo, then race</h3>
+      The game never tells you when you have a full set, so watch your chits. The moment someone calls it, everyone else slams a hand down. Slower hands get fewer points.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/6-photo.jpg" alt="The round's scores next to a group photo captioned Round 1: Aarav called bingo!">
+      <h3>6. Say cheese</h3>
+      The whole table poses for a photo after every round. It goes up on the wall, and you can download it.
+    </td>
+  </tr>
+</table>
+
+**Two ways to play.** *One category:* collect four of the same word. *Many categories:* collect a set of different words that belong together, like four rivers. There are 83 ready-made categories, from street food to space, and you can write your own.
+
+## Ten places to sit
+
+Every place is a full 3D scene with its own music and background sound. Drag to look around it through your mascot's eyes, or tap an empty chair to move there.
+
+<p><img src="docs/places.jpg" width="100%" alt="All ten places with mascots at the table: Snowed-in cabin, Haveli baithak, Student bedroom, Attic hideout, Winter tatami room, Monsoon balcony, Cherry blossom tree, Playground, Beach bonfire and Kite rooftop."></p>
+
+## Thirty-six mascots
+
+<p><img src="docs/mascots.jpg" width="100%" alt="All 36 mascots with their names: animals, characters, the snack gang and people."></p>
+
+The bots are robots, so you always know who's real.
+
+## A picture to remember it by
+
+The round photos hang on the wall (or on a washing line outdoors) while you play. When the game ends, download them all as one scrapbook page, decorated with things from the place you sat in.
+
+<p><img src="docs/collages.jpg" width="100%" alt="Three scrapbook pages, from the cherry blossom tree, the winter tatami room and the haveli, each with group photos, stickers, stamps and final scores."></p>
+
+Photos are drawn on your own device and never uploaded. They disappear when the next game starts.
+
+## Works on your phone
+
+<p><img src="docs/phones.jpg" width="100%" alt="Five phone screens: choosing a mascot, the lobby at a beach bonfire, grabbing chits, passing a chit, and the final scrapbook page."></p>
+
+Play in the browser, or install it like an app. Open the game and choose **Install the app**. On an iPhone or iPad, tap Share, then Add to Home Screen.
+
+## More good things
+
+- **Your own words.** Make a deck from inside jokes, your class, your family, anything.
+- **Silent bingo.** No alarm when someone gets a set, only a small hand by their name. Keep looking up.
+- **Drop out, come back.** If your internet goes, the computer plays for you until you return.
+- **Fair on slow internet.** Your reaction time is measured on your own device and checked by the server.
+- **Music that notices.** It picks up while a round is on. Music, place sounds and game sounds have their own sliders.
+- **Older phone or laptop?** The picture simplifies itself if 3D is a struggle, and there is a simple view with no 3D at all.
+
+## The full rules
+
+<details>
+<summary>Dealing, passing, points and what happens when someone leaves</summary>
+
+<br>
+
+- There are as many words (or categories) as players, and everyone gets the same number of chits.
+- After the chits are grabbed, everyone gets 10 seconds to look before the first pass. The host can choose 6, 10, 15 or 20.
+- Drag your chits into any order. A new one always arrives at the right-hand end. On your turn, tap one to pass it.
+- Chits travel clockwise from chair to chair, so changing seats changes who you pass to.
+- When time runs out, a random chit goes, but not one from a finished set if there's a spare.
+- Nobody starts a round with a full set, and a different player goes first each round.
+- With 5 players, points are 500, 400, 300, 200 and 100. Not tapping in time gets 0. A wrong bingo costs 50.
+- Someone who arrives while chits are being grabbed is dealt in. Later than that, they sit down, watch, and get chits in the next round.
+- If the host leaves, the next person who joined becomes the host.
+- Stalemates are not handled yet. The host can use "End game" if a round gets stuck. The number of passes is shown, so you can see how long rounds really take.
+
+</details>
+
+## Run it yourself
+
+<details>
+<summary>On your computer</summary>
+
+<br>
 
 You need [Node.js](https://nodejs.org) 20.19 or newer.
 
 - **Windows:** double-click `start-game.bat`.
-- **Anything else:** `npm install`, `npm run build`, `npm start`, then open http://localhost:3000
+- **Anything else:**
+
+  ```sh
+  npm install
+  npm run build
+  npm start
+  ```
+
+  Then open http://localhost:3000
 
 Friends on the same Wi-Fi can use the invite link shown in the room. If Windows asks about the firewall, allow Node.js on private networks.
 
 To try it alone, add bots, or open the invite link in several tabs. Each tab is its own player.
 
-## Play with friends anywhere
+</details>
 
-Put the game on a host that runs Node.js and supports WebSockets.
+<details>
+<summary>Online, for friends anywhere</summary>
 
-For [Render](https://render.com), make a Web Service from the GitHub repository with these settings. Every push to the main branch puts the new version online.
+<br>
+
+Put the game on a host that runs Node.js and supports WebSockets. For [Render](https://render.com), make a Web Service from the GitHub repository with these settings. Every push to the main branch puts the new version online.
 
 - Build command: `npm install && npm run build`
 - Start command: `npm start`
@@ -25,58 +162,36 @@ For [Render](https://render.com), make a Web Service from the GitHub repository 
 
 The game reads its port from the `PORT` setting, which most hosts fill in for you.
 
-## Install it as an app
+Installing it as an app needs an `https://` address. Browsers don't offer it on a plain Wi-Fi address like `http://192.168.x.x`, but `http://localhost:3000` works on the computer running the game. The app opens without internet, but playing always needs a connection.
 
-Once the game is hosted on an `https://` address, open it and choose **Install the app** (on the first screen or in the menu). On an iPhone or iPad, use Share, then Add to Home Screen. Browsers don't offer this on a plain Wi-Fi address like `http://192.168.x.x`; on the computer running the game, `http://localhost:3000` works.
+</details>
 
-The app opens without internet, but playing always needs a connection.
+## How it's made
 
-## The ten places to sit
+TypeScript all the way through. The server (Node.js, Express, Socket.IO) runs every rule and only sends you your own chits, so there's nothing to peek at. The screens are React, and the places are three.js.
 
-Indoors: Snowed-in cabin, Haveli baithak, Student bedroom, Attic hideout, Winter tatami room.
-Outdoors: Monsoon balcony, Cherry blossom tree, Playground, Beach bonfire, Kite rooftop.
+There are no 3D model files and no sound files in this repository. Every chair, lantern, mascot and paw is built from simple shapes in code, and the music is written by the code as it plays.
 
-The host picks one in the room settings, and it changes for everyone. Each has its own music and background sound.
+<details>
+<summary>Where to change things</summary>
 
-- **Look around:** drag the scene (or press Look around) to see through your own character's eyes. Arrow keys work too. Scroll or pinch to look closer. Esc or Back to the table returns.
-- **Change seats:** tap Sit here on any empty chair before a game, between rounds, or while you are only watching. Chits travel clockwise from chair to chair, so moving changes who you pass to.
-
-If a device struggles with 3D, the picture is simplified by itself. **Use the simple view** in the menu turns 3D off.
-
-## Mascots, photos and sound
-
-- **Mascots:** pick one of 36 on the first screen. Nobody in a room shares one. Change yours in the menu, before a game or between rounds. Bots are robots.
-- **Photos:** after every round there is a countdown and a group photo of everyone's mascots. It hangs on the wall (or on a line outdoors) for the rest of the game. The picture button at the top goes there; tap a photo to go closer and download it. Photos are drawn on each player's own device and never uploaded. The final screen can also save the whole game as one picture: a scrapbook page set in the place you played in, with every photo, stickers and stamps from that place, and the final scores. They are gone when the next game starts, or when the host goes back to the settings.
-- **Sound:** the speaker button has separate sliders for music, the sounds of the place, and game sounds. The music is written by the code as it plays, and picks up while a round is on.
-
-## Rules, as built
-
-- After the chits are grabbed, everyone gets 10 seconds to look at them before the first pass. The host can choose 6, 10, 15 or 20.
-- Drag your chits into any order; a new one always arrives at the right-hand end. On your turn, tap one to pass it.
-
-- There are as many words (or categories) as players, and everyone gets the same number of chits.
-- Players pass one chit at a time to the next person. When time runs out, a random chit goes, but not one from a finished set if there's a spare.
-- Nobody starts a round with a full set. A different player goes first each round.
-- With 5 players, points are 500, 400, 300, 200 and 100. Not tapping in time gets 0. A wrong bingo costs 50.
-- Reaction time is measured on each player's own device and checked by the server, so slow internet doesn't cost you a place.
-- Someone who arrives while chits are being grabbed is dealt in. Later than that, they sit down, watch, and get chits in the next round.
-- If someone drops out, the computer plays for them until they come back. If the host leaves, the next person who joined becomes host.
-- Stalemates are not handled yet. The host can use "End game" if a round gets stuck. The number of passes is shown so you can see how long rounds really take.
-
-## Changing things
+<br>
 
 | What | Where |
 |---|---|
+| All game rules | `server/room.ts` |
 | Timers (grabbing, tap window, reconnecting) | `TIMING` at the top of `server/room.ts` |
 | Ready-made decks, by topic | `shared/decks.ts` |
-| All game rules | `server/room.ts` |
 | Early-tap penalty, player and chit limits, reactions | `shared/types.ts` |
 | Screens | `client/src` |
 | Places | `client/src/scene/rooms`, one file each. Their names are in `shared/types.ts`, their pictures in `client/public/rooms` |
-| Mascots | Names in `shared/mascots.ts`, shapes in `client/src/scene/mascots.ts`, pictures in `client/public/mascots` |
-| The scrapbook picture at the end | Layout and colours in `client/src/keepsake.ts`, backdrops, stickers and stamps in `client/public/album` |
 | Props and photo walls | `client/src/scene/rooms/extras.ts` |
-| Music, sounds | `client/src/music.ts`, `client/src/sound.ts` |
+| Mascots | Names in `shared/mascots.ts`, shapes in `client/src/scene/mascots.ts`, pictures in `client/public/mascots` |
+| The scrapbook picture | Layout and colours in `client/src/keepsake.ts`, backdrops, stickers and stamps in `client/public/album` |
+| Music and sounds | `client/src/music.ts`, `client/src/sound.ts` |
 | App name, icon and colours | `client/public/manifest.webmanifest`, `client/public/icons` |
+| What people see when you share the link | Picture in `client/public/share.jpg`, words in `server/preview.ts` |
 
 `npm run dev` runs everything with live reload at http://localhost:5173. `npm test` checks the rules. `npm run check` checks types.
+
+</details>

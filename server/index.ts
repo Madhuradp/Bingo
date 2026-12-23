@@ -1,11 +1,13 @@
 import { randomInt } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server, type Socket } from 'socket.io';
+import { ROOMS } from '../shared/types.ts';
+import { previewTags, siteOf, withPreview } from './preview.ts';
 import { GameError, Room } from './room.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -32,10 +34,17 @@ app.use(express.static(dist, {
     res.setHeader('Cache-Control', file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache');
   },
 }));
-app.use((_req, res) => {
-  const page = path.join(dist, 'index.html');
-  if (existsSync(page)) res.set('Cache-Control', 'no-cache').sendFile(page);
-  else res.status(503).send('The game screens are not built yet. Run "npm run build", then start again.');
+const page = path.join(dist, 'index.html');
+let html = '';
+app.use((req, res) => {
+  html ||= existsSync(page) ? readFileSync(page, 'utf8') : '';
+  if (html) {
+    const room = rooms.get(/^\/r\/(\w+)$/.exec(req.path)?.[1].toUpperCase() ?? '');
+    const host = room?.players.find((p) => p.id === room.hostId);
+    const invite = room && host ? { host: host.name, place: ROOMS.find((r) => r.id === room.settings.room)!.name, people: room.players.length } : null;
+    const site = siteOf(req.get('host'), req.get('x-forwarded-proto'), req.protocol);
+    res.set('Cache-Control', 'no-cache').type('html').send(withPreview(html, previewTags(site, invite ? req.path : '/', invite)));
+  } else res.status(503).send('The game screens are not built yet. Run "npm run build", then start again.');
 });
 
 // ---- rooms ----
