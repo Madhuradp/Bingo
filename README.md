@@ -46,7 +46,7 @@ If a device struggles with 3D, the picture is simplified by itself. **Use the si
 ## Mascots, photos and sound
 
 - **Mascots:** pick one of 36 on the first screen. Nobody in a room shares one. Change yours in the menu, before a game or between rounds. Bots are robots.
-- **Photos:** after every round there is a countdown and a group photo of everyone's mascots. It hangs on the wall (or on a line outdoors) for the rest of the game. The picture button at the top goes there; tap a photo to go closer and download it. Photos are drawn on each player's own device and never uploaded. They are gone when the next game starts, or when the host goes back to the settings.
+- **Photos:** after every round there is a countdown and a group photo of everyone's mascots. It hangs on the wall (or on a line outdoors) for the rest of the game. The picture button at the top goes there; tap a photo to go closer and download it. Photos are drawn on each player's own device and never uploaded. The final screen can also save the whole game as one picture: a scrapbook page set in the place you played in, with every photo, stickers and stamps from that place, and the final scores. They are gone when the next game starts, or when the host goes back to the settings.
 - **Sound:** the speaker button has separate sliders for music, the sounds of the place, and game sounds. The music is written by the code as it plays, and picks up while a round is on.
 
 ## Rules, as built
@@ -74,6 +74,7 @@ If a device struggles with 3D, the picture is simplified by itself. **Use the si
 | Screens | `client/src` |
 | Places | `client/src/scene/rooms`, one file each. Their names are in `shared/types.ts`, their pictures in `client/public/rooms` |
 | Mascots | Names in `shared/mascots.ts`, shapes in `client/src/scene/mascots.ts`, pictures in `client/public/mascots` |
+| The scrapbook picture at the end | Layout and colours in `client/src/keepsake.ts`, backdrops, stickers and stamps in `client/public/album` |
 | Props and photo walls | `client/src/scene/rooms/extras.ts` |
 | Music, sounds | `client/src/music.ts`, `client/src/sound.ts` |
 | App name, icon and colours | `client/public/manifest.webmanifest`, `client/public/icons` |

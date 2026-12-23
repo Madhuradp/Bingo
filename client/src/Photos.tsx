@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import type { Photo, RoomId, RoomView } from '../../shared/types.ts';
-import { Dialog } from './bits.tsx';
-import { addPrint, download, hasPrint, keepPrints, keyOf, simplePhoto, useCamera, usePrints } from './photo.ts';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ROOMS, type FinalResult, type Photo, type RoomId, type RoomView } from '../../shared/types.ts';
+import { Dialog, points } from './bits.tsx';
+import { keepsake } from './keepsake.ts';
+import { addPrint, download, hasPrint, keepPrints, keyOf, save, simplePhoto, useCamera, usePrints } from './photo.ts';
 import { sound } from './sound.ts';
 import { useUi } from './ui.ts';
 
@@ -11,6 +12,7 @@ export function Photographer({ view, room }: { view: RoomView | null; room: Room
   const photos = view?.photos ?? NONE, camera = useCamera(), { simple } = useUi();
   const [count, setCount] = useState(0);
   const [ready, setReady] = useState(photos.length);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]), stop = () => timers.current.forEach(clearTimeout);
   const last = useRef<{ n: number; phase?: string }>({ n: photos.length });
 
   useEffect(() => {
@@ -18,13 +20,13 @@ export function Photographer({ view, room }: { view: RoomView | null; room: Room
     // Only when I was there while the round ended.
     if (n !== before.n + 1 || view?.phase !== 'roundEnd' || !before.phase) { if (n !== before.n) { setReady(n); setCount(0); } return; }
     setReady(n - 1);
-    const timers = [3, 2, 1].map((c, i) => setTimeout(() => { setCount(c); sound.count(c === 1); }, 500 + i * 750));
-    timers.push(setTimeout(() => { setCount(0); camera?.flash(); sound.shutter(); setReady(n); }, 2750));
-    return () => timers.forEach(clearTimeout);
+    timers.current = [3, 2, 1].map((c, i) => setTimeout(() => { setCount(c); sound.count(c === 1); }, 500 + i * 750));
+    timers.current.push(setTimeout(() => { setCount(0); camera?.flash(); sound.shutter(); setReady(n); }, 2750));
+    return stop;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the countdown belongs to the photo, not to the camera
   }, [photos.length]);
   // Leaving the results early must not lose the picture.
-  useEffect(() => { if (view?.phase !== 'roundEnd') { setCount(0); setReady(photos.length); } }, [view?.phase, photos.length]);
+  useEffect(() => { if (view?.phase !== 'roundEnd') { stop(); setCount(0); setReady(photos.length); } }, [view?.phase, photos.length]);
 
   useEffect(() => { last.current = { n: photos.length, phase: view?.phase }; }, [view?.phase, photos.length]);
 
@@ -63,15 +65,39 @@ export function NewPhoto({ round }: { round: number }) {
   );
 }
 /** All of this game's photos. */
-export function AllPhotos({ title = 'Photos' }: { title?: string }) {
+export function AllPhotos({ title = 'Photos', children }: { title?: string; children?: ReactNode }) {
   const prints = usePrints();
   if (!prints.length) return null;
   return (
     <section className="album">
       {title && <h2>{title}</h2>}
       <p>These disappear when the next game starts, so download the ones you want to keep.</p>
+      {children}
       <ul>{prints.map((p) => <li key={p.key}><img src={p.url} alt={`Round ${p.round}`} width="1200" height="1020" /><button onClick={() => download(p)} aria-label={`Download round ${p.round}`}>Download</button></li>)}</ul>
     </section>
+  );
+}
+/** The whole game in one picture, ready once the last photo is. */
+export function GamePicture({ view, final, title }: { view: RoomView; final: FinalResult; title: string }) {
+  const prints = usePrints(), [made, setMade] = useState<{ blob: Blob; url: string } | null>(null);
+  const whole = prints.length > 0 && prints.length === view.photos.length;
+  useEffect(() => {
+    if (!whole) return;
+    let off = false, url = '';
+    const place = ROOMS.find((r) => r.id === view.settings.room)?.name, date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    void keepsake(prints, {
+      title, room: view.settings.room, place: place ?? '', date, rounds: `${final.roundsPlayed} ${final.roundsPlayed === 1 ? 'round' : 'rounds'}`,
+      scores: final.standings.map((s) => ({ place: s.place, name: s.name, points: `${points(s.score)} points`, mascot: view.players.find((p) => p.id === s.playerId)?.mascot ?? 'ghost' })),
+    }).then((blob) => { if (blob && !off) { url = URL.createObjectURL(blob); setMade({ blob, url }); } });
+    return () => { off = true; if (url) URL.revokeObjectURL(url); setMade(null); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- scores no longer change once the game is over
+  }, [prints, whole, title]);
+  if (!whole) return null;
+  return (
+    <figure className="keepsake">
+      {made ? <img src={made.url} alt="Every photo from this game in one picture, with the final scores" /> : <span>Putting the photos together…</span>}
+      <button className="main" disabled={!made} onClick={() => made && save(made.blob, `chits-game-${new Date().toLocaleDateString('sv')}.jpg`)}>Download all in one picture</button>
+    </figure>
   );
 }
 export function Album({ onClose }: { onClose: () => void }) {

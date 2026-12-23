@@ -56,16 +56,18 @@ export function framePhoto(picture: CanvasImageSource, photo: Photo): HTMLCanvas
 
 /** Everyone in the picture from left to right: the winner in the middle of the front row. */
 export function lineUp(photo: Photo): { people: Photo['people']; front: number } {
-  const winner = photo.people.filter((p) => p.won), rest = photo.people.filter((p) => !p.won), n = photo.people.length;
+  const winner = photo.people.filter((p) => p.won), others = photo.people.filter((p) => !p.won), n = photo.people.length;
+  // everyone else swaps places from round to round, so no two photos look alike
+  const by = others.length ? photo.round % others.length : 0, rest = [...others.slice(by), ...others.slice(0, by)];
   const front = n <= 4 ? n : Math.floor(n / 2), row = rest.slice(0, Math.max(0, front - winner.length)), mid = Math.floor(row.length / 2);
   return { people: [...row.slice(0, mid), ...winner, ...row.slice(mid), ...rest.slice(row.length)], front };
 }
 
-const load = (src: string) => new Promise<HTMLImageElement | null>((done) => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
+export const loadPicture = (src: string) => new Promise<HTMLImageElement | null>((done) => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
 /** The photo for devices using the simple view: mascot pictures in front of the place. */
 export async function simplePhoto(photo: Photo, room: RoomId): Promise<HTMLCanvasElement> {
   const { people, front } = lineUp(photo);
-  const [place, ...faces] = await Promise.all([load(`/rooms/${room}.webp`), ...people.map((p) => load(mascotPicture(p.mascot)))]);
+  const [place, ...faces] = await Promise.all([loadPicture(`/rooms/${room}.webp`), ...people.map((p) => loadPicture(mascotPicture(p.mascot)))]);
   const canvas = Object.assign(document.createElement('canvas'), { width: PHOTO_W, height: PHOTO_H }), c = canvas.getContext('2d')!;
   c.fillStyle = '#cfe0f5'; c.fillRect(0, 0, PHOTO_W, PHOTO_H);
   if (place) { c.filter = 'blur(3px)'; c.drawImage(place, -60, -40, PHOTO_W + 120, (PHOTO_W + 120) * 0.625 + 80); c.filter = 'none'; }
@@ -74,14 +76,11 @@ export async function simplePhoto(photo: Photo, room: RoomId): Promise<HTMLCanva
   return framePhoto(canvas, photo);
 }
 
-export function download(print: Print) {
-  print.canvas.toBlob(async (blob) => {
-    if (!blob) return;
-    const name = `chits-round-${print.round}.jpg`;
-    // iPhones save pictures from the share sheet; a plain download does nothing in an installed app there.
-    const file = new File([blob], name, { type: 'image/jpeg' });
-    if (isApple && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* closed */ } return; }
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  }, 'image/jpeg', 0.93);
+export async function save(blob: Blob, name: string) {
+  // iPhones save pictures from the share sheet; a plain download does nothing in an installed app there.
+  const file = new File([blob], name, { type: 'image/jpeg' });
+  if (isApple && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch { /* closed */ } return; }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+export const download = (print: Print) => print.canvas.toBlob((blob) => { if (blob) void save(blob, `chits-round-${print.round}.jpg`); }, 'image/jpeg', 0.93);

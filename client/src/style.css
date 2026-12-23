@@ -78,6 +78,7 @@ button:disabled { cursor: default; }
 .polaroid figcaption { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
 .polaroid.wait { aspect-ratio: 1200 / 1020; display: grid; place-items: center; border: 2px dashed var(--rule); color: var(--ink-soft); padding: 20px; }
 .album { display: grid; gap: 10px; width: 100%; } .album p { font-size: 15px; color: var(--ink-soft); }
+.keepsake { display: grid; gap: 14px; justify-items: center; margin-bottom: 14px; } .keepsake img { max-height: 70dvh; width: auto; max-width: 100%; } .keepsake .main { text-decoration: none; padding: 8px 22px; }
 .album ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 12px; } .album li { display: grid; gap: 4px; justify-items: center; } .album button { min-height: 44px; padding: 2px 14px; border: 0; text-decoration: underline; text-underline-offset: 4px; }
 
 .face { display: block; object-fit: contain; flex: none; user-select: none; -webkit-user-drag: none; }

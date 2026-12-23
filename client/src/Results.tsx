@@ -1,6 +1,6 @@
 import type { FinalResult, RoomView, RoundResult } from '../../shared/types.ts';
 import { Board, Face } from './Board.tsx';
-import { AllPhotos, NewPhoto } from './Photos.tsx';
+import { AllPhotos, GamePicture, NewPhoto } from './Photos.tsx';
 import { Chit, points } from './bits.tsx';
 import { act } from './net.ts';
 import { Reactions } from './Table.tsx';
@@ -79,7 +79,7 @@ export function Final({ view, final }: { view: RoomView; final: FinalResult }) {
           {final.awards.map((a) => <li key={a.title}><strong>{a.title}</strong><span>{a.name}</span><small>{a.detail}</small></li>)}
         </ul>
       )}
-      <AllPhotos />
+      <AllPhotos><GamePicture view={view} final={final} title={winners.length === 1 ? `${winners[0].name} wins!` : title} /></AllPhotos>
       <Reactions />
       <footer className="startbar">
         {host ? <>
