@@ -17,7 +17,7 @@ function game(n = 5, settings: Partial<Settings> = {}) {
 }
 function toPlay(room: Room, host: string) {
   room.start(host);
-  tick(TIMING.pick + TIMING.open);
+  tick(TIMING.pick + room.settings.lookSeconds * 1000);
   assert.equal(room.phase, 'play');
 }
 /** Swap cards between hands until this player holds a full set, keeping hand sizes. */
@@ -158,7 +158,6 @@ test('you can move to an empty chair between rounds, and chits then follow the n
   const [a, b, c] = joined;
   room.sit(a.id, 5);
   assert.equal(a.seat, 5);
-  const look = a.look;
   assert.throws(() => room.sit(b.id, 2), /took that seat/);
   room.sit(b.id, 99); room.sit(b.id, 'x'); assert.equal(b.seat, 4);
   toPlay(room, host);
@@ -167,8 +166,40 @@ test('you can move to an empty chair between rounds, and chits then follow the n
   const late = room.join('Late');
   room.sit(late.id, 7);                                // only watching, so free to move
   assert.equal(late.seat, 7);
-  assert.equal(new Set(room.players.map((p) => p.look)).size, 4);
-  assert.equal(a.look, look);
+});
+
+test('mascots: you get the one you ask for, nobody shares, and bots are robots', () => {
+  const room = new Room('TEST', () => {}, () => {});
+  const a = room.join('A', 'tiger'), b = room.join('B', 'tiger'), c = room.join('C', 'nonsense');
+  room.addBot(a.id);
+  assert.equal(a.mascot, 'tiger');
+  assert.equal(new Set(room.players.map((p) => p.mascot)).size, 4);
+  assert.match(room.players[3].mascot, /^bot\d$/);
+  assert.throws(() => room.changeMascot(b.id, 'tiger'), /already/);
+  const other = c.mascot === 'fox' ? 'owl' : 'fox';
+  if (b.mascot !== other) { room.changeMascot(c.id, other); assert.equal(c.mascot, other); }
+  room.start(a.id);
+  assert.throws(() => room.changeMascot(a.id, 'ninja'), /between rounds/);
+});
+
+test('one group photo for each round, gone when the next game starts or settings open', () => {
+  const { room, ps, host } = game(3, { rounds: 2 });
+  for (let round = 1; round <= 2; round++) {
+    if (round === 1) toPlay(room, host); else { room.next(host); tick(TIMING.pick + room.settings.lookSeconds * 1000); }
+    giveSet(room, ps[1].id);
+    room.tap(ps[1].id, {});
+    tick(TIMING.bingoWindow);
+    const v = room.view(host);
+    assert.equal(v.photos.length, round);
+    assert.equal(v.photos[round - 1].people.length, 3);
+    assert.equal(v.photos[round - 1].people.find((p) => p.won)!.name, ps[1].name);
+    assert.equal(v.players.find((p) => p.id === ps[1].id)!.gained, 300);
+  }
+  room.next(host);
+  assert.equal(room.phase, 'gameEnd');
+  assert.equal(room.view(host).photos.length, 2);
+  room.toLobby(host);
+  assert.equal(room.view(host).photos.length, 0);
 });
 
 test('arriving while chits are being grabbed deals you into that round; later, you watch until the next', () => {
@@ -177,7 +208,7 @@ test('arriving while chits are being grabbed deals you into that round; later, y
   tick(1000);
   const early = room.join('Early');
   assert.equal(room.view(early.id).pick!.total, 20);
-  tick(TIMING.pick + TIMING.open);
+  tick(TIMING.pick + room.settings.lookSeconds * 1000);
   assert.equal(room.phase, 'play');
   assert.equal(early.hand.length, 4);
   assert.deepEqual(room.view(host).order, [...room.players].sort((a, b) => a.seat - b.seat).map((p) => p.id));

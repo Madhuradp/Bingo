@@ -98,7 +98,15 @@ export function cat(k: Kit, color: string, place: Place) {
 }
 /** A view through a window: sky with whatever is drawn on it. */
 export function view(g: THREE.Group, w: number, h: number, p: [number, number, number], draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, r: [number, number, number] = [0, 0, 0], round = false) {
-  return panel(g, w, h, paint(Math.round(512 * Math.min(1, w / h)), Math.round(512 * Math.min(1, h / w)), draw), { p, r }, { lit: false, round });
+  const m = panel(g, w, h, paint(Math.round(512 * Math.min(1, w / h)), Math.round(512 * Math.min(1, h / w)), draw), { p, r }, { lit: false, round });
+  // The view moves as you do, as if it were far behind the glass.
+  (m.material as THREE.MeshBasicMaterial).onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRay;').replace('#include <project_vertex>', '#include <project_vertex>\nvRay = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRay;').replace('#include <map_fragment>', `
+      vec2 slide = clamp(-vRay.xy / max(0.4, vRay.z) * 0.8 / vec2(${w.toFixed(2)}, ${h.toFixed(2)}), vec2(-0.6), vec2(0.6));
+      diffuseColor *= texture2D(map, 0.5 + (vMapUv - 0.5) * 0.76 + slide * 0.2);`);
+  };
+  return m;
 }
 export const gradient = (c: CanvasRenderingContext2D, h: number, stops: [number, string][]) => {
   const g = c.createLinearGradient(0, 0, 0, h); stops.forEach(([at, col]) => g.addColorStop(at, col)); return g;

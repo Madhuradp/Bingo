@@ -1,7 +1,11 @@
 import type { FinalResult, RoomView, RoundResult } from '../../shared/types.ts';
+import { Board, Face } from './Board.tsx';
+import { AllPhotos, NewPhoto } from './Photos.tsx';
 import { Chit, points } from './bits.tsx';
 import { act } from './net.ts';
 import { Reactions } from './Table.tsx';
+
+const faceOf = (view: RoomView, id: string) => view.players.find((p) => p.id === id)?.mascot ?? 'ghost';
 
 export function RoundEnd({ view, result }: { view: RoomView; result: RoundResult }) {
   const host = view.meId === view.hostId;
@@ -19,7 +23,7 @@ export function RoundEnd({ view, result }: { view: RoomView; result: RoundResult
           <tbody>
             {result.rows.map((r) => (
               <tr key={r.playerId} className={r.playerId === view.meId ? 'me' : ''}>
-                <th scope="row">{r.name}</th>
+                <th scope="row"><Face id={faceOf(view, r.playerId)} />{r.name}</th>
                 <td>{r.playerId === result.winnerId ? 'Bingo' : r.timeMs === null ? 'Too late' : `${(r.timeMs / 1000).toFixed(2)}s`}</td>
                 <td>+{r.points}{r.penalty > 0 && <small> −{r.penalty}</small>}</td>
                 <td><b>{points(r.score)}</b></td>
@@ -28,6 +32,8 @@ export function RoundEnd({ view, result }: { view: RoomView; result: RoundResult
           </tbody>
         </table>
       </div>
+      <NewPhoto round={view.round} />
+      <Board view={view} inline />
       <Reactions />
       <footer className="startbar">
         {host ? <>
@@ -62,7 +68,7 @@ export function Final({ view, final }: { view: RoomView; final: FinalResult }) {
           <tbody>
             {final.standings.map((s) => (
               <tr key={s.playerId} className={s.playerId === view.meId ? 'me' : ''}>
-                <td>{s.place}</td><th scope="row">{s.name}</th><td><b>{points(s.score)}</b></td>
+                <td>{s.place}</td><th scope="row"><Face id={faceOf(view, s.playerId)} />{s.name}</th><td><b>{points(s.score)}</b></td>
               </tr>
             ))}
           </tbody>
@@ -73,6 +79,7 @@ export function Final({ view, final }: { view: RoomView; final: FinalResult }) {
           {final.awards.map((a) => <li key={a.title}><strong>{a.title}</strong><span>{a.name}</span><small>{a.detail}</small></li>)}
         </ul>
       )}
+      <AllPhotos />
       <Reactions />
       <footer className="startbar">
         {host ? <>

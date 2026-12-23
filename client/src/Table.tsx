@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { REACTIONS, type RoomView } from '../../shared/types.ts';
-import { Chit, Countdown, points, wobble } from './bits.tsx';
+import { Board } from './Board.tsx';
+import { Hand } from './Hand.tsx';
+import { Countdown, points, wobble } from './bits.tsx';
 import { act, onEvent, tap } from './net.ts';
+import { sound } from './sound.ts';
 
 /** Seats go round clockwise from me at the bottom, so chits travel the way they would on the floor. */
 function seating(view: RoomView) {
@@ -33,7 +36,7 @@ export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
   return (
     <main className="table">
       <div className="status" aria-live="polite">
-        {view.phase === 'open' && <><b>Open your chits</b><Countdown key="open" msLeft={view.openMsLeft ?? 0} totalMs={4000} /></>}
+        {view.phase === 'open' && <><b>Look at your chits</b><Countdown key="open" msLeft={view.openMsLeft ?? 0} totalMs={view.settings.lookSeconds * 1000} /></>}
         {view.turn && <>
           <b>{myTurn ? `Pass one to ${name(view.turn.nextId)}` : `${name(view.turn.playerId) === 'you' ? 'You' : name(view.turn.playerId)} passing to ${name(view.turn.nextId)}`}</b>
           <Countdown key={`${view.passes}-${view.turn.playerId}`} msLeft={view.turn.msLeft} totalMs={view.turn.totalMs} />
@@ -47,19 +50,13 @@ export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
           : <>{view.settings.cardsEach} of the same: {view.categories[0]}</>}. {view.passes} {view.passes === 1 ? 'pass' : 'passes'}</small>
       </div>
 
+      <Board view={view} />
       <div className="window">{simple && <Ring view={view} seats={seats} tapped={tapped} />}</div>
 
       {me ? (
         <div className="mine">
-          <p className="prompt">{iTapped ? (view.settings.silent ? 'You’re safe. Keep a straight face.' : 'You’re safe.') : myTurn ? 'Your turn. Tap a chit to pass it.' : view.phase === 'open' ? 'Here’s what you picked.' : 'Your chits'}</p>
-          <div className={`hand${myTurn ? ' live' : ''}`} style={{ '--n': view.settings.cardsEach + 1, '--per': view.settings.cardsEach > 5 ? 4 : 3 } as CSSProperties}>
-            {view.hand.map((c) => (
-              <button key={c.id} className={c.id === view.newCardId ? 'new' : ''} disabled={!myTurn}
-                aria-label={myTurn ? `Pass ${c.word}` : c.word} onClick={() => act('pass', { id: c.id })}>
-                <Chit word={c.word} category={c.category} seed={c.id} />
-              </button>
-            ))}
-          </div>
+          <p className="prompt">{iTapped ? (view.settings.silent ? 'You’re safe. Keep a straight face.' : 'You’re safe.') : myTurn ? 'Your turn. Tap a chit to pass it.' : view.phase === 'open' ? 'Drag to arrange. Passing starts soon.' : 'Your chits. Drag to arrange them.'}</p>
+          <Hand view={view} live={myTurn} />
           <button className="bingo" disabled={view.phase === 'open' || iTapped} onClick={() => tap()}>{iTapped ? 'Hand down' : 'Bingo!'}</button>
           <Reactions />
         </div>
@@ -137,6 +134,7 @@ function Floor({ view, me, simple }: { view: RoomView; me: boolean; simple: bool
       <div className="status" aria-live="polite"><b>{!me ? 'You’re watching this round.' : left > 0 ? `Grab ${left} ${left === 1 ? 'chit' : 'chits'}` : 'Waiting for the others to grab theirs'}</b>
         <Countdown key={view.order.length} msLeft={pick.msLeft} totalMs={15000} />
       </div>
+      <Board view={view} />
       <div className="window">{simple && <div className="floor">
         {Array.from({ length: pick.total }, (_, i) => {
           const seed = `${view.code}${view.round}-${i}`;
@@ -148,7 +146,7 @@ function Floor({ view, me, simple }: { view: RoomView; me: boolean; simple: bool
                 top: `${(Math.floor(i / columns) + 0.5) * (100 / rows) + wobble(seed + 'y', 20 / rows)}%`,
                 rotate: `${wobble(seed, 50)}deg`, animationDelay: `${(i % 9) * 35}ms`,
               }}
-              onClick={async () => { setGrabbed((g) => [...g, i]); await act('pick', { index: i }); setGrabbed((g) => g.filter((x) => x !== i)); }} />
+              onClick={async () => { sound.grab(); setGrabbed((g) => [...g, i]); await act('pick', { index: i }); setGrabbed((g) => g.filter((x) => x !== i)); }} />
           );
         })}
       </div>}</div>

@@ -17,9 +17,9 @@ To try it alone, add bots, or open the invite link in several tabs. Each tab is 
 
 Put the game on a host that runs Node.js and supports WebSockets.
 
-For [Render](https://render.com), `render.yaml` already holds these settings. Every push to the main branch puts the new version online.
+For [Render](https://render.com), make a Web Service from the GitHub repository with these settings. Every push to the main branch puts the new version online.
 
-- Build command: `npm ci && npm run build`
+- Build command: `npm install && npm run build`
 - Start command: `npm start`
 - Run **one** instance. Rooms live in its memory, so restarting it ends any games in progress.
 
@@ -36,14 +36,23 @@ The app opens without internet, but playing always needs a connection.
 Indoors: Snowed-in cabin, Haveli baithak, Student bedroom, Attic hideout, Winter tatami room.
 Outdoors: Monsoon balcony, Cherry blossom tree, Playground, Beach bonfire, Kite rooftop.
 
-The host picks one in the room settings, and it changes for everyone. Each has its own background sound.
+The host picks one in the room settings, and it changes for everyone. Each has its own music and background sound.
 
-- **Look around:** drag the scene (or press Look around) to see through your own character's eyes. Arrow keys work too. Esc or Back to the table returns.
+- **Look around:** drag the scene (or press Look around) to see through your own character's eyes. Arrow keys work too. Scroll or pinch to look closer. Esc or Back to the table returns.
 - **Change seats:** tap Sit here on any empty chair before a game, between rounds, or while you are only watching. Chits travel clockwise from chair to chair, so moving changes who you pass to.
 
 If a device struggles with 3D, the picture is simplified by itself. **Use the simple view** in the menu turns 3D off.
 
+## Mascots, photos and sound
+
+- **Mascots:** pick one of 36 on the first screen. Nobody in a room shares one. Change yours in the menu, before a game or between rounds. Bots are robots.
+- **Photos:** after every round there is a countdown and a group photo of everyone's mascots. It hangs on the wall (or on a line outdoors) for the rest of the game. The picture button at the top goes there; tap a photo to go closer and download it. Photos are drawn on each player's own device and never uploaded. They are gone when the next game starts, or when the host goes back to the settings.
+- **Sound:** the speaker button has separate sliders for music, the sounds of the place, and game sounds. The music is written by the code as it plays, and picks up while a round is on.
+
 ## Rules, as built
+
+- After the chits are grabbed, everyone gets 10 seconds to look at them before the first pass. The host can choose 6, 10, 15 or 20.
+- Drag your chits into any order; a new one always arrives at the right-hand end. On your turn, tap one to pass it.
 
 - There are as many words (or categories) as players, and everyone gets the same number of chits.
 - Players pass one chit at a time to the next person. When time runs out, a random chit goes, but not one from a finished set if there's a spare.
@@ -58,14 +67,15 @@ If a device struggles with 3D, the picture is simplified by itself. **Use the si
 
 | What | Where |
 |---|---|
-| Timers (grabbing, opening, tap window, reconnecting) | `TIMING` at the top of `server/room.ts` |
+| Timers (grabbing, tap window, reconnecting) | `TIMING` at the top of `server/room.ts` |
 | Ready-made decks, by topic | `shared/decks.ts` |
 | All game rules | `server/room.ts` |
 | Early-tap penalty, player and chit limits, reactions | `shared/types.ts` |
 | Screens | `client/src` |
 | Places | `client/src/scene/rooms`, one file each. Their names are in `shared/types.ts`, their pictures in `client/public/rooms` |
-| Characters | `client/src/scene/people.ts` |
-| Room sounds | `client/src/sound.ts` |
+| Mascots | Names in `shared/mascots.ts`, shapes in `client/src/scene/mascots.ts`, pictures in `client/public/mascots` |
+| Props and photo walls | `client/src/scene/rooms/extras.ts` |
+| Music, sounds | `client/src/music.ts`, `client/src/sound.ts` |
 | App name, icon and colours | `client/public/manifest.webmanifest`, `client/public/icons` |
 
 `npm run dev` runs everything with live reload at http://localhost:5173. `npm test` checks the rules. `npm run check` checks types.

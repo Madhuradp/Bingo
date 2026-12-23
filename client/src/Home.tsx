@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ROOMS, type RoomId } from '../../shared/types.ts';
 import { AppleInstall, HowToPlay } from './bits.tsx';
+import { Face } from './Board.tsx';
+import { MascotPicker, mascotName } from './MascotPicker.tsx';
 import { ask, codeInUrl, enter, local, saved, savedToken, useStore } from './net.ts';
 import { install, isApple, useUi } from './ui.ts';
 
-interface Peek { host: string; count: number; seat: string | null; room: RoomId }
+interface Peek { host: string; count: number; seat: string | null; room: RoomId; taken: string[] }
 
-export function Home({ room: scene, onRoom }: { room: RoomId; onRoom: (r: RoomId) => void }) {
+export function Home({ room: scene, onRoom, mascot, onMascot }: { room: RoomId; onRoom: (r: RoomId) => void; mascot: string; onMascot: (id: string) => void }) {
   const { online, notice } = useStore();
   const [name, setName] = useState(() => saved.get(local, 'name'));
   const [invited, setInvited] = useState(codeInUrl);
@@ -31,7 +33,7 @@ export function Home({ room: scene, onRoom }: { room: RoomId; onRoom: (r: RoomId
     if (how !== 'rejoin' && !name.trim()) return setError('Type your name first.');
     setBusy(true); setError('');
     saved.set(local, 'name', name.trim());
-    setError(await enter(how, { name, ...data }));
+    setError(await enter(how, { name, mascot, ...data }));
     setBusy(false);
   }
   const submit = (e: FormEvent) => {
@@ -58,6 +60,11 @@ export function Home({ room: scene, onRoom }: { room: RoomId; onRoom: (r: RoomId
         <label>Your name
           <input value={name} maxLength={14} autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
         </label>
+        <fieldset>
+          <legend>Your mascot</legend>
+          <p className="chosen"><Face id={mascot} size={72} /><b>{mascotName(mascot)}</b>{room?.taken?.includes(mascot) && <small>Someone in the room is already this one. Pick another, or you’ll get one that’s free.</small>}</p>
+          <MascotPicker value={mascot} taken={room?.taken ?? []} onPick={onMascot} />
+        </fieldset>
         {invited
           ? <button className={room?.seat ? '' : 'main'} disabled={busy || !online}>Join room {invited}</button>
           : <>

@@ -1,32 +1,40 @@
-import { useEffect, useRef, useState } from 'react';
-import { ROOMS, type RoomId } from '../../shared/types.ts';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { ROOMS, type RoomId, type RoomView } from '../../shared/types.ts';
 import { AppleInstall, HowToPlay } from './bits.tsx';
 import { Home } from './Home.tsx';
 import { Lobby } from './Lobby.tsx';
+import { MascotDialog, savedMascot } from './MascotPicker.tsx';
+import { Album, Photographer } from './Photos.tsx';
 import { Final, RoundEnd } from './Results.tsx';
-import { RoomScene } from './RoomScene.tsx';
+import { RoomScene, isFree } from './RoomScene.tsx';
 import { Table } from './Table.tsx';
 import { act, leave, local, saved, useStore } from './net.ts';
-import { ambience, sound } from './sound.ts';
+import { useCamera, usePrints } from './photo.ts';
+import { ambience, mood, setVolume, sound, useVolume } from './sound.ts';
 import { install, isApple, setSimple, stayAwake, useUi } from './ui.ts';
+
+const isIdle = (view: RoomView) => ['lobby', 'roundEnd', 'gameEnd'].includes(view.phase);
 
 export function App() {
   const { view, online, toast } = useStore();
   const { simple } = useUi();
   // Before you are in a room, show the last one you sat in, or the one you're invited to.
   const [door, setDoor] = useState<RoomId>(() => ROOMS.find((r) => r.id === saved.get(local, 'room'))?.id ?? 'cabin');
+  const [mascot, setMascot] = useState(savedMascot);
   const room = view?.settings.room ?? door;
   const inRoom = !!view;
 
   useEffect(() => { ambience(inRoom ? room : null); if (inRoom) saved.set(local, 'room', room); }, [inRoom, room]);
+  useEffect(() => { mood(['pick', 'open', 'play'].includes(view?.phase ?? ''), view?.phase === 'bingo'); }, [view?.phase]);
   useEffect(() => { void stayAwake(inRoom); }, [inRoom]);
   useEffect(() => { scrollTo(0, 0); }, [view?.phase]);
 
   return (
     <div className={`app room-${room}${simple ? ' simple' : ''}`}>
-      {!simple && <RoomScene view={view} room={room} />}
+      {!simple && <RoomScene view={view} room={room} preview={mascot} />}
+      <Photographer view={view} room={room} />
       {view && <TopBar />}
-      {!view ? <Home room={door} onRoom={setDoor} />
+      {!view ? <Home room={door} onRoom={setDoor} mascot={mascot} onMascot={(id) => { setMascot(id); saved.set(local, 'mascot', id); sound.grab(); }} />
         : view.phase === 'lobby' ? <Lobby view={view} />
         : view.phase === 'roundEnd' && view.result ? <RoundEnd view={view} result={view.result} />
         : view.phase === 'gameEnd' && view.final ? <Final view={view} final={view.final} />
@@ -46,15 +54,30 @@ function TopBar() {
     <header className="bar">
       <strong>{running ? `Round ${view.round}${view.settings.endBy === 'rounds' ? ` of ${view.settings.rounds}` : ''}` : ROOMS.find((r) => r.id === view.settings.room)?.name}</strong>
       <span>{running && view.settings.endBy === 'points' ? `First to ${view.settings.targetScore}` : `Room ${view.code}`}</span>
+      <PhotosButton />
+      <SoundPanel />
       <Menu canEnd={running && view.hostId === view.meId} />
     </header>
   );
 }
 
-function Menu({ canEnd }: { canEnd: boolean }) {
-  const { simple, canInstall, installed } = useUi();
-  const [soundOn, setSoundOn] = useState(sound.on);
-  const [dialog, setDialog] = useState<'help' | 'apple' | null>(null);
+/** Goes to the photo wall, or opens the album when there is no 3D place. */
+function PhotosButton() {
+  const view = useStore().view!, n = usePrints().length, camera = useCamera(), { simple } = useUi();
+  const [open, setOpen] = useState(false);
+  if (!n || !isFree(view)) return null;
+  return (
+    <>
+      <button className="icon" aria-label={`Photos, ${n}`} title="Photos" onClick={() => (simple || !camera ? setOpen(true) : camera.visit(null))}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5" /><circle cx="8.7" cy="9.3" r="1.8" /><path d="m4 18 5.500-5.500 3.500 3.500 3-3 4.500 4.500" /></svg><b>{n}</b>
+      </button>
+      {open && <Album onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** A drop-down that closes when you tap elsewhere. */
+function useDrop() {
   const box = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) box.current!.open = false; };
@@ -62,13 +85,41 @@ function Menu({ canEnd }: { canEnd: boolean }) {
     addEventListener('pointerdown', away); addEventListener('keydown', esc);
     return () => { removeEventListener('pointerdown', away); removeEventListener('keydown', esc); };
   }, []);
+  return box;
+}
+
+function SoundPanel() {
+  const v = useVolume(), box = useDrop(), off = v.muted || (!v.music && !v.room && !v.effects);
+  return (
+    <details className="menu volume" ref={box}>
+      <summary className="icon" aria-label="Sound" title="Sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path className="solid" d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z" />{off ? <path d="m16 9.500 5 5m0-5-5 5" /> : <path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" />}</svg>
+      </summary>
+      <div>
+        {([['music', 'Music'], ['room', 'Sounds of the place'], ['effects', 'Game sounds']] as const).map(([k, name]) => (
+          <label key={k}><span>{name}<small>{v.muted ? 'off' : `${Math.round(v[k] * 100)}%`}</small></span>
+            <input type="range" min="0" max="100" value={Math.round(v[k] * 100)} style={{ '--at': `${v[k] * 100}%` } as CSSProperties}
+              onChange={(e) => setVolume({ [k]: Number(e.target.value) / 100, muted: false })} onPointerUp={k === 'effects' ? sound.turn : undefined} />
+          </label>
+        ))}
+        <button onClick={() => setVolume({ muted: !v.muted })}>{v.muted ? 'Turn sound on' : 'Mute everything'}</button>
+      </div>
+    </details>
+  );
+}
+
+function Menu({ canEnd }: { canEnd: boolean }) {
+  const { simple, canInstall, installed } = useUi();
+  const view = useStore().view!, me = view.players.find((p) => p.id === view.meId);
+  const [dialog, setDialog] = useState<'help' | 'apple' | 'mascot' | null>(null);
+  const box = useDrop();
   const pick = (fn: () => void) => () => { box.current!.open = false; fn(); };
   return (
     <>
       <details className="menu" ref={box}>
         <summary>Menu</summary>
         <div>
-          <button onClick={() => setSoundOn(sound.toggle())}>{soundOn ? 'Turn sound off' : 'Turn sound on'}</button>
+          {isIdle(view) && <button onClick={pick(() => setDialog('mascot'))}>Change your mascot</button>}
           {document.fullscreenEnabled && !installed && <button onClick={pick(() => { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); })}>Full screen on or off</button>}
           <button onClick={pick(() => setSimple(!simple))}>{simple ? 'Show the 3D room' : 'Use the simple view'}</button>
           <button onClick={pick(() => setDialog('help'))}>How to play</button>
@@ -78,6 +129,7 @@ function Menu({ canEnd }: { canEnd: boolean }) {
           <button onClick={pick(() => { if (confirm('Leave this room?')) void leave(); })}>Leave room</button>
         </div>
       </details>
+      {dialog === 'mascot' && me && isIdle(view) && <MascotDialog mine={me.mascot} taken={view.players.map((p) => p.mascot)} onClose={() => setDialog(null)} />}
       {dialog === 'help' && <HowToPlay onClose={() => setDialog(null)} />}
       {dialog === 'apple' && <AppleInstall onClose={() => setDialog(null)} />}
     </>

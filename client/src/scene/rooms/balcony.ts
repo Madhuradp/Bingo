@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, planks, FLAT } from '../kit.ts';
 import { against, air, ceiling, picture, type BuildRoom, cat, cushion, eachSeat, falling, floor, gradient, halo, lamp, onTable, view } from './common.ts';
+import { extras } from './extras.ts';
 
 /** A covered Mumbai balcony at dusk, with rain coming down past the railing. */
 export const balcony: BuildRoom = (g) => {
@@ -105,6 +106,7 @@ export const balcony: BuildRoom = (g) => {
   panel(g, 2.54, 2.54, paint(512, 512, (c) => { c.fillStyle = '#d2a968'; c.fillRect(0, 0, 512, 512); c.lineWidth = 3; for (let i = -512; i < 1024; i += 13) { c.strokeStyle = 'rgba(122,80,34,.42)'; c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 512, 512); c.stroke(); c.strokeStyle = 'rgba(255,226,170,.35)'; c.beginPath(); c.moveTo(i, 512); c.lineTo(i + 512, 0); c.stroke(); } }), { p: [0, 0.7065, 0], r: FLAT }, { round: true });
   for (const s of [0, 1, 3, 5, 6]) onTable(k, s, 0.707, () => { k.turned([[0, 0], [0.042, 0], [0.036, 0.05], [0.05, 0.11], [0.044, 0.11], [0.03, 0.05], [0, 0.012]], '#d5e4df', {}, 14); k.cyl(0.042, 0.034, 0.075, '#b06f38', { p: [0, 0.052, 0] }, 12); });
   onTable(k, 4, 0.707, () => { k.cyl(0.2, 0.16, 0.03, '#efe3cb', { p: [0, 0.015, 0] }); for (let i = 0; i < 9; i++) k.ball(0.055, '#c98535', { p: [Math.sin(i * 2.4) * 0.1, 0.06 + (i > 5 ? 0.05 : 0), Math.cos(i * 2.4) * 0.1], s: [1.1, 0.75, 0.9], vary: 0.12 }, 6); k.cyl(0.045, 0.035, 0.035, '#4c7a37', { p: [0.13, 0.05, 0.1] }, 12); });
+  extras.balcony(g, k);
   k.finish();
   return {
     tableHeight: 0.707, seatHeight: 0.49, floor: false, background: '#22303f', door: [[0, 6.4], [0, 3.2]], bounce: 0.9,

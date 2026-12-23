@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, planks, rug, FLAT } from '../kit.ts';
 import { against, air, ceiling, doorway, floorLamp, lights, picture, sofa, type BuildRoom, cushion, eachSeat, falling, floor, gradient, halo, lamp, mug, onTable, view } from './common.ts';
+import { extras } from './extras.ts';
 
 /** Log walls, a stone fireplace, a dog asleep in front of it. */
 export const cabin: BuildRoom = (g) => {
@@ -150,6 +151,7 @@ export const cabin: BuildRoom = (g) => {
   // hanging lantern over the table
   k.cyl(0.012, 0.012, 1.5, '#2d2320', { p: [0, 3.8, -0.4] }, 6); k.cyl(0.05, 0.3, 0.2, '#2f3b39', { p: [0, 3.02, -0.4] }, 18); k.bulb(0.1, '#ffe2a6', [0, 2.9, -0.4]);
   halo(g, '#ffce85', 1.7, [0, 2.88, -0.35], 0.5);
+  extras.cabin(g, k);
   k.finish();
 
   return {

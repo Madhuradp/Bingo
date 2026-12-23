@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { BUILT_IN_DECKS, DECK_GROUPS } from '../../shared/decks.ts';
 import { LIMITS, ROOMS, type Deck, type RoomView, type Settings } from '../../shared/types.ts';
+import { Face } from './Board.tsx';
+import { MascotDialog } from './MascotPicker.tsx';
 import { Dialog } from './bits.tsx';
 import { act, ask, rememberDeck, toast } from './net.ts';
 
@@ -9,6 +11,8 @@ export function Lobby({ view }: { view: RoomView }) {
   const s = view.settings;
   const hostName = view.players.find((p) => p.id === view.hostId)?.name;
   const [editing, setEditing] = useState<Deck | 'new' | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const me = view.players.find((p) => p.id === view.meId);
   const change = (patch: Partial<Settings>) => act('settings', patch);
   const n = view.players.length;
   const need = Math.max(n, LIMITS.minPlayers);
@@ -31,6 +35,7 @@ export function Lobby({ view }: { view: RoomView }) {
         <ul className="people">
           {view.players.map((p) => (
             <li key={p.id} className={p.connected ? '' : 'away'}>
+              <Face id={p.mascot} size={40} />
               {p.name}
               {p.id === view.meId && <small>you</small>}
               {p.id === view.hostId && <small>host</small>}
@@ -41,6 +46,7 @@ export function Lobby({ view }: { view: RoomView }) {
           ))}
           {host && n < LIMITS.maxPlayers && <li className="add"><button onClick={() => act('addBot')}>Add a bot</button></li>}
         </ul>
+        <button className="link change" onClick={() => setChoosing(true)}>Change your mascot</button>
       </section>
 
       <section>
@@ -93,6 +99,9 @@ export function Lobby({ view }: { view: RoomView }) {
         <Row label="Chits for each player" value={s.cardsEach}>
           {host && <Stepper label="Chits for each player" value={s.cardsEach} min={LIMITS.minCards} max={LIMITS.maxCards} onChange={(cardsEach) => change({ cardsEach })} />}
         </Row>
+        <Row label="Time to look at your chits" hint="Before the first pass, so everyone can read and arrange them." value={`${s.lookSeconds} seconds`}>
+          {host && <Choice label="Time to look at your chits" value={s.lookSeconds} options={[[6, '6s'], [10, '10s'], [15, '15s'], [20, '20s']]} onChange={(lookSeconds) => change({ lookSeconds })} />}
+        </Row>
         <Row label="Time for each pass" value={`${s.turnSeconds} seconds`}>
           {host && <Choice label="Time for each pass" value={s.turnSeconds} options={[[3, '3s'], [5, '5s'], [8, '8s'], [12, '12s']]} onChange={(turnSeconds) => change({ turnSeconds })} />}
         </Row>
@@ -124,6 +133,7 @@ export function Lobby({ view }: { view: RoomView }) {
       </footer>
       </div>
 
+      {choosing && me && <MascotDialog mine={me.mascot} taken={view.players.map((p) => p.mascot)} onClose={() => setChoosing(false)} />}
       {editing && <DeckEditor deck={editing === 'new' ? null : editing} onClose={() => setEditing(null)}
         onSaved={(id) => { if (editing === 'new') change(s.mode === 'single' ? { deckId: id } : { deckIds: [...s.deckIds, id] }); }} />}
     </main>

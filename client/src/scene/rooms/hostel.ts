@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rug, FLAT } from '../kit.ts';
 import { against, air, ceiling, doorway, type BuildRoom, cushion, eachSeat, floor, floorLamp, gradient, halo, lamp, lights, mug, onTable, picture, view } from './common.ts';
+import { extras } from './extras.ts';
 
 /** A shared student room the night before nothing is due: unmade bed, posters, noodles, a fan going round. */
 export const hostel: BuildRoom = (g) => {
@@ -82,6 +83,7 @@ export const hostel: BuildRoom = (g) => {
   for (const s of [1, 5]) onTable(k, s, 0.446, () => { k.turned([[0, 0], [0.09, 0], [0.15, 0.1], [0.14, 0.1], [0.08, 0.015], [0, 0.015]], '#fdfeff'); k.cyl(0.13, 0.12, 0.02, '#e8a83a', { p: [0, 0.08, 0] }, 16); for (let i = 0; i < 9; i++) k.ring(0.035 + (i % 3) * 0.02, 0.008, '#f7d98a', { p: [Math.sin(i * 2) * 0.05, 0.095, Math.cos(i * 2) * 0.05], r: [1.4, i, 0] }); for (const x of [0.02, 0.05]) k.cyl(0.006, 0.006, 0.3, '#8c5a3a', { p: [x, 0.13, 0], r: [0, 0, 1.2] }, 5); });
   onTable(k, 4, 0.446, () => { k.soft(0.36, 0.03, 0.36, 0.01, '#d6a56d', { p: [0, 0.015, 0] }); k.cyl(0.155, 0.155, 0.02, '#f0c46a', { p: [0, 0.04, 0] }, 24); for (let i = 0; i < 8; i++) k.cyl(0.024, 0.024, 0.01, '#c43a31', { p: [Math.sin(i * 2.4) * 0.05 * Math.sqrt(i * 0.8), 0.055, Math.cos(i * 2.4) * 0.05 * Math.sqrt(i * 0.8)] }, 10); });
   const cozy = air(g, 0.446, [0, 1, 3, 5, 6]);
+  extras.hostel(g, k);
   k.finish();
   return {
     tableHeight: 0.4465, seatHeight: 0.28, floor: true, background: '#3c4a48', door: [[0, 5.5], [0, 3.2]], bounce: 0.85,

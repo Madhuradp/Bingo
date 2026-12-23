@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rng, FLAT } from '../kit.ts';
 import { air, type BuildRoom, eachSeat, gradient, halo, lamp, lights, onTable } from './common.ts';
+import { extras } from './extras.ts';
 import { clouds, dome, foliage, greenLeaves, ground, hills, water } from './outdoors.ts';
 
 /** Warm sand, a bonfire, waves in the dark and far too many stars. */
@@ -66,6 +67,7 @@ export const beach: BuildRoom = (g) => {
   onTable(k, 4, 0.566, () => { k.soft(0.44, 0.02, 0.22, 0.008, '#8d6239', { p: [0, 0.01, 0] }); for (let i = 0; i < 4; i++) { k.cyl(0.03, 0.022, 0.2, '#f2c84a', { p: [-0.15 + i * 0.1, 0.05, 0], r: [Math.PI / 2, 0, 0] }, 10); k.leaf(0.14, 0.05, '#8fae5a', { p: [-0.15 + i * 0.1, 0.045, 0.09] }); } });
   const p1 = halo(g, '#ffce85', 0.7, [-Math.sin(1.178) * 1.12, 0.72, Math.cos(1.178) * 1.12], 0.5);
   const cozy = air(g, 0.57, [], '#ffcf8a', 26);
+  extras.beach(g, k);
   k.finish();
   const m = new THREE.Matrix4();
   return {

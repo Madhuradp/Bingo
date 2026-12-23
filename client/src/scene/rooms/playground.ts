@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rng, FLAT } from '../kit.ts';
 import { air, type BuildRoom, eachSeat, gradient, halo, lamp, onTable } from './common.ts';
+import { extras } from './extras.ts';
 import { backTree, clouds, dome, foliage, greenLeaves, ground, tufts } from './outdoors.ts';
 
 /** The colony playground at golden hour, when everyone should already have gone home. */
@@ -79,6 +80,7 @@ export const playground: BuildRoom = (g) => {
   onTable(k, 1, 0.7465, () => { for (let i = 0; i < 5; i++) k.ball(0.034, ['#7fc4d8', '#e0503f', '#8fcf5a', '#f3b83a', '#b58ad6'][i], { p: [Math.sin(i * 2) * 0.08, 0.034, Math.cos(i * 2) * 0.07] }, 12); });
   lamp(g, '#ffd9a0', 8, [-2.5, 3.2, 3], 8);
   const dust = air(g, 0.75, [], '#ffe8b8', 60);
+  extras.playground(g, k);
   k.finish();
   return {
     tableHeight: 0.7465, seatHeight: 0.47, floor: false, background: '#f0b98a', door: [[0, 9.5], [0, 3.2]], bounce: 0.8, exposure: 1.0,

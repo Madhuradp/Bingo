@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rng, FLAT, type Side } from '../kit.ts';
 import { air, type BuildRoom, cushion, eachSeat, falling, gradient, halo, onTable } from './common.ts';
+import { extras } from './extras.ts';
 import { backTree, blossom, clouds, dome, foliage, greenLeaves, ground, hills, tufts, water } from './outdoors.ts';
 
 /** Hanami: a picnic under an old cherry tree by the river. */
@@ -70,6 +71,7 @@ export const sakura: BuildRoom = (g) => {
   const drift = falling(g, { n: 210, box: [15, 5.6, 15], p: [0, 2.7, 0], color: '#ffd3de', size: [0.062, 0.046], speed: 0.42, sway: 0.42, opacity: 0.95 });
   const cozy = air(g, 0.436, [0, 3, 6], '#fff4e0', 24);
   halo(g, '#ffe2b0', 1.2, [-4.4, 1.1, -3.1], 0.4);
+  extras.sakura(g, k);
   k.finish();
   return {
     tableHeight: 0.4365, seatHeight: 0.25, floor: true, background: '#f3d3cc', door: [[-1.4, 7.5], [-0.4, 3.4]], bounce: 0.85, exposure: 0.98,

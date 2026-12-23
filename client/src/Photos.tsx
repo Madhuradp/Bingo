@@ -1,0 +1,105 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Photo, RoomId, RoomView } from '../../shared/types.ts';
+import { Dialog } from './bits.tsx';
+import { addPrint, download, hasPrint, keepPrints, keyOf, simplePhoto, useCamera, usePrints } from './photo.ts';
+import { sound } from './sound.ts';
+import { useUi } from './ui.ts';
+
+const NONE: Photo[] = [];
+/** Counts down when a round ends, then takes the group photo. Anyone who comes back later gets the earlier ones without the countdown. */
+export function Photographer({ view, room }: { view: RoomView | null; room: RoomId }) {
+  const photos = view?.photos ?? NONE, camera = useCamera(), { simple } = useUi();
+  const [count, setCount] = useState(0);
+  const [ready, setReady] = useState(photos.length);
+  const last = useRef<{ n: number; phase?: string }>({ n: photos.length });
+
+  useEffect(() => {
+    const n = photos.length, before = last.current;
+    // Only when I was there while the round ended.
+    if (n !== before.n + 1 || view?.phase !== 'roundEnd' || !before.phase) { if (n !== before.n) { setReady(n); setCount(0); } return; }
+    setReady(n - 1);
+    const timers = [3, 2, 1].map((c, i) => setTimeout(() => { setCount(c); sound.count(c === 1); }, 500 + i * 750));
+    timers.push(setTimeout(() => { setCount(0); camera?.flash(); sound.shutter(); setReady(n); }, 2750));
+    return () => timers.forEach(clearTimeout);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the countdown belongs to the photo, not to the camera
+  }, [photos.length]);
+  // Leaving the results early must not lose the picture.
+  useEffect(() => { if (view?.phase !== 'roundEnd') { setCount(0); setReady(photos.length); } }, [view?.phase, photos.length]);
+
+  useEffect(() => { last.current = { n: photos.length, phase: view?.phase }; }, [view?.phase, photos.length]);
+
+  const list = JSON.stringify(photos);
+  useEffect(() => {
+    const all: Photo[] = JSON.parse(list), due = all.slice(0, ready).filter((p) => !hasPrint(keyOf(p, room)));
+    keepPrints(all.map((p) => keyOf(p, room)));
+    if (!due.length || (!simple && !camera)) return;
+    let off = false;
+    (async () => {
+      await document.fonts.load('700 40px Kalam').catch(() => {});
+      for (const p of due) {
+        await new Promise((r) => setTimeout(r, 60)); // let the screen breathe between pictures
+        if (off) return;
+        const canvas = simple ? await simplePhoto(p, room) : camera!.snap(p);
+        if (!off) addPrint(keyOf(p, room), p.round, canvas);
+      }
+    })();
+    return () => { off = true; };
+  }, [list, ready, camera, simple, room]);
+
+  return count > 0 ? <div className="cheese" role="status"><b key={count}>{count}</b><span>Say cheese!</span></div> : null;
+}
+
+/** The newest photo, on the results page. */
+export function NewPhoto({ round }: { round: number }) {
+  const print = usePrints().find((p) => p.round === round), camera = useCamera(), { simple } = useUi();
+  return (
+    <figure className={`polaroid${print ? '' : ' wait'}`}>
+      {print ? <img src={print.url} alt={`Group photo of round ${round}`} width="1200" height="1020" /> : <span>Smile! The group photo is next.</span>}
+      {print && <figcaption>
+        {!simple && camera && <button onClick={() => camera.visit(round)}>See it on the wall</button>}
+        <button onClick={() => download(print)}>Download</button>
+      </figcaption>}
+    </figure>
+  );
+}
+/** All of this game's photos. */
+export function AllPhotos({ title = 'Photos' }: { title?: string }) {
+  const prints = usePrints();
+  if (!prints.length) return null;
+  return (
+    <section className="album">
+      {title && <h2>{title}</h2>}
+      <p>These disappear when the next game starts, so download the ones you want to keep.</p>
+      <ul>{prints.map((p) => <li key={p.key}><img src={p.url} alt={`Round ${p.round}`} width="1200" height="1020" /><button onClick={() => download(p)} aria-label={`Download round ${p.round}`}>Download</button></li>)}</ul>
+    </section>
+  );
+}
+export function Album({ onClose }: { onClose: () => void }) {
+  return <Dialog title="Our photos" onClose={onClose}><AllPhotos title="" /><button className="main" onClick={onClose}>Close</button></Dialog>;
+}
+
+/** What you can do while standing at the photo wall. */
+export function WallBar({ at }: { at: number | null }) {
+  const prints = usePrints(), camera = useCamera();
+  const hung = prints.slice(-9), i = hung.findIndex((p) => p.round === at), print = hung[i];
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') camera?.visit(at === null ? false : null);
+      if (e.key === 'ArrowRight' && hung.length) camera?.visit(hung[(i + 1) % hung.length].round);
+      if (e.key === 'ArrowLeft' && hung.length) camera?.visit(hung[(i + hung.length - (i < 0 ? 0 : 1)) % hung.length].round);
+    };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  });
+  return (
+    <div className="wallbar">
+      {print ? <>
+        <button aria-label="Previous photo" disabled={i === 0} onClick={() => camera?.visit(hung[i - 1].round)}>‹</button>
+        <button className="main" onClick={() => download(print)}>Download</button>
+        <button aria-label="Next photo" disabled={i === hung.length - 1} onClick={() => camera?.visit(hung[i + 1].round)}>›</button>
+        <button onClick={() => camera?.visit(null)}>All photos</button>
+      </> : <p>{hung.length ? 'Tap a photo to go closer.' : 'A group photo is taken after every round. They’ll hang here.'}</p>}
+      <button onClick={() => camera?.visit(false)}>Back to the table</button>
+    </div>
+  );
+}

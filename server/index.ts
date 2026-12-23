@@ -115,11 +115,11 @@ io.on('connection', (socket) => {
     free();
     if (!String(d.name ?? '').trim()) throw new GameError('Type your name first.');
     const r = openRoom();
-    const host = r.join(d.name);
+    const host = r.join(d.name, d.mascot);
     r.changeSettings(host.id, { room: d.room });
     return seat(r, host);
   });
-  on('join', (d) => { free(); const r = roomFor(d.code); return seat(r, r.join(d.name)); });
+  on('join', (d) => { free(); const r = roomFor(d.code); return seat(r, r.join(d.name, d.mascot)); });
   on('rejoin', (d) => {
     free();
     const r = roomFor(d.code);
@@ -135,6 +135,7 @@ io.on('connection', (socket) => {
       host: r.players.find((p) => p.id === r.hostId)?.name ?? '',
       count: r.players.length,
       room: r.settings.room,
+      taken: r.players.filter((p) => p !== mine).map((p) => p.mascot),
       seat: mine && !mine.connected ? mine.name : null,
     };
   });
@@ -150,6 +151,7 @@ io.on('connection', (socket) => {
     const s = sockets.get(pid);
     if (s) { sockets.delete(pid); s.emit('removed'); s.disconnect(true); }
   });
+  inRoom('mascot', (r, d) => r.changeMascot(me, d.id));
   inRoom('sit', (r, d) => r.sit(me, d.seat));
   inRoom('start', (r) => r.start(me));
   inRoom('next', (r) => r.next(me));

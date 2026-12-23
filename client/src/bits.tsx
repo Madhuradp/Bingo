@@ -57,6 +57,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
       <ol className="steps">
         <li>Folded chits are tossed on the floor. Grab yours, then everyone opens them together.</li>
         <li>Players take turns passing one chit to the next person. Run out of time and a random one goes.</li>
+        <li>Drag your chits to arrange them any way you like, so the ones you’re keeping sit together.</li>
         <li>Collect a full set. In a one-category game that means the same word on every chit. With many categories it means every chit is from one category.</li>
         <li>Got a set? Hit Bingo. The game won’t tell you, so watch your chits.</li>
         <li>Everyone else taps as fast as they can. The quicker you are, the more points you get. Not tapping gets you nothing.</li>

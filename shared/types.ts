@@ -36,6 +36,8 @@ export interface Settings {
   deckIds: string[];
   cardsEach: number;
   turnSeconds: number;
+  /** Time to look at your chits before the first pass. */
+  lookSeconds: number;
   endBy: 'rounds' | 'points';
   rounds: number;
   targetScore: number;
@@ -58,8 +60,10 @@ export interface PlayerView {
   score: number;
   /** Which chair, 0 to 7, going clockwise round the table. */
   seat: number;
-  /** Which character, 0 to 7. Stays the same when they change seats. */
-  look: number;
+  /** Who they look like: an id from shared/mascots.ts, or bot0 to bot7. */
+  mascot: string;
+  /** Points gained or lost in the last finished round. */
+  gained: number | null;
   inRound: boolean;
   cardCount: number;
 }
@@ -85,6 +89,14 @@ export interface RoundResult {
 }
 
 export interface Award { title: string; name: string; detail: string }
+
+/** What a group photo shows. Each device draws the picture from this, so no pictures are ever sent or stored. */
+export interface Photo {
+  round: number;
+  winner: string;
+  setName: string;
+  people: { name: string; mascot: string; won: boolean }[];
+}
 
 export interface FinalResult {
   standings: { playerId: string; name: string; score: number; place: number }[];
@@ -112,6 +124,8 @@ export interface RoomView {
   newCardId: string | null;
   pick: { total: number; taken: { i: number; by: string }[]; mine: number; msLeft: number } | null;
   openMsLeft: number | null;
+  /** One for each finished round. Gone once a new game starts or everyone goes back to the settings. */
+  photos: Photo[];
   claim: { byId: string; tapped: string[]; msLeft: number } | null;
   result: RoundResult | null;
   final: FinalResult | null;

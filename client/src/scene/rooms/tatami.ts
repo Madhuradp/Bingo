@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, FLAT } from '../kit.ts';
 import { against, air, ceiling, floorLamp, picture, type BuildRoom, cat, cushion, eachSeat, falling, floor, gradient, halo, lamp, onTable, view } from './common.ts';
+import { extras } from './extras.ts';
 
 /** Morning light, sliding screens open to a snowy garden, legs under a warm kotatsu. */
 export const tatami: BuildRoom = (g) => {
@@ -106,6 +107,7 @@ export const tatami: BuildRoom = (g) => {
   for (const [s, c] of [[0, '#4f6d6a'], [2, '#e8dcc4'], [3, '#3f5d7f'], [5, '#4f6d6a'], [7, '#b8493f']] as const) onTable(k, s, 0.4315, () => { k.turned([[0, 0], [0.04, 0], [0.056, 0.05], [0.055, 0.1], [0.046, 0.1], [0.04, 0.02], [0, 0.02]], c, {}, 14); k.cyl(0.048, 0.044, 0.01, '#8fae5a', { p: [0, 0.082, 0] }, 12); });
   onTable(k, 4, 0.4315, () => { k.turned([[0, 0], [0.12, 0], [0.21, 0.09], [0.195, 0.09], [0.1, 0.02], [0, 0.02]], '#6d4a2f'); for (let i = 0; i < 7; i++) { const p: [number, number, number] = [Math.sin(i * 1.05) * (i < 6 ? 0.1 : 0), i < 6 ? 0.1 : 0.17, Math.cos(i * 1.05) * (i < 6 ? 0.1 : 0)]; k.ball(0.062, '#f0932b', { p, s: [1, 0.82, 1] }, 10); k.leaf(0.05, 0.03, '#4f7a3a', { p: [p[0], p[1] + 0.05, p[2]], r: [0, i, 0] }); } });
   cat(k, '#f3ede2', { p: [2.55, 0.02, -2.75], r: [0, 2.4, 0], s: 1.3 });
+  extras.tatami(g, k);
   k.finish();
   return {
     tableHeight: 0.4315, seatHeight: 0.23, floor: true, background: '#d5c4a4', door: [[0, 5.6], [0, 3.2]], bounce: 0.9,

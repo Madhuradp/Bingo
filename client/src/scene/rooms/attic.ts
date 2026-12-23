@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, planks, rug, FLAT } from '../kit.ts';
 import { against, air, doorway, floorLamp, picture, type BuildRoom, cat, cushion, eachSeat, floor, gradient, halo, lamp, mug, onTable, view } from './common.ts';
+import { extras } from './extras.ts';
 
 /** Under the roof at night, with fairy lights and a round window full of moon. */
 export const attic: BuildRoom = (g) => {
@@ -94,6 +95,7 @@ export const attic: BuildRoom = (g) => {
   panel(g, 2.54, 2.54, paint(512, 512, planks('#c39670', '#5d3d2b', 7, 12)), { p: [0, 0.5015, 0], r: FLAT }, { round: true });
   [[0, '#e08c78'], [2, '#5c6ab0'], [5, '#f0c56a'], [7, '#6fa394']].forEach(([s, c]) => onTable(k, s as number, 0.5, () => { mug(k, c as string, '#6b3f28'); for (let i = 0; i < 3; i++) k.soft(0.026, 0.02, 0.026, 0.008, '#fff6ec', { p: [Math.sin(i * 2) * 0.022, 0.112, Math.cos(i * 2) * 0.022] }); }));
   onTable(k, 4, 0.5, () => { k.turned([[0, 0], [0.11, 0], [0.18, 0.13], [0.165, 0.13], [0.1, 0.02], [0, 0.02]], '#e6cfd6'); for (let i = 0; i < 24; i++) k.ball(0.036, '#fbeec4', { p: [Math.sin(i * 2.4) * Math.sqrt(i) * 0.03, 0.13 + (1 - i / 24) * 0.05, Math.cos(i * 2.4) * Math.sqrt(i) * 0.03], vary: 0.05 }, 6); });
+  extras.attic(g, k);
   k.finish();
   return {
     tableHeight: 0.5015, seatHeight: 0.38, floor: true, background: '#1f1730', door: [[0, 5.5], [0, 3.2]], bounce: 1.0,

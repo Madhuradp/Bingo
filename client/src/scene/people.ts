@@ -1,55 +1,6 @@
 import * as THREE from 'three';
-import { Kit } from './kit.ts';
-
-const LOOKS = [
-  { skin: '#c98d62', hair: '#241a17', top: '#d9483b', style: 'bun' },
-  { skin: '#8d5a3b', hair: '#1a1413', top: '#e8b23c', style: 'short' },
-  { skin: '#eebd96', hair: '#6b3a22', top: '#3f7d6e', style: 'long' },
-  { skin: '#b57a50', hair: '#1e1716', top: '#4766ad', style: 'curly' },
-  { skin: '#deab7f', hair: '#2b1e1a', top: '#e58a4e', style: 'pony' },
-  { skin: '#6f452e', hair: '#17110f', top: '#8f5aa0', style: 'puffs' },
-  { skin: '#e6b48c', hair: '#3a2a22', top: '#5f9a4c', style: 'beanie' },
-  { skin: '#a96d47', hair: '#221917', top: '#d8728f', style: 'bob' },
-] as const;
-
-function headMesh(look: (typeof LOOKS)[number], bot: boolean, glasses: boolean) {
-  const g = new THREE.Group(), k = new Kit(g, 3, false);
-  if (bot) {
-    k.soft(0.46, 0.38, 0.4, 0.1, '#c9d3d8', { p: [0, 0.02, 0] });
-    k.soft(0.37, 0.25, 0.06, 0.05, '#23333b', { p: [0, 0.02, 0.19] });
-    for (const x of [-0.08, 0.08]) k.glow(new THREE.SphereGeometry(0.034, 10, 8), '#9ff5df', { p: [x, 0.04, 0.22], s: [1, 1.2, 0.5] });
-    k.cyl(0.012, 0.012, 0.14, '#8a979d', { p: [0, 0.27, 0] }, 6);
-    k.glow(new THREE.SphereGeometry(0.036, 8, 6), look.top, { p: [0, 0.35, 0] });
-    for (const x of [-0.24, 0.24]) k.cyl(0.06, 0.06, 0.05, look.top, { p: [x, 0.02, 0], r: [0, 0, Math.PI / 2] }, 12);
-  } else {
-    k.ball(0.225, look.skin, { s: [1, 1.04, 0.98] }, 22);
-    for (const x of [-0.222, 0.222]) k.ball(0.045, look.skin, { p: [x, -0.01, 0] }, 8);
-    for (const x of [-0.078, 0.078]) {
-      k.ball(0.026, '#1c1412', { p: [x, 0.015, 0.208], s: [1, 1.35, 0.6] }, 10);
-      k.ball(0.008, '#ffffff', { p: [x + 0.008, 0.03, 0.223] }, 5);
-      k.ball(0.036, new THREE.Color(look.skin).lerp(new THREE.Color('#e0503c'), 0.32), { p: [x * 1.65, -0.055, 0.178], s: [1, 0.6, 0.5] }, 8);
-    }
-    k.ring(0.045, 0.009, '#6b2a22', { p: [0, -0.052, 0.213], r: [0, 0, Math.PI * 1.15] }, Math.PI * 0.7);
-    if (glasses) {
-      for (const x of [-0.08, 0.08]) k.ring(0.058, 0.009, '#2b2b2f', { p: [x, 0.015, 0.222] });
-      k.box(0.05, 0.01, 0.01, '#2b2b2f', { p: [0, 0.025, 0.228] });
-    }
-    const cap = (color: THREE.ColorRepresentation, size = 1.09, cover = 0.5, tilt = -0.42) =>
-      k.add(new THREE.SphereGeometry(0.225 * size, 22, 12, 0, Math.PI * 2, 0, Math.PI * cover), color, { r: [tilt, 0, 0], s: [1.02, 1.05, 1.02] });
-    const h = look.hair;
-    if (look.style !== 'beanie') cap(h);
-    if (look.style === 'bun') k.ball(0.1, h, { p: [0, 0.27, -0.09] });
-    if (look.style === 'short') for (let i = 0; i < 5; i++) k.ball(0.065, h, { p: [-0.12 + i * 0.06, 0.2, 0.09], s: [1, 0.7, 1] }, 8);
-    if (look.style === 'long') { k.soft(0.43, 0.44, 0.17, 0.085, h, { p: [0, -0.12, -0.14] }); }
-    if (look.style === 'bob') { k.soft(0.49, 0.3, 0.3, 0.13, h, { p: [0, -0.02, -0.09] }); }
-    if (look.style === 'curly') for (let i = 0; i < 17; i++) { const a = i * 2.4, y = 0.05 + (i / 17) * 0.2, r = Math.sqrt(Math.max(0, 0.062 - y * y)); k.ball(0.078, h, { p: [Math.sin(a) * r, y + 0.02, Math.cos(a) * r * 0.85 - 0.05] }, 8); }
-    if (look.style === 'pony') { k.ball(0.055, look.top, { p: [0, 0.15, -0.21] }, 8); k.pill(0.065, 0.2, h, { p: [0, 0.02, -0.285], r: [0.3, 0, 0] }); }
-    if (look.style === 'puffs') for (const x of [-0.18, 0.18]) k.ball(0.105, h, { p: [x, 0.19, -0.05] });
-    if (look.style === 'beanie') { cap('#b3433c', 1.13, 0.47, -0.25); k.ring(0.222, 0.032, '#d9695b', { p: [0, 0.055, -0.012], r: [Math.PI / 2 - 0.25, 0, 0] }); k.ball(0.055, '#f0e2cf', { p: [0, 0.27, -0.06] }, 8); k.soft(0.42, 0.14, 0.2, 0.07, h, { p: [0, -0.03, -0.12] }); }
-  }
-  k.finish();
-  return g;
-}
+import { Kit, type Stuff } from './kit.ts';
+import { design } from './mascots.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -60,9 +11,11 @@ class Arm {
   want = new THREE.Vector3();
   private sleeve: THREE.Mesh;
   private palm: THREE.Mesh;
-  constructor(parent: THREE.Object3D, private shoulder: THREE.Vector3, sleeve: string, skin: string) {
-    this.sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.066, 1, 10).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: sleeve, roughness: 0.85 }));
-    this.palm = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 9), new THREE.MeshStandardMaterial({ color: skin, roughness: 0.7 }));
+  constructor(parent: THREE.Object3D, private shoulder: THREE.Vector3, sleeve: string, skin: string, stuff: Stuff) {
+    // the same surfaces as the rest of the body
+    const paint = (g: THREE.BufferGeometry, color: string) => { const holder = new THREE.Group(), k = new Kit(holder, 5, false); k.add(g, color, { of: stuff }); k.finish(); return holder.children[0] as THREE.Mesh; };
+    this.sleeve = paint(new THREE.CylinderGeometry(0.055, 0.073, 1, 16).translate(0, 0.5, 0), sleeve);
+    this.palm = paint(new THREE.SphereGeometry(0.078, 16, 12), skin);
     this.palm.scale.set(1, 0.62, 1.15);
     this.sleeve.castShadow = this.palm.castShadow = true;
     parent.add(this.sleeve, this.palm);
@@ -102,35 +55,36 @@ export class Person {
   private nod = Math.random() * 9;
   gone = false;
 
-  constructor(readonly id: string, public seat: number, lookIndex: number, bot: boolean, private spot: THREE.Vector3, private pose: Pose, from: THREE.Vector3[] | null) {
-    const look = LOOKS[lookIndex % LOOKS.length];
+  constructor(readonly id: string, public seat: number, readonly mascot: string, private spot: THREE.Vector3, private pose: Pose, from: THREE.Vector3[] | null) {
+    const d = design(mascot), wide = d.wide ?? 1, body = { of: d.stuff };
     const k = new Kit(this.body, 5, false);
-    k.pill(0.185, 0.2, look.top, { p: [0, 0.27, 0], s: [1.08, 1, 0.88] });
-    k.ball(0.2, look.top, { p: [0, 0.1, 0], s: [1.12, 0.75, 1] });
-    if (bot) k.soft(0.2, 0.16, 0.04, 0.02, '#c9d3d8', { p: [0, 0.3, 0.155] });
-    else { k.cyl(0.075, 0.085, 0.12, look.skin, { p: [0, 0.5, 0] }, 12); k.ring(0.085, 0.022, new THREE.Color(look.top).offsetHSL(0, 0, 0.13), { p: [0, 0.475, 0.005], r: [Math.PI / 2, 0, 0] }); }
+    // a soft pear shape, with round shoulders
+    k.turned([[0, -0.07], [0.1, -0.06], [0.175, 0], [0.212, 0.09], [0.21, 0.19], [0.188, 0.3], [0.158, 0.39], [0.112, 0.46], [0.07, 0.5], [0, 0.52]], d.top, { s: [1.04 * wide, 1, 0.88 * wide], ...body }, 28);
+    for (const x of [-1, 1]) k.ball(0.074, d.sleeve ?? d.top, { p: [x * 0.17 * wide, 0.405, 0.01], ...body }, 14);
+    d.body?.(k);
     k.finish();
-    this.head = headMesh(look, bot, lookIndex === 3 || lookIndex === 7);
-    this.head.position.y = 0.72;
+    this.head = new THREE.Group();
+    const h = new Kit(this.head, 3, false);
+    h.at({ s: 1.14 }, () => d.head(h));
+    h.finish();
+    this.head.position.y = 0.745;
     this.body.add(this.head);
 
-    const trousers = ['#3a3f55', '#5b4636', '#44503f', '#6a5a4c'][lookIndex % 4];
-    const s = new Kit(this.sitting, 5, false);
+    const s = new Kit(this.sitting, 5, false), leg = { of: d.stuff === 'fur' ? 'fur' as const : 'cloth' as const }, shoe = { of: d.stuff === 'fur' ? 'fur' as const : 'plain' as const };
     if (pose.floor) {
-      for (const x of [-1, 1]) { s.pill(0.085, 0.3, trousers, { p: [x * 0.17, 0.03, 0.2], r: [0.15, x * -0.75, Math.PI / 2] }); s.ball(0.075, bot ? '#8a979d' : look.skin, { p: [x * -0.1, 0.0, 0.33], s: [1.2, 0.7, 0.8] }, 8); }
+      for (const x of [-1, 1]) { s.pill(0.085, 0.3, d.legs, { p: [x * 0.17, 0.03, 0.2], r: [0.15, x * -0.75, Math.PI / 2], ...leg }); s.ball(0.08, d.shoes, { p: [x * -0.1, 0.0, 0.33], s: [1.2, 0.7, 0.8], ...shoe }, 12); }
     } else {
-      for (const x of [-0.11, 0.11]) { s.pill(0.085, 0.27, trousers, { p: [x, 0.03, 0.18], r: [Math.PI / 2, 0, 0] }); s.pill(0.07, 0.27, trousers, { p: [x, -0.18, 0.38] }); s.soft(0.13, 0.09, 0.24, 0.04, '#33272a', { p: [x, -0.4, 0.43] }); }
+      for (const x of [-0.11, 0.11]) { s.pill(0.085, 0.27, d.legs, { p: [x, 0.03, 0.18], r: [Math.PI / 2, 0, 0], ...leg }); s.pill(0.07, 0.27, d.legs, { p: [x, -0.18, 0.38], ...leg }); s.soft(0.14, 0.1, 0.25, 0.048, d.shoes, { p: [x, -0.4, 0.43], ...shoe }); }
     }
     s.finish();
     for (const x of [-0.1, 0.1]) {
-      const leg = new THREE.Group(); leg.position.x = x;
-      const l = new Kit(leg, 5, false);
-      l.pill(0.078, 0.27, trousers, { p: [0, -0.18, 0] }); l.soft(0.13, 0.09, 0.22, 0.04, '#33272a', { p: [0, -0.4, 0.04] });
-      l.finish(); this.legs.push(leg); this.walking.add(leg);
+      const one = new THREE.Group(); one.position.x = x;
+      const l = new Kit(one, 5, false);
+      l.pill(0.09, 0.25, d.legs, { p: [0, -0.18, 0], ...leg }); l.soft(0.14, 0.1, 0.23, 0.048, d.shoes, { p: [0, -0.4, 0.04], ...shoe });
+      l.finish(); this.legs.push(one); this.walking.add(one);
     }
-    const skin = bot ? '#9aa7ad' : look.skin;
-    this.left = new Arm(this.root, new THREE.Vector3(0.2, 0.42, 0.02), look.top, skin);
-    this.right = new Arm(this.root, new THREE.Vector3(-0.2, 0.42, 0.02), look.top, skin);
+    this.left = new Arm(this.root, new THREE.Vector3(0.17 * wide, 0.405, 0.01), d.sleeve ?? d.top, d.paw, d.stuff);
+    this.right = new Arm(this.root, new THREE.Vector3(-0.17 * wide, 0.405, 0.01), d.sleeve ?? d.top, d.paw, d.stuff);
     this.root.add(this.body, this.sitting, this.walking);
     this.root.traverse((o) => { o.receiveShadow = false; }); // small round shapes shade themselves badly
 
@@ -162,8 +116,22 @@ export class Person {
     this.root.rotation.y += turn * follow;
   }
 
-  headTop(out: THREE.Vector3) { return out.copy(this.root.position).setY(this.root.position.y + 1.08); }
+  headTop(out: THREE.Vector3) { return out.copy(this.root.position).setY(this.root.position.y + 1.16); }
   showLegs() { this.sitting.visible = this.seated > 0.3; this.walking.visible = this.seated <= 0.3; }
+
+  /** Hold still for a group photo: standing here, turned to the camera, in one of a few poses. */
+  poseFor(x: number, z: number, y: number, turn: number, pose: number) {
+    const [l, r] = ([
+      [[0.36, 0.92, 0.1], [-0.36, 0.92, 0.1]], [[0.3, 0.1, 0.05], [-0.24, 0.98, 0.16]], [[0.24, 0.98, 0.16], [-0.3, 0.1, 0.05]],
+      [[0.08, 0.34, 0.27], [-0.08, 0.34, 0.27]], [[0.5, 0.52, 0.06], [-0.5, 0.52, 0.06]], [[0.26, 0.2, 0.2], [-0.46, 0.78, 0.06]],
+    ] as [[number, number, number], [number, number, number]][])[pose % 6];
+    this.root.position.set(x, 0.46 + y, z); this.root.rotation.y = turn;
+    this.sitting.visible = false; this.walking.visible = true;
+    this.head.rotation.set(0, 0, [0.06, -0.12, 0.12, 0, -0.06, 0.1][pose % 6]);
+    this.left.want.set(...l); this.right.want.set(...r);
+    this.left.update(1); this.right.update(1);
+    if (this.legs[0]) { this.legs[0].rotation.x = 0; this.legs[1].rotation.x = 0; }
+  }
 
   /** Returns true while something is moving. */
   update(t: number, dt: number, calm: boolean): boolean {

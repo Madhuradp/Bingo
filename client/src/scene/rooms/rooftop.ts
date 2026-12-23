@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rng, FLAT } from '../kit.ts';
 import { air, doorway, type BuildRoom, eachSeat, gradient, halo, lamp, lights, onTable } from './common.ts';
+import { extras } from './extras.ts';
 import { clouds, dome } from './outdoors.ts';
 
 /** A terrace in the old city on kite day, just as the lights come on. */
@@ -74,6 +75,7 @@ export const rooftop: BuildRoom = (g) => {
   onTable(k, 5, 0.7165, () => { for (let i = 0; i < 5; i++) k.ball(0.055, '#e8c08a', { p: [Math.sin(i * 1.257) * 0.075, 0.05 + (i === 4 ? 0.07 : 0), Math.cos(i * 1.257) * 0.075] }, 12); k.cyl(0.15, 0.12, 0.02, '#f6e2c0', { p: [0, 0.01, 0] }); });
   halo(g, '#ffd08a', 2.2, [0, 2.0, 7.0], 0.35);
   const cozy = air(g, 0.7165, [0, 2, 3, 6], '#ffe0b0', 34);
+  extras.rooftop(g, k);
   k.finish();
   return {
     tableHeight: 0.7165, seatHeight: 0.5, floor: false, background: '#d98f78', door: [[0, 6.9], [0, 3.2]], bounce: 0.85, exposure: 1.02,

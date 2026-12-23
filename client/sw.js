@@ -17,7 +17,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.mode === 'navigate') {
     // Newest page when online; the saved one when not.
     e.respondWith(fetch(e.request).catch(() => caches.match('/')));
-  } else if (/^\/(assets|icons|rooms)\//.test(url.pathname)) {
+  } else if (/^\/(assets|icons|rooms|mascots)\//.test(url.pathname)) {
     e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
       return res;

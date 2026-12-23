@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rug, FLAT } from '../kit.ts';
 import { against, air, ceiling, picture, type BuildRoom, cushion, eachSeat, floor, gradient, halo, lamp, onTable, view } from './common.ts';
+import { extras } from './extras.ts';
 
 const arch = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
   // scalloped arch, x,y = bottom centre
@@ -140,6 +141,7 @@ export const baithak: BuildRoom = (g) => {
   panel(g, 2.5, 2.5, paint(1024, 1024, rug([{ r: 1, fill: '#7f431f' }, { r: 0.97, fill: '#8d4f28', motif: 'petal', n: 40, ink: '#d9a35f' }, { r: 0.86, fill: '#d9a35f' }, { r: 0.85, fill: '#9a5a30' }, { r: 0.42, fill: '#d9a35f' }, { r: 0.41, fill: '#93532b', motif: 'petal', n: 16, ink: '#c98f4d' }, { r: 0.28, fill: '#9a5a30' }])), { p: [0, 0.4405, 0], r: FLAT }, { round: true });
   for (const s of [0, 2, 3, 5, 7]) onTable(k, s, 0.44, () => { k.turned([[0, 0], [0.04, 0], [0.05, 0.1], [0.044, 0.1], [0.036, 0.015], [0, 0.015]], '#cfe3df', {}, 14); k.cyl(0.043, 0.041, 0.07, '#b9793f', { p: [0, 0.045, 0] }, 12); });
   onTable(k, 4, 0.44, () => { k.cyl(0.2, 0.15, 0.035, brass, { p: [0, 0.018, 0] }); for (let i = 0; i < 8; i++) k.ball(0.048, i % 3 ? '#f0b13c' : '#e8dcc8', { p: [Math.sin(i * 2.4) * 0.1, 0.06 + (i > 5 ? 0.05 : 0), Math.cos(i * 2.4) * 0.1], vary: 0.05 }, 9); });
+  extras.baithak(g, k);
   k.finish();
   return {
     tableHeight: 0.4405, seatHeight: 0.24, floor: true, background: '#4a1c14', door: [[0, 5.5], [0, 3.2]], bounce: 0.95,

@@ -1,20 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SEATS, type RoomId, type RoomView } from '../../shared/types.ts';
 import { points } from './bits.tsx';
+import { WallBar } from './Photos.tsx';
 import { act, onEvent } from './net.ts';
+import { setCamera, usePrints } from './photo.ts';
 import type { SceneState, Stage } from './scene/stage.ts';
+import { sound } from './sound.ts';
 import { setSimple } from './ui.ts';
 
-function sceneState(view: RoomView | null, room: RoomId): SceneState {
-  if (!view) return { room, shot: 'wide', mySeat: null, meId: '', people: [], activeId: null, floor: null };
+/** Any time except in the middle of your own round. */
+export const isFree = (view: RoomView) => ['lobby', 'roundEnd', 'gameEnd'].includes(view.phase) || !view.order.includes(view.meId);
+
+function sceneState(view: RoomView | null, room: RoomId, preview: string, cheer: boolean): SceneState {
+  // Before joining, the mascot you're choosing is already sitting across the table.
+  if (!view) return { room, shot: 'wide', mySeat: null, meId: '', canVisit: false, people: [{ id: 'preview', seat: 4, mascot: preview, cards: 0, tapped: -1, cheer }], activeId: null, floor: null };
   const me = view.players.find((p) => p.id === view.meId);
   const cardsOut = ['open', 'play', 'bingo', 'roundEnd'].includes(view.phase);
   const winners = view.result ? [view.result.winnerId] : view.final && view.final.roundsPlayed ? view.final.standings.filter((s) => s.place === 1).map((s) => s.playerId) : [];
   return {
-    room, meId: view.meId, mySeat: me?.seat ?? 0,
+    room, meId: view.meId, mySeat: me?.seat ?? 0, canVisit: isFree(view),
     shot: view.phase === 'pick' ? 'floor' : ['open', 'play', 'bingo'].includes(view.phase) ? 'seat' : 'wide',
     people: view.players.map((p) => ({
-      id: p.id, seat: p.seat, look: p.look, bot: p.isBot, cards: cardsOut ? p.cardCount : 0,
+      id: p.id, seat: p.seat, mascot: p.mascot, cards: cardsOut ? p.cardCount : 0,
       tapped: view.claim?.tapped.indexOf(p.id) ?? -1, cheer: winners.includes(p.id),
     })),
     activeId: view.turn?.playerId ?? null,
@@ -23,23 +30,28 @@ function sceneState(view: RoomView | null, room: RoomId): SceneState {
 }
 
 /** The 3D room behind everything, with name tags that follow people around. */
-export function RoomScene({ view, room }: { view: RoomView | null; room: RoomId }) {
+export function RoomScene({ view, room, preview }: { view: RoomView | null; room: RoomId; preview: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const [shouts, setShouts] = useState<{ key: number; id: string; text: string }[]>([]);
   const [grabbed, setGrabbed] = useState<number[]>([]);
   const [looking, setLooking] = useState(false);
+  const [visiting, setVisiting] = useState<number | null | false>(false);
+  const [cheer, setCheer] = useState(false);
+  const prints = usePrints();
   const [corner, setCorner] = useState({ top: 0, right: 0 });
 
   useEffect(() => {
     let made: Stage | null = null, off = false;
-    import('./scene/stage.ts').then(({ Stage }) => {
+    // The sign on the photo wall is written in the game's own handwriting, so that has to be here first.
+    Promise.all([import('./scene/stage.ts'), document.fonts.load('700 40px Kalam').catch(() => null)]).then(([{ Stage }]) => {
       if (off) return;
       made = new Stage(canvas.current!);
       made.onLook = setLooking;
+      made.onVisit = setVisiting;
       setStage(made);
     }).catch(() => setSimple(true, false)); // no 3D on this device: use the simple view
-    return () => { off = true; made?.dispose(); };
+    return () => { off = true; setCamera(null); made?.dispose(); };
   }, []);
 
   // Fit the picture into the part of the screen the panels leave free (marked by .window).
@@ -49,6 +61,7 @@ export function RoomScene({ view, room }: { view: RoomView | null; room: RoomId 
       const w = innerWidth, h = innerHeight;
       stage.resize(w, h);
       const free = document.querySelector('.window')?.getBoundingClientRect();
+      if (visiting !== false) return stage.frameIn({ x: 0, y: 56, w, h: h - 56 - 96 });
       if (free) setCorner({ top: Math.max(8, free.top + scrollY + 8), right: w - free.right + 10 });
       stage.frameIn(free && free.height > 40 ? { x: free.left + 8, y: free.top + scrollY + 6, w: free.width - 16, h: free.height - 12 } : { x: 0, y: 0, w, h });
     };
@@ -58,9 +71,14 @@ export function RoomScene({ view, room }: { view: RoomView | null; room: RoomId 
     const el = document.querySelector('.window'); if (el) watch.observe(el);
     addEventListener('resize', fit);
     return () => { watch.disconnect(); removeEventListener('resize', fit); };
-  }, [stage, view?.phase, !view]);
+  }, [stage, view?.phase, !view, visiting]);
+  useEffect(() => { document.documentElement.classList.toggle('visiting', visiting !== false); return () => document.documentElement.classList.remove('visiting'); }, [visiting]);
 
-  useEffect(() => { stage?.update(sceneState(view, room)); }, [stage, view, room]);
+  const greeted = useRef(preview);
+  useEffect(() => { if (view || greeted.current === preview) return; greeted.current = preview; setCheer(true); const t = setTimeout(() => setCheer(false), 1300); return () => clearTimeout(t); }, [preview, !view]);
+  useEffect(() => { stage?.update(sceneState(view, room, preview, cheer)); }, [stage, view, room, preview, cheer]);
+  useEffect(() => { if (stage && view) setCamera({ snap: (p) => stage.snap(p), flash: () => stage.flashNow(), visit: (at) => stage.goToPhoto(at) }); return () => setCamera(null); }, [stage, !view]);
+  useEffect(() => { stage?.hang(prints); }, [stage, prints, room]);
   useEffect(() => { if (view?.phase === 'bingo') stage?.thump(); }, [stage, view?.phase]);
 
   useEffect(() => {
@@ -88,7 +106,7 @@ export function RoomScene({ view, room }: { view: RoomView | null; room: RoomId 
 
   const pick = view?.pick;
   // Between rounds, or while only watching, any empty chair is yours to take.
-  const canMove = !!view && (['lobby', 'roundEnd', 'gameEnd'].includes(view.phase) || !view.order.includes(view.meId));
+  const canMove = !!view && isFree(view);
   const canGrab = !!pick && !!view && view.order.includes(view.meId) && pick.mine < view.settings.cardsEach;
   const scored = view && view.phase !== 'lobby';
   return (
@@ -112,7 +130,8 @@ export function RoomScene({ view, room }: { view: RoomView | null; room: RoomId 
       {stage && view && canMove && !pick && Array.from({ length: SEATS }, (_, i) => !view.players.some((p) => p.seat === i) && (
         <button key={'s' + i} className="sit" ref={(el) => stage.anchor('s:' + i, el)} onClick={() => act('sit', { seat: i })}>Sit here</button>
       ))}
-      {stage && !pick && (
+      {visiting !== false && <WallBar at={visiting} />}
+      {stage && !pick && visiting === false && (
         <button className="lookbtn" style={corner} aria-pressed={looking} onClick={() => stage.lookAround(!looking)}>
           {looking ? 'Back to the table' : 'Look around'}
         </button>
@@ -121,7 +140,7 @@ export function RoomScene({ view, room }: { view: RoomView | null; room: RoomId 
         const gone = grabbed.includes(i) || pick.taken.some((t) => t.i === i);
         return (
           <button key={`${view!.round}-${i}`} className="grab" ref={(el) => stage.anchor('c:' + i, el)} hidden={gone} disabled={!canGrab} aria-label={`Folded chit ${i + 1}`}
-            onClick={async () => { setGrabbed((g) => [...g, i]); await act('pick', { index: i }); setGrabbed((g) => g.filter((x) => x !== i)); }} />
+            onClick={async () => { sound.grab(); setGrabbed((g) => [...g, i]); await act('pick', { index: i }); setGrabbed((g) => g.filter((x) => x !== i)); }} />
         );
       })}
     </div>

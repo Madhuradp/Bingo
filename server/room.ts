@@ -1,14 +1,14 @@
 import { randomBytes, randomInt } from 'node:crypto';
+import { MASCOTS, isMascot } from '../shared/mascots.ts';
 import { BUILT_IN_DECKS } from './decks.ts';
 import {
   FALSE_TAP_PENALTY, LIMITS, REACTIONS, ROOMS, SEATS,
-  type Award, type Deck, type FinalResult, type Phase, type RoomEvent, type RoomView, type RoundResult, type Settings,
+  type Award, type Deck, type FinalResult, type Phase, type Photo, type RoomEvent, type RoomView, type RoundResult, type Settings,
 } from '../shared/types.ts';
 
 // ---- Things you may want to tune after playing with friends (milliseconds) ----
 export const TIMING = {
   pick: 15_000,            // time to grab chits off the floor
-  open: 4_000,             // look at your chits before the first pass
   turnGrace: 400,          // extra time so a last-moment pass isn't lost to lag
   bingoWindow: 8_000,      // time to tap after someone calls bingo
   silentWindow: 25_000,    // same, in silent mode
@@ -28,7 +28,8 @@ export interface Player {
   left: boolean;           // pressed Leave; the computer finishes the round for them
   score: number;
   seat: number;
-  look: number;
+  mascot: string;
+  gained: number | null;
   hand: Card[];
   newCardId: string | null;
   rtt: number;
@@ -72,7 +73,7 @@ export class Room {
   settings: Settings = {
     room: 'cabin', mode: 'single', deckId: 'fruits',
     deckIds: ['fruits', 'colours', 'flowers', 'vehicles', 'languages'],
-    cardsEach: 4, turnSeconds: 5, endBy: 'rounds', rounds: 5, targetScore: 2000,
+    cardsEach: 4, turnSeconds: 5, lookSeconds: 10, endBy: 'rounds', rounds: 5, targetScore: 2000,
     silent: false, showCategory: false,
   };
   emptySince: number | null = Date.now();
@@ -89,6 +90,7 @@ export class Room {
   private claim: { byId: string; at: number; until: number; cards: Card[]; taps: Map<string, number> } | null = null;
   private result: RoundResult | null = null;
   private final: FinalResult | null = null;
+  private photos: Photo[] = [];
   private main: NodeJS.Timeout | undefined;
   private extras = new Set<NodeJS.Timeout>();
   private graces = new Map<string, NodeJS.Timeout>();
@@ -117,7 +119,24 @@ export class Room {
     if (!this.idle) throw new GameError('Wait for this round to finish.');
   }
 
-  private add(name: string, isBot: boolean): Player {
+  /** Is anyone else already this mascot? */
+  private wears(id: string, except?: Player) { return this.players.some((p) => p !== except && p.mascot === id); }
+  /** The mascot asked for, or if someone already has it, another that is free. */
+  private freeMascot(wish: unknown): string {
+    if (isMascot(wish) && !this.wears(wish)) return wish;
+    const left = MASCOTS.filter((m) => !this.wears(m.id));
+    return left[randomInt(left.length)].id;
+  }
+  changeMascot(pid: string, id: unknown) {
+    const p = this.find(pid);
+    if (!isMascot(id)) return;
+    if (this.wears(id, p)) throw new GameError('Someone else is already that one.');
+    if (!this.idle) throw new GameError('You can change your mascot between rounds.');
+    p.mascot = id;
+    this.changed();
+  }
+
+  private add(name: string, isBot: boolean, wish?: unknown): Player {
     if (this.players.length >= LIMITS.maxPlayers) throw new GameError(`This room is full (${LIMITS.maxPlayers} players).`);
     const taken = new Set(this.players.map((p) => p.name.toLowerCase()));
     let unique = name;
@@ -125,7 +144,7 @@ export class Room {
     const p: Player = {
       id: id(), token: id() + id(), name: unique, isBot, connected: true, left: false, score: 0,
       seat: SEAT_ORDER.find((n) => !this.players.some((p) => p.seat === n)) ?? SEATS - 1,
-      look: SEAT_ORDER.find((n) => !this.players.some((p) => p.look === n)) ?? 0,
+      mascot: isBot ? 'bot' + ([0, 1, 2, 3, 4, 5, 6, 7].find((n) => !this.wears('bot' + n)) ?? 0) : this.freeMascot(wish), gained: null,
       hand: [], newCardId: null, rtt: 100, penalty: 0, lastFalseTap: 0,
       bingos: 0, lasts: 0, falseTaps: 0, reactions: [],
     };
@@ -133,10 +152,10 @@ export class Room {
     return p;
   }
 
-  join(rawName: unknown): Player {
+  join(rawName: unknown, mascot?: unknown): Player {
     const name = clean(rawName, 14);
     if (!name) throw new GameError('Type your name first.');
-    const p = this.add(name, false);
+    const p = this.add(name, false, mascot);
     if (this.phase === 'pick') this.dealIn(p);
     this.arrived(p);
     return p;
@@ -260,6 +279,7 @@ export class Room {
       deckIds: Array.isArray(p.deckIds) ? [...new Set(p.deckIds)].filter((d) => known.has(d)) : s.deckIds,
       cardsEach: whole(p.cardsEach, LIMITS.minCards, LIMITS.maxCards, s.cardsEach),
       turnSeconds: whole(p.turnSeconds, 3, 15, s.turnSeconds),
+      lookSeconds: whole(p.lookSeconds, 5, 30, s.lookSeconds),
       endBy: p.endBy === 'rounds' || p.endBy === 'points' ? p.endBy : s.endBy,
       rounds: whole(p.rounds, 1, 30, s.rounds),
       targetScore: whole(p.targetScore, 500, 10_000, s.targetScore),
@@ -339,7 +359,8 @@ export class Room {
     if (problem) throw new GameError(problem);
     this.round = 0;
     this.final = null;
-    for (const p of this.players) Object.assign(p, { score: 0, bingos: 0, lasts: 0, falseTaps: 0, reactions: [] });
+    this.photos = [];
+    for (const p of this.players) Object.assign(p, { score: 0, bingos: 0, lasts: 0, falseTaps: 0, reactions: [], gained: null });
     this.startRound();
   }
 
@@ -362,7 +383,7 @@ export class Room {
     this.requireHost(pid);
     if (this.phase !== 'gameEnd') return;
     this.phase = 'lobby';
-    this.final = null; this.result = null;
+    this.final = null; this.result = null; this.photos = [];
     this.players.filter((p) => !p.isBot && !p.connected).forEach((p) => this.drop(p));
     this.changed();
   }
@@ -444,13 +465,14 @@ export class Room {
       if (!this.order.some((pid) => this.fullSet(this.find(pid)))) break;
     }
     this.phase = 'open';
-    this.deadline = Date.now() + TIMING.open;
+    const look = this.settings.lookSeconds * 1000;
+    this.deadline = Date.now() + look;
     this.main = setTimeout(() => {
       this.phase = 'play';
       this.turnIdx = (this.round - 1) % this.order.length; // a new person starts each round
       this.beginTurn();
       this.changed();
-    }, TIMING.open);
+    }, look);
     this.changed();
   }
 
@@ -595,6 +617,12 @@ export class Room {
       const p = this.find(pid);
       return { playerId: pid, name: p.name, points: points.get(pid) ?? 0, penalty: p.penalty, timeMs: taps.get(pid) ?? null, score: p.score };
     });
+    this.players.forEach((p) => { const row = rows.find((r) => r.playerId === p.id); p.gained = row ? row.points - row.penalty : null; });
+    // Everyone in the room is in the picture, also those who only watched. Mascots at the time are kept.
+    this.photos.push({
+      round: this.round, winner: this.find(byId).name, setName: cards[0].groupName,
+      people: this.players.filter((p) => !p.left).sort((a, b) => a.seat - b.seat).map((p) => ({ name: p.name, mascot: p.mascot, won: p.id === byId })),
+    });
     const s = this.settings;
     this.result = {
       winnerId: byId, winnerName: this.find(byId).name, setName: cards[0].groupName,
@@ -655,7 +683,7 @@ export class Room {
     return {
       code: this.code, phase: this.phase, meId: pid, hostId: this.hostId,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, isBot: p.isBot, connected: p.connected, score: p.score, seat: p.seat, look: p.look,
+        id: p.id, name: p.name, isBot: p.isBot, connected: p.connected, score: p.score, seat: p.seat, mascot: p.mascot, gained: p.gained,
         inRound: this.order.includes(p.id),
         cardCount: this.phase === 'pick' ? this.picksOf(p.id) : p.hand.length,
       })),
@@ -671,6 +699,7 @@ export class Room {
       newCardId: me.newCardId,
       pick: this.phase === 'pick'
         ? { total: this.deal.length, taken: [...this.taken].map(([i, by]) => ({ i, by })), mine: this.picksOf(pid), msLeft: left } : null,
+      photos: this.photos,
       openMsLeft: this.phase === 'open' ? left : null,
       claim: this.claim ? {
         byId: this.claim.byId, tapped: [...this.claim.taps.keys()], msLeft: Math.max(0, this.claim.until - Date.now()),
