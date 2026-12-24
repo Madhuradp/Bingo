@@ -18,7 +18,7 @@ function Group({ name, value, taken, onPick }: { name: string; value: string; ta
   const box = useRef<HTMLDivElement>(null), [near, setNear] = useState(false);
   useEffect(() => {
     if (near) return;
-    const watch = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) setNear(true); }, { root: box.current!.closest('.mascots'), rootMargin: '60px' });
+    const watch = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) setNear(true); }, { root: box.current!.closest('.body') ?? box.current!.closest('.mascots'), rootMargin: '60px' });
     watch.observe(box.current!);
     return () => watch.disconnect();
   }, [near]);

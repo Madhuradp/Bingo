@@ -17,6 +17,10 @@ export function setSimple(simple: boolean, remember = true) {
   set({ simple });
 }
 
+/** Too small for the laptop layout: a phone, held either way. style.css draws the same line for its wide layout. */
+const roomy = matchMedia('(min-width: 860px) and (min-height: 501px)');
+export const usePhone = () => useSyncExternalStore((w) => { roomy.addEventListener('change', w); return () => roomy.removeEventListener('change', w); }, () => !roomy.matches);
+
 // ---- installing as an app ----
 let prompt: (Event & { prompt(): Promise<unknown> }) | null = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e as typeof prompt; set({ canInstall: true }); });

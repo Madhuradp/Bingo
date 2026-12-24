@@ -66,13 +66,13 @@ export function Photographer({ view, room }: { view: RoomView | null; room: Room
 }
 
 /** The newest photo, on the results page. */
-export function NewPhoto({ round }: { round: number }) {
+export function NewPhoto({ round, onVisit }: { round: number; onVisit?: () => void }) {
   const print = usePrints().find((p) => p.round === round), camera = useCamera(), { simple } = useUi();
   return (
     <figure className={`polaroid${print ? '' : ' wait'}`}>
       {print ? <img src={print.url} alt={`Group photo of round ${round}`} width="1200" height="1020" /> : <span>Smile! The group photo is next.</span>}
       {print && <figcaption>
-        {!simple && camera && <button onClick={() => camera.visit(round)}>See it on the wall</button>}
+        {!simple && camera && <button onClick={() => { onVisit?.(); camera.visit(round); }}>See it on the wall</button>}
         <button onClick={() => download(print)}>Download</button>
       </figcaption>}
     </figure>

@@ -11,22 +11,26 @@ export function TreatPic({ room, kind }: { room: RoomId; kind: Treat }) {
 }
 
 /** Something to do with your hands while the chits are with the others. It changes nothing in the game. */
-export function Treats({ view, named = false }: { view: RoomView; named?: boolean }) {
+export function useTreat(view: RoomView) {
   const [having, setHaving] = useState<Treat | null>(null), done = useRef(0);
   useEffect(() => () => clearTimeout(done.current), []);
   // Your turn, and the race to tap, come first.
-  const busy = view.phase === 'bingo' || (view.turn?.playerId === view.meId && !view.claim?.tapped.includes(view.meId));
+  const busy = view.phase === 'bingo' || !!view.pause || (view.turn?.playerId === view.meId && !view.claim?.tapped.includes(view.meId));
   const have = (kind: Treat) => {
     setHaving(kind);
     done.current = window.setTimeout(() => setHaving(null), 2150);
     void act('treat', { kind });
   };
+  return { having, have, busy };
+}
+export function Treats({ view, named = false }: { view: RoomView; named?: boolean }) {
+  const { having, have, busy } = useTreat(view);
   return (
     <div className={`treats${named ? ' named' : ''}`} role="group" aria-label="While you wait">
       {KINDS.map((kind) => {
         const name = treatName(view.settings.room, kind);
         return (
-          <button key={kind} className={having === kind ? kind : ''} disabled={busy || !!having || !!view.pause} aria-label={name} title={name} onClick={() => have(kind)}>
+          <button key={kind} className={having === kind ? kind : ''} disabled={busy || !!having} aria-label={name} title={name} onClick={() => have(kind)}>
             <TreatPic room={view.settings.room} kind={kind} />{named && <span>{name}</span>}
           </button>
         );

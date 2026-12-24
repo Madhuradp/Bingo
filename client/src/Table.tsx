@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { RoomView } from '../../shared/types.ts';
 import { Board } from './Board.tsx';
 import { Hand } from './Hand.tsx';
 import { Countdown, points, wobble } from './bits.tsx';
 import { act, onEvent, tap } from './net.ts';
 import { Paused } from './Paused.tsx';
+import { Dock, goal } from './Phone.tsx';
 import { Reactions, Treats, useShouts } from './Treats.tsx';
 import { sound } from './sound.ts';
+import { usePhone } from './ui.ts';
 
 /** Seats go round clockwise from me at the bottom, so chits travel the way they would on the floor. */
 function seating(view: RoomView) {
@@ -19,7 +21,7 @@ function seating(view: RoomView) {
 }
 
 export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
-  const seats = seating(view);
+  const seats = seating(view), phone = usePhone();
   const me = view.order.includes(view.meId);
   const name = (id?: string) => (id === view.meId ? 'you' : view.players.find((p) => p.id === id)?.name ?? '');
   const tapped = view.claim?.tapped ?? [];
@@ -35,7 +37,19 @@ export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
     return () => removeEventListener('keydown', key);
   }, [paused]);
 
-  if (view.pick) return <Floor view={view} me={me} simple={simple} />;
+  if (view.pick) return <Floor view={view} me={me} simple={simple} phone={phone} />;
+  if (phone) return (
+    <main className={`table${paused ? ' stopped' : ''}`}>
+      <PhoneStatus view={view} me={me} myTurn={myTurn} name={name} waiting={waiting} paused={paused} />
+      <div className="window">{simple && <Ring view={view} seats={seats} tapped={tapped} lit={myTurn ? view.turn!.nextId : view.turn?.playerId} />}</div>
+      <div className="mine">
+        {me && <Hand view={view} live={myTurn && !paused} hidden={paused} phone />}
+        <Dock view={view}>{me && <button className="bingo" disabled={view.phase === 'open' || iTapped || paused} onClick={() => tap()}>{iTapped ? 'Hand down' : 'Bingo!'}</button>}</Dock>
+      </div>
+      {view.phase === 'bingo' && view.claim && me && !iTapped && <Alarm view={view} by={name(view.claim.byId)} />}
+      <Paused view={view} />
+    </main>
+  );
 
   return (
     <main className={`table${paused ? ' stopped' : ''}`}>
@@ -55,7 +69,7 @@ export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
       </div>
 
       <Board view={view} />
-      <div className="window">{simple && <Ring view={view} seats={seats} tapped={tapped} />}</div>
+      <div className="window">{simple && <Ring view={view} seats={seats} tapped={tapped} lit={view.turn?.playerId} />}</div>
 
       {me ? (
         <div className="mine">
@@ -77,10 +91,40 @@ export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
   );
 }
 
+/** On a phone: one line saying what to do, over the place itself, and the time left as a thin line along the very top. */
+function Say({ time, loud = false, small, children }: { time?: ReactNode; loud?: boolean; small?: ReactNode; children: ReactNode }) {
+  return <>{time}<div className={`say${loud ? ' loud' : ''}`} aria-live="polite"><p>{children}</p>{small && <small>{small}</small>}</div></>;
+}
+function PhoneStatus({ view, me, myTurn, name, waiting, paused }: { view: RoomView; me: boolean; myTurn: boolean; name: (id?: string) => string; waiting: string[]; paused: boolean }) {
+  const { turn, claim } = view, iTapped = !!claim?.tapped.includes(view.meId), silent = view.settings.silent;
+  if (!me && view.phase === 'open') return <Say small="You’ll get chits in the next round.">You’ve got a seat</Say>;
+  if (view.phase === 'open') return <Say loud small={goal(view)} time={<Countdown key={`open-${paused}`} msLeft={view.openMsLeft ?? 0} totalMs={view.settings.lookSeconds * 1000} />}>Look at your chits</Say>;
+  if (turn) {
+    const hint = iTapped && silent ? 'You’re safe. Keep a straight face.' : !me ? 'You’ll get chits in the next round.' : myTurn && view.round === 1 && view.passes < view.order.length ? 'Tap a chit to pass it' : null;
+    return (
+      <Say loud={myTurn} small={hint} time={<Countdown key={`${view.passes}-${turn.playerId}-${paused}`} msLeft={turn.msLeft} totalMs={turn.totalMs} />}>
+        {myTurn ? <>Pass one to <b>{name(turn.nextId)}</b></> : name(turn.playerId) === 'you' ? <>You pass to {name(turn.nextId)}</> : <><b>{name(turn.playerId)}</b> passes to {name(turn.nextId)}</>}
+      </Say>
+    );
+  }
+  if (view.phase === 'bingo' && claim && (iTapped || !me)) return (
+    <Say loud small={waiting.length ? `Waiting for ${waiting.join(', ')}` : ''} time={<Countdown key="bingo" msLeft={claim.msLeft} totalMs={8000} />}>
+      {claim.byId === view.meId ? 'You called bingo!' : me ? 'You’re in!' : <><b>{name(claim.byId)}</b> called bingo!</>}
+    </Say>
+  );
+  return null;
+}
+
+/** A finger's press still ends as a click, by then on whatever was behind. That one is not meant. */
+function dropNextClick() {
+  const drop = (e: Event) => { e.stopPropagation(); e.preventDefault(); };
+  addEventListener('click', drop, { capture: true, once: true });
+  setTimeout(() => removeEventListener('click', drop, { capture: true }), 700);
+}
 /** The whole screen is the button. It answers on press, not release. */
 function Alarm({ view, by }: { view: RoomView; by: string }) {
   return (
-    <button className="alarm" autoFocus onPointerDown={() => tap()} onClick={(e) => { if (e.detail === 0) tap(); }}>
+    <button className="alarm" autoFocus onPointerDown={() => { dropNextClick(); void tap(); }} onClick={(e) => { if (e.detail === 0) tap(); }}>
       <span>{by} called bingo!</span>
       <strong>Tap!</strong>
       <Countdown msLeft={view.claim!.msLeft} totalMs={8000} />
@@ -89,7 +133,7 @@ function Alarm({ view, by }: { view: RoomView; by: string }) {
 }
 
 /** Simple view: the table from above, drawn flat. */
-function Ring({ view, seats, tapped }: { view: RoomView; seats: ReturnType<typeof seating>; tapped: string[] }) {
+function Ring({ view, seats, tapped, lit }: { view: RoomView; seats: ReturnType<typeof seating>; tapped: string[]; lit?: string }) {
   const seatsRef = useRef(seats); seatsRef.current = seats;
   const [flights, setFlights] = useState<{ key: number; style: CSSProperties }[]>([]);
   const shout = useShouts(view.settings.room);
@@ -110,7 +154,7 @@ function Ring({ view, seats, tapped }: { view: RoomView; seats: ReturnType<typeo
           const p = view.players.find((x) => x.id === s.id);
           if (!p) return null;
           return (
-            <div key={s.id} className={`seat${view.turn?.playerId === s.id ? ' active' : ''}`} style={{ left: `${s.x}%`, top: `${s.y}%` }}>
+            <div key={s.id} className={`seat${lit === s.id ? ' active' : ''}`} style={{ left: `${s.x}%`, top: `${s.y}%` }}>
               <span className="stack" aria-label={`${p.cardCount} chits`}>
                 {Array.from({ length: p.cardCount }, (_, i) => <i key={i} style={{ rotate: `${wobble(s.id + i, 14)}deg` }} />)}
               </span>
@@ -127,20 +171,24 @@ function Ring({ view, seats, tapped }: { view: RoomView; seats: ReturnType<typeo
 }
 
 /** Folded chits scattered on the floor. First to grab one gets it. */
-function Floor({ view, me, simple }: { view: RoomView; me: boolean; simple: boolean }) {
+function Floor({ view, me, simple, phone }: { view: RoomView; me: boolean; simple: boolean; phone: boolean }) {
   const pick = view.pick!;
   const [grabbed, setGrabbed] = useState<number[]>([]);
   const left = view.settings.cardsEach - pick.mine;
   const paused = !!view.pause;
   const columns = Math.ceil(Math.sqrt(pick.total * 0.85));
   const rows = Math.ceil(pick.total / columns);
+  const todo = !me ? 'You’re watching this round.' : left > 0 ? `Grab ${left} ${left === 1 ? 'chit' : 'chits'}` : 'Waiting for the others to grab theirs';
+  const timer = <Countdown key={`${view.order.length}-${paused}`} msLeft={pick.msLeft} totalMs={15000} />;
   return (
     <main className={`table${paused ? ' stopped' : ''}`}>
-      <div className="status" aria-live="polite"><b>{!me ? 'You’re watching this round.' : left > 0 ? `Grab ${left} ${left === 1 ? 'chit' : 'chits'}` : 'Waiting for the others to grab theirs'}</b>
-        <Countdown key={`${view.order.length}-${paused}`} msLeft={pick.msLeft} totalMs={15000} />
-        <small>This round: {view.categories.join(', ')}</small>
-      </div>
-      <Board view={view} />
+      {phone ? <Say loud={me && left > 0} time={timer} small={`This round: ${view.categories.join(', ')}`}>{todo}</Say> : <>
+        <div className="status" aria-live="polite"><b>{todo}</b>
+          {timer}
+          <small>This round: {view.categories.join(', ')}</small>
+        </div>
+        <Board view={view} />
+      </>}
       <div className="window">{simple && <div className="floor">
         {Array.from({ length: pick.total }, (_, i) => {
           const seed = `${view.code}${view.round}-${i}`;
@@ -156,7 +204,7 @@ function Floor({ view, me, simple }: { view: RoomView; me: boolean; simple: bool
           );
         })}
       </div>}</div>
-      <Reactions />
+      {phone ? <div className="mine"><Dock view={view} treats={false} /></div> : <Reactions />}
       <Paused view={view} />
     </main>
   );

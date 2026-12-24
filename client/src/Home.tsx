@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ROOMS, type RoomId } from '../../shared/types.ts';
-import { AppleInstall, HowToPlay } from './bits.tsx';
+import { AppleInstall, Dialog, HowToPlay } from './bits.tsx';
 import { Face } from './Board.tsx';
 import { Wardrobe } from './Festive.tsx';
 import { MascotPicker, mascotName } from './MascotPicker.tsx';
 import type { Look } from './RoomScene.tsx';
 import { ask, codeInUrl, enter, local, saved, savedToken, useStore } from './net.ts';
-import { install, isApple, useUi } from './ui.ts';
+import { install, isApple, usePhone, useUi } from './ui.ts';
 
 interface Peek { host: string; count: number; seat: string | null; room: RoomId; taken: string[] }
 
@@ -18,8 +18,8 @@ export function Home({ room: scene, onRoom, look, onMascot, onWear }: { room: Ro
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState<'help' | 'apple' | null>(null);
-  const { canInstall, installed } = useUi();
+  const [dialog, setDialog] = useState<'help' | 'apple' | 'mascot' | null>(null);
+  const { canInstall, installed } = useUi(), phone = usePhone();
   // The free server sleeps when nobody plays, and takes about a minute to wake.
   const [waited, setWaited] = useState(0);
   useEffect(() => { if (online) return setWaited(0); const t = setInterval(() => setWaited((s) => s + 1), 1000); return () => clearInterval(t); }, [online]);
@@ -48,12 +48,23 @@ export function Home({ room: scene, onRoom, look, onMascot, onWear }: { room: Ro
     else go('create', { room: scene });
   };
 
+  const taken = room?.taken?.includes(mascot) && 'Someone in the room is already this one. Pick another, or you’ll get one that’s free.';
+  const title = <><h1>Chits</h1><p className="lead">Pull up a chair, pass the chits, collect a full set and call bingo.</p></>;
+  const yourName = (
+    <label>Your name
+      <input value={name} maxLength={14} autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
+    </label>
+  );
+  const picker = <>
+    <p className="chosen"><Face id={mascot} wear={wear} size={72} /><b>{mascotName(mascot)}</b>{taken && <small>{taken}</small>}</p>
+    <Wardrobe value={wear} onWear={onWear} />
+    <MascotPicker value={mascot} taken={room?.taken ?? []} onPick={onMascot} />
+  </>;
+
   return (
     <main className="split home">
-      <div className="window">
-        <h1>Chits</h1>
-        <p className="lead">Pull up a chair, pass the chits, collect a full set and call bingo.</p>
-      </div>
+      {phone && <div className="title">{title}</div>}
+      <div className="window">{!phone && title}</div>
       <div className="sheet"><form onSubmit={submit}>
         {notice && <p>{notice}</p>}
         {invited && room && <p>{room.host} saved you a seat. Today’s spot is the {ROOMS.find((r) => r.id === room.room)?.name.toLowerCase()}. {room.count} {room.count === 1 ? 'player is' : 'players are'} in the room.</p>}
@@ -62,15 +73,19 @@ export function Home({ room: scene, onRoom, look, onMascot, onWear }: { room: Ro
             Continue as {room.seat}
           </button>
         )}
-        <label>Your name
-          <input value={name} maxLength={14} autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
-        </label>
-        <fieldset>
-          <legend>Your mascot</legend>
-          <p className="chosen"><Face id={mascot} wear={wear} size={72} /><b>{mascotName(mascot)}</b>{room?.taken?.includes(mascot) && <small>Someone in the room is already this one. Pick another, or you’ll get one that’s free.</small>}</p>
-          <Wardrobe value={wear} onWear={onWear} />
-          <MascotPicker value={mascot} taken={room?.taken ?? []} onPick={onMascot} />
-        </fieldset>
+        {phone ? (
+          <div className="whoami">
+            <button type="button" aria-label={`Change your mascot, ${mascotName(mascot)}`} onClick={() => setDialog('mascot')}><Face id={mascot} wear={wear} size={72} /><i>Change</i></button>
+            {yourName}
+            {taken && <small>{taken}</small>}
+          </div>
+        ) : <>
+          {yourName}
+          <fieldset>
+            <legend>Your mascot</legend>
+            {picker}
+          </fieldset>
+        </>}
         {!online && waited >= 3 && !lost && <p className="waking" role="status"><i />Waking the game up. It sleeps when nobody is playing and needs about a minute. You can get ready meanwhile.</p>}
         {invited
           ? <button className={room?.seat ? '' : 'main'} disabled={busy || !online}>Join room {invited}</button>
@@ -92,6 +107,7 @@ export function Home({ room: scene, onRoom, look, onMascot, onWear }: { room: Ro
         {canInstall && <button className="link" onClick={install}>Install the app</button>}
         {!canInstall && isApple && !installed && <button className="link" onClick={() => setDialog('apple')}>Install the app</button>}
       </div></div>
+      {dialog === 'mascot' && <Dialog title="Pick your mascot" onClose={() => setDialog(null)}>{picker}</Dialog>}
       {dialog === 'help' && <HowToPlay onClose={() => setDialog(null)} />}
       {dialog === 'apple' && <AppleInstall onClose={() => setDialog(null)} />}
     </main>

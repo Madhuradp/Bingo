@@ -8,7 +8,7 @@ import { setCamera, usePrints } from './photo.ts';
 import { loadRoom } from './scene/rooms/index.ts';
 import type { SceneState, Stage, Tuning } from './scene/stage.ts';
 import { sound } from './sound.ts';
-import { setSimple } from './ui.ts';
+import { setSimple, usePhone } from './ui.ts';
 
 /** Who you are going to be, before you are in a room. */
 export interface Look { mascot: string; wear: string }
@@ -45,7 +45,7 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
   const [looking, setLooking] = useState(false);
   const [visiting, setVisiting] = useState<number | null | false>(false);
   const [cheer, setCheer] = useState(false);
-  const prints = usePrints();
+  const prints = usePrints(), phone = usePhone();
   const [corner, setCorner] = useState({ top: 0, right: 0 });
 
   useEffect(() => {
@@ -71,10 +71,8 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
       stage.resize(w, h);
       const free = document.querySelector('.window')?.getBoundingClientRect();
       if (visiting !== false) return stage.frameIn({ x: 0, y: 56, w, h: h - 56 - 96 });
-      // On a phone the names of those across the table are at the top, so while playing the button goes to the bottom.
-      const low = w < 860 && !!document.querySelector('.table');
-      if (free) setCorner({ top: low ? free.bottom + scrollY - 48 : Math.max(8, free.top + scrollY + 8), right: w - free.right + 10 });
-      stage.frameIn(free && free.height > 40 ? { x: free.left + 8, y: free.top + scrollY + 6, w: free.width - 16, h: free.height - 12 } : { x: 0, y: 0, w, h });
+      if (free) setCorner({ top: phone ? free.bottom - 48 : Math.max(8, free.top + scrollY + 8), right: w - free.right + 10 });
+      stage.frameIn(free && free.height > 40 ? { x: free.left + 8, y: free.top + scrollY + 6, w: free.width - 16, h: free.height - 12 } : { x: 0, y: 0, w, h }, phone);
     };
     fit();
     const watch = new ResizeObserver(fit);
@@ -82,7 +80,7 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
     const el = document.querySelector('.window'); if (el) watch.observe(el);
     addEventListener('resize', fit);
     return () => { watch.disconnect(); removeEventListener('resize', fit); };
-  }, [stage, view?.phase, !view, visiting]);
+  }, [stage, view?.phase, !view, visiting, phone]);
   useEffect(() => { document.documentElement.classList.toggle('visiting', visiting !== false); return () => document.documentElement.classList.remove('visiting'); }, [visiting]);
 
   const greeted = useRef(preview);
@@ -93,7 +91,7 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
     return () => { off = true; };
   }, [room]);
   useEffect(() => { if (here) stage?.update(sceneState(view, here, preview, cheer)); }, [stage, here, view, preview, cheer]);
-  useEffect(() => { if (stage && shown && view) setCamera({ snap: (p) => stage.snap(p), rest: () => stage.rest(), flash: () => stage.flashNow(), visit: (at) => stage.goToPhoto(at) }); return () => setCamera(null); }, [stage, shown, !view]);
+  useEffect(() => { if (stage && shown && view) setCamera({ snap: (p) => stage.snap(p), rest: () => stage.rest(), flash: () => stage.flashNow(), visit: (at) => stage.goToPhoto(at), look: () => stage.lookAround(true) }); return () => setCamera(null); }, [stage, shown, !view]);
   useEffect(() => stage?.hang(prints), [stage, prints]);
   useEffect(() => { if (view?.phase === 'bingo') stage?.thump(); }, [stage, view?.phase]);
 
@@ -120,14 +118,18 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
   const canMove = !!view && isFree(view);
   const canGrab = !!pick && !!view && !view.pause && view.order.includes(view.meId) && pick.mine < view.settings.cardsEach;
   const scored = view && view.phase !== 'lobby';
+  // Nobody needs names over a pile of chits, nor on a phone that has them all on the list right below.
+  const named = !pick && !(phone && !looking && (view?.phase === 'roundEnd' || view?.phase === 'gameEnd'));
+  // A phone lights up the one name that its line at the top mentions: who you pass to, or who is passing.
+  const turn = view?.turn, lit = phone && turn?.playerId === view?.meId && !view?.claim?.tapped.includes(view.meId) ? turn?.nextId : turn?.playerId;
   return (
     <div className="scene">
       {!shown && <img className="still" src={`/rooms/${room}.webp`} alt="" />}
       <canvas ref={canvas} aria-hidden="true" className={shown ? 'on' : ''} />
       {stage && shown && view && view.players.map((p) => (
-        <div key={p.id} className={`nametag${view.turn?.playerId === p.id ? ' active' : ''}`} ref={(el) => stage.anchor('p:' + p.id, el)}>
+        <div key={p.id} className={`nametag${lit === p.id ? ' active' : ''}`} ref={(el) => stage.anchor('p:' + p.id, el)}>
           {shout(p.id)}
-          {!pick && <span className="slip">
+          {named && <span className="slip">
             {p.id === view.meId ? 'You' : p.name}
             {scored && <small>{points(p.score)}</small>}
             {!p.connected && <small>away</small>}
@@ -137,10 +139,10 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
         </div>
       ))}
       {stage && shown && view && canMove && !pick && Array.from({ length: SEATS }, (_, i) => !view.players.some((p) => p.seat === i) && (
-        <button key={'s' + i} className="sit" ref={(el) => stage.anchor('s:' + i, el)} onClick={() => act('sit', { seat: i })}>Sit here</button>
+        <button key={'s' + i} className="sit" ref={(el) => stage.anchor('s:' + i, el)} aria-label="Sit here" onClick={() => act('sit', { seat: i })}>{!phone && 'Sit here'}</button>
       ))}
       {visiting !== false && <WallBar at={visiting} />}
-      {stage && shown && !pick && visiting === false && (
+      {stage && shown && !pick && visiting === false && (looking || !phone) && (
         <button className="lookbtn" style={corner} aria-pressed={looking} onClick={() => stage.lookAround(!looking)}>
           {looking ? 'Back to the table' : 'Look around'}
         </button>

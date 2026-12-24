@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { BINGO_POINTS, FALSE_TAP_PENALTY, TAP_POINTS, type RoomView } from '../../shared/types.ts';
+import { usePhone } from './ui.ts';
 
 /** Steady pseudo-random number for a position, so chits don't jump about between updates. */
 export const wobble = (seed: string | number, range: number) => {
@@ -22,8 +23,8 @@ function longestLine(words: string[], lines: number): number {
     Math.max([...words.slice(0, i + 1).join(' ')].length, longestLine(words.slice(i + 1), lines - 1))));
 }
 
-/** Writes the word as large as the chit allows, on one, two or three lines. */
-export function Chit({ word, category, seed = word }: { word: string; category?: string; seed?: string }) {
+/** Writes the word as large as the chit allows, on one, two or three lines, or in the `size` it is given. */
+export function Chit({ word, category, seed = word, size }: { word: string; category?: string; seed?: string; size?: number }) {
   const emoji = /\p{Extended_Pictographic}/u.test(word) && [...word].length <= 3;
   const room = category ? 52 : 76; // % of the chit's height the word may use
   const sizes = [1, 2, 3].map((n) => {
@@ -32,7 +33,7 @@ export function Chit({ word, category, seed = word }: { word: string; category?:
   });
   return (
     <span className="chit" style={{ rotate: `${wobble(seed, 2.5)}deg` }}>
-      <span className="word" style={{ fontSize: `max(${sizes.join(', ')})` }}>{word}</span>
+      <span className="word" style={{ fontSize: size ?? `max(${sizes.join(', ')})` }}>{word}</span>
       {category && <span className="cat">{category}</span>}
     </span>
   );
@@ -44,19 +45,66 @@ export function Countdown({ msLeft, totalMs }: { msLeft: number; totalMs: number
   return <span className="countdown"><i style={{ animationDuration: `${totalMs}ms`, animationDelay: `${start - totalMs}ms` }} /></span>;
 }
 
+/** A page over the game. On a phone it slides up from the bottom, and goes away with a swipe down or a tap beside it. */
 export function Dialog({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement>(null), body = useRef<HTMLDivElement>(null), phone = usePhone();
   // The browser scrolls to the first button, which may be at the very end. Start at the top.
-  useEffect(() => { ref.current!.showModal(); ref.current!.scrollTop = 0; }, []);
+  useEffect(() => { ref.current!.showModal(); ref.current!.scrollTop = 0; if (body.current) body.current.scrollTop = 0; }, []);
+  useSwipe(ref, body, phone);
+  const closed = (e: SyntheticEvent) => { if (e.target === ref.current) onClose(); }; // not when a page on top of this one closes
+  if (phone) return (
+    <dialog ref={ref} onClose={closed} className="page" aria-label={title} onClick={(e) => { if (e.target === ref.current) slideAway(ref.current!); }}>
+      <header><h2>{title}</h2><button className="shut" aria-label="Close" onClick={() => slideAway(ref.current!)}>×</button></header>
+      <div className="body" ref={body}>{children}</div>
+    </dialog>
+  );
   return (
-    <dialog ref={ref} onClose={onClose} className={`page${wide ? ' wide' : ''}`} aria-label={title}>
+    <dialog ref={ref} onClose={closed} className={`page${wide ? ' wide' : ''}`} aria-label={title}>
       <h2>{title}</h2>
       {children}
     </dialog>
   );
 }
+function slideAway(box: HTMLDialogElement) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  box.animate([{ transform: box.style.transform || 'none' }, { transform: 'translateY(100%)' }], { duration: calm ? 1 : 170, easing: 'ease-in', fill: 'forwards' }).onfinish = () => box.close();
+}
+/** Pull a panel down to close it: by its top any time, by its contents once they are scrolled to the start. */
+function useSwipe(box: RefObject<HTMLDialogElement | null>, body: RefObject<HTMLDivElement | null>, on: boolean) {
+  useEffect(() => {
+    const el = box.current;
+    if (!on || !el) return;
+    let from: { x: number; y: number; t: number } | null = null, pulling = false;
+    const start = (e: TouchEvent) => {
+      const at = e.target as HTMLElement;
+      const busy = at === el || at.closest('dialog') !== el || at.closest('input[type=range], textarea') || (body.current!.contains(at) && body.current!.scrollTop > 0);
+      from = e.touches.length === 1 && !busy ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp } : null; pulling = false;
+    };
+    const move = (e: TouchEvent) => {
+      if (!from) return;
+      const dx = e.touches[0].clientX - from.x, dy = e.touches[0].clientY - from.y;
+      if (!pulling) {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (dy < Math.abs(dx)) { from = null; return; } // scrolling, not pulling
+        pulling = true;
+      }
+      if (e.cancelable) e.preventDefault();
+      el.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    };
+    const end = (e: TouchEvent) => {
+      if (!from || !pulling) return;
+      const dy = e.changedTouches[0].clientY - from.y, fast = dy / Math.max(1, e.timeStamp - from.t) > 0.5;
+      from = null;
+      if (e.type === 'touchend' && (dy > 110 || (fast && dy > 30))) return slideAway(el);
+      el.animate([{ transform: el.style.transform }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }); el.style.transform = '';
+    };
+    el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('touchmove', move, { passive: false }); el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); };
+  }, [box, body, on]);
+}
 
 export function HowToPlay({ onClose }: { onClose: () => void }) {
+  const phone = usePhone();
   return (
     <Dialog title="How to play" onClose={onClose}>
       <ol className="steps">
@@ -72,7 +120,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
       <h3>Between rounds</h3>
       <p>The host can choose what the next round is about, and take everyone to another place. The final picture is set in the place where you played the most rounds.</p>
       <h3>While you wait</h3>
-      <p>Sip your drink or have a snack with the two buttons beside the emojis. It changes nothing in the game. If someone has to step away, the host can press Pause at the top.</p>
+      <p>{phone ? 'Sip your drink or have a snack with the button on the right of Bingo, or send an emoji with the one on the left.' : 'Sip your drink or have a snack with the two buttons beside the emojis.'} It changes nothing in the game. If someone has to step away, the host can press Pause {phone ? 'in the menu' : 'at the top'}.</p>
       <button className="main" onClick={onClose}>Got it</button>
     </Dialog>
   );

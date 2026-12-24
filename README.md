@@ -109,7 +109,9 @@ Photos are drawn on your own device and never uploaded. They disappear when the 
 
 ## Works on your phone
 
-<p><img src="docs/phones.jpg" width="100%" alt="Five phone screens: choosing a mascot, the lobby at a beach bonfire, grabbing chits, passing a chit, and the final scrapbook page."></p>
+<p><img src="docs/phones.jpg" width="100%" alt="Five phone screens: typing a name, the lobby at a beach bonfire, passing a chit, the points after a round, and the final scrapbook page."></p>
+
+On a phone the place fills the whole screen, your chits lie in a row and Bingo sits right under your thumb. Emojis and snacks are behind the two round buttons, and everything else is behind the three dots at the top. Swipe a panel down to put it away.
 
 Play in the browser, or install it like an app. Open the game and choose **Install the app**. On an iPhone or iPad, tap Share, then Add to Home Screen.
 
@@ -118,7 +120,7 @@ Play in the browser, or install it like an app. Open the game and choose **Insta
 - **Your own words.** Make a deck from inside jokes, your class, your family, anything.
 - **Silent bingo.** No alarm when someone gets a set, only a small hand by their name. Keep looking up.
 - **Drop out, come back.** If your internet goes, the computer plays for you until you return.
-- **Someone at the door?** The host can pause the game. Every timer stops until they press Resume.
+- **Someone at the door?** The host can pause the game, on a phone with the three dots at the top. Every timer stops until they press Resume.
 - **Fair on slow internet.** Your reaction time is measured on your own device and checked by the server.
 - **Music that notices.** It picks up while a round is on. Music, place sounds and game sounds have their own sliders.
 - **Light on your data.** The first screen needs less than half a megabyte, 3D place included. After that the game opens from your own device, even while the server is still waking up.

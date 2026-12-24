@@ -4,27 +4,34 @@ import { Face } from './Board.tsx';
 import { act, useStore } from './net.ts';
 import { sound } from './sound.ts';
 
-const Pause = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect className="solid" x="6" y="5" width="4" height="14" rx="1" /><rect className="solid" x="14" y="5" width="4" height="14" rx="1" /></svg>;
-const Play = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path className="solid" d="M8 5.500v13l10.500-6.500z" /></svg>;
+export const Pause = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect className="solid" x="6" y="5" width="4" height="14" rx="1" /><rect className="solid" x="14" y="5" width="4" height="14" rx="1" /></svg>;
+export const Play = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path className="solid" d="M8 5.500v13l10.500-6.500z" /></svg>;
 
-/** In the top bar, for the host, whenever a round is running. */
-export function PauseButton() {
-  const view = useStore().view!;
+/** For the host, whenever a round is running. */
+export function pausing(view: RoomView) {
   if (view.hostId !== view.meId || !['pick', 'open', 'play', 'bingo'].includes(view.phase)) return null;
-  const stopped = view.pause?.msLeft === null, racing = view.phase === 'bingo';
+  const stopped = view.pause?.msLeft === null;
+  return { stopped, racing: view.phase === 'bingo', name: stopped ? 'Resume' : 'Pause', press: () => act(stopped ? 'resume' : 'pause') };
+}
+/** In the top bar. */
+export function PauseButton() {
+  const p = pausing(useStore().view!);
+  if (!p) return null;
   return (
-    <button className="icon pause" disabled={racing} title={racing ? 'You can pause after this round' : undefined} onClick={() => act(stopped ? 'resume' : 'pause')}>
-      {stopped ? <Play /> : <Pause />}<span>{stopped ? 'Resume' : 'Pause'}</span>
+    <button className="icon pause" disabled={p.racing} title={p.racing ? 'You can pause after this round' : undefined} onClick={p.press}>
+      {p.stopped ? <Play /> : <Pause />}<span>{p.name}</span>
     </button>
   );
 }
+/** Who dropped out for the moment. */
+export const awayNow = (view: RoomView) => view.players.filter((p) => !p.isBot && !p.connected && !p.left);
 
 /** Laid over the table while the game is stopped. The room behind it can still be looked around. */
 export function Paused({ view }: { view: RoomView }) {
   if (!view.pause) return null;
   if (view.pause.msLeft !== null) return <div className="paused"><GetReady msLeft={view.pause.msLeft} /></div>;
   const host = view.hostId === view.meId, name = view.players.find((p) => p.id === view.hostId)?.name;
-  const away = view.players.filter((p) => !p.isBot && !p.connected && !p.left);
+  const away = awayNow(view);
   return (
     <div className="paused">
       <section className="page" role="status">

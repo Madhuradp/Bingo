@@ -52,6 +52,7 @@ export class Stage {
   private floorSeed = ''; private floorT = 0;
   private state: SceneState | null = null;
   private rect: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  private close = false;
   private size = { w: 1, h: 1 };
   private cam = { d: 12, e: 0.4, az: 0, ox: 0, oy: 0, ty: 0.6, fov: 46, ready: false };
   /** Looking around from my chair: `mix` slides from the table view (0) to my own eyes (1). */
@@ -109,8 +110,8 @@ export class Stage {
     // A new size wipes the picture. Put it back at once, or the place blinks.
     if (this.ready && this.state) { this.moveCamera(0); this.draw(); }
   }
-  /** The part of the screen not covered by panels. The view is framed to fit inside it. */
-  frameIn(rect: Rect) { this.rect = rect; }
+  /** The part of the screen not covered by panels. The view is framed to fit inside it. `close`: little room, so come as near as everyone at the table allows. */
+  frameIn(rect: Rect, close = false) { this.rect = rect; this.close = close; }
 
   // ---- looking around ----
 
@@ -395,7 +396,7 @@ export class Stage {
     const target = new THREE.Vector3(0, s.shot === 'floor' ? this.room.tableHeight : 0.6, 0);
     const back = new THREE.Vector3(0, Math.sin(e), Math.cos(e)), up = new THREE.Vector3(0, Math.cos(e), -Math.sin(e)), Y = new THREE.Vector3(0, 1, 0);
     const pts = this.points().map((p) => p.applyAxisAngle(Y, -az).sub(target));
-    if (s.shot === 'wide') pts.push(...[[0, 3.3, -4.3], [-3.4, 1, -3.6], [3.4, 1, -3.6]].map(([x, y, z]) => new THREE.Vector3(x, y, z).sub(target)));
+    if (s.shot === 'wide' && !this.close) pts.push(...[[0, 3.3, -4.3], [-3.4, 1, -3.6], [3.4, 1, -3.6]].map(([x, y, z]) => new THREE.Vector3(x, y, z).sub(target)));
     const box = (d: number) => {
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (const p of pts) { const z = d - p.dot(back); if (z < 0.3) return null; const x = (p.x / z) * f, y = (p.dot(up) / z) * f; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -489,7 +490,7 @@ export class Stage {
   }
 
   private moveLabels(dt: number) {
-    const v = new THREE.Vector3(), names: { id: string; el: HTMLElement; x: number; y: number; w: number; h: number }[] = [];
+    const v = new THREE.Vector3(), names: { id: string; el: HTMLElement; x: number; y: number; w: number; h: number }[] = [], chairs: { el: HTMLElement; x: number; y: number }[] = [];
     const put = (el: HTMLElement, x: number, y: number, up: number) => { el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${-up}%)`; };
     for (const [key, el] of this.anchors) {
       const [kind, id] = [key[0], key.slice(2)];
@@ -503,9 +504,9 @@ export class Stage {
       el.style.visibility = on ? '' : 'hidden';
       v.project(this.camera);
       let x = (v.x + 1) / 2 * this.size.w;
-      if (kind !== 'c' && this.look.mix < 0.5) { const half = el.offsetWidth / 2 + 4; x = Math.max(half, Math.min(this.size.w - half, x)); } // keep names on the screen
+      if (kind !== 'c' && this.look.mix < 0.5) { const half = el.offsetWidth / 2 + 4, edge = this.close ? this.rect.x + this.rect.w + 8 : this.size.w; x = Math.max(half, Math.min(edge - half, x)); } // keep names on the screen
       const y = (1 - v.y) / 2 * this.size.h;
-      if (kind === 'p' && on) names.push({ id, el, x, y, w: el.offsetWidth, h: el.offsetHeight }); else put(el, x, y, kind === 'p' ? 100 : 50);
+      if (kind === 'p' && on) names.push({ id, el, x, y, w: el.offsetWidth, h: el.offsetHeight }); else if (kind === 's' && on && this.close) chairs.push({ el, x, y }); else put(el, x, y, kind === 'p' ? 100 : 50);
     }
     // The names of neighbours can land on top of each other. Then the higher one goes up, just enough to read both.
     names.sort((a, b) => b.y - a.y).forEach((a, i) => {
@@ -515,6 +516,11 @@ export class Stage {
       this.lifts.set(a.id, lift);
       put(a.el, a.x, y - lift, 100);
     });
+    // A small ring on an empty chair moves out from under a name.
+    for (const c of chairs) {
+      const r = c.el.offsetHeight / 2, over = names.find((a) => Math.abs(a.x - c.x) < a.w / 2 + r && c.y + r > a.y - a.h && c.y - r < a.y);
+      put(c.el, c.x, over ? over.y + r + 1 : c.y, 50);
+    }
   }
 
   /** Advance and draw one frame. */

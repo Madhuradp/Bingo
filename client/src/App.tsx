@@ -1,24 +1,26 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ROOMS, type RoomId } from '../../shared/types.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ROOMS, type RoomId, type RoomView } from '../../shared/types.ts';
 import { AppleInstall, HowToPlay, isFree } from './bits.tsx';
 import { savedWear } from './Festive.tsx';
 import { Home } from './Home.tsx';
 import { Lobby } from './Lobby.tsx';
 import { MascotDialog, savedMascot } from './MascotPicker.tsx';
+import { Sliders, useMenu } from './Menu.tsx';
 import { PauseButton } from './Paused.tsx';
+import { PhoneBar } from './Phone.tsx';
 import { Album, Photographer, usePlace } from './Photos.tsx';
 import { placeOf } from './Places.tsx';
 import { Final, RoundEnd } from './Results.tsx';
 import { RoomScene, type Look } from './RoomScene.tsx';
 import { Table } from './Table.tsx';
-import { act, leave, local, saved, toast as say, useStore } from './net.ts';
+import { local, saved, toast as say, useStore } from './net.ts';
 import { useCamera, usePrints } from './photo.ts';
-import { ambience, mood, setVolume, sound, useVolume } from './sound.ts';
-import { install, isApple, setSimple, stayAwake, useUi } from './ui.ts';
+import { ambience, mood, sound, useVolume } from './sound.ts';
+import { stayAwake, usePhone, useUi } from './ui.ts';
 
 export function App() {
   const { view, online, toast } = useStore();
-  const { simple } = useUi();
+  const { simple } = useUi(), phone = usePhone();
   // Before you are in a room, show the last one you sat in, or the one you're invited to.
   const [door, setDoor] = useState<RoomId>(() => ROOMS.find((r) => r.id === saved.get(local, 'room'))?.id ?? 'cabin');
   const [look, setLook] = useState<Look>(() => ({ mascot: savedMascot(), wear: savedWear() }));
@@ -41,10 +43,10 @@ export function App() {
   useEffect(() => { scrollTo(0, 0); }, [view?.phase]);
 
   return (
-    <div className={`app room-${room}${simple ? ' simple' : ''}`}>
+    <div className={`app room-${room}${simple ? ' simple' : ''}${phone ? ' phone' : ''}`}>
       {!simple && <RoomScene view={view} room={room} preview={look} />}
       <Photographer view={view} room={room} />
-      {view && <TopBar />}
+      {view && (phone ? <PhoneBar /> : <TopBar />)}
       {!view ? <Home room={door} onRoom={setDoor} look={look} onMascot={(mascot) => { change({ mascot }); saved.set(local, 'mascot', mascot); sound.grab(); }}
         onWear={(wear) => { change({ wear }); saved.set(local, 'wear', wear); sound.dress(); }} />
         : view.phase === 'lobby' ? <Lobby view={view} />
@@ -69,7 +71,7 @@ function TopBar() {
       <PauseButton />
       <PhotosButton />
       <SoundPanel />
-      <Menu canEnd={running && view.hostId === view.meId} />
+      <Menu view={view} />
     </header>
   );
 }
@@ -108,39 +110,19 @@ function SoundPanel() {
       <summary className="icon" aria-label="Sound" title="Sound">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path className="solid" d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z" />{off ? <path d="m16 9.500 5 5m0-5-5 5" /> : <path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" />}</svg>
       </summary>
-      <div>
-        {([['music', 'Music'], ['room', 'Sounds of the place'], ['effects', 'Game sounds']] as const).map(([k, name]) => (
-          <label key={k}><span>{name}<small>{v.muted ? 'off' : `${Math.round(v[k] * 100)}%`}</small></span>
-            <input type="range" min="0" max="100" value={Math.round(v[k] * 100)} style={{ '--at': `${v[k] * 100}%` } as CSSProperties}
-              onChange={(e) => setVolume({ [k]: Number(e.target.value) / 100, muted: false })} onPointerUp={k === 'effects' ? sound.turn : undefined} />
-          </label>
-        ))}
-        <button onClick={() => setVolume({ muted: !v.muted })}>{v.muted ? 'Turn sound on' : 'Mute everything'}</button>
-      </div>
+      <div><Sliders /></div>
     </details>
   );
 }
 
-function Menu({ canEnd }: { canEnd: boolean }) {
-  const { simple, canInstall, installed } = useUi();
-  const view = useStore().view!;
+function Menu({ view }: { view: RoomView }) {
   const [dialog, setDialog] = useState<'help' | 'apple' | 'mascot' | null>(null);
-  const box = useDrop();
-  const pick = (fn: () => void) => () => { box.current!.open = false; fn(); };
+  const box = useDrop(), items = useMenu(view, setDialog);
   return (
     <>
       <details className="menu" ref={box}>
         <summary>Menu</summary>
-        <div>
-          <button onClick={pick(() => setDialog('mascot'))}>Mascot and festive caps</button>
-          {document.fullscreenEnabled && !installed && <button onClick={pick(() => { void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); })}>Full screen on or off</button>}
-          <button onClick={pick(() => setSimple(!simple))}>{simple ? 'Show the 3D room' : 'Use the simple view'}</button>
-          <button onClick={pick(() => setDialog('help'))}>How to play</button>
-          {canInstall && <button onClick={pick(install)}>Install the app</button>}
-          {!canInstall && isApple && !installed && <button onClick={pick(() => setDialog('apple'))}>Install the app</button>}
-          {canEnd && <button onClick={pick(() => { if (confirm('End the game now and show the final scores?')) void act('end'); })}>End game</button>}
-          <button onClick={pick(() => { if (confirm('Leave this room?')) void leave(); })}>Leave room</button>
-        </div>
+        <div>{items.map(([name, run]) => <button key={name} onClick={() => { box.current!.open = false; run(); }}>{name}</button>)}</div>
       </details>
       {dialog === 'mascot' && <MascotDialog view={view} onClose={() => setDialog(null)} />}
       {dialog === 'help' && <HowToPlay onClose={() => setDialog(null)} />}

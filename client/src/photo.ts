@@ -25,8 +25,8 @@ export function keepPrints(keys: string[]) {
   if (left.length !== prints.length) { prints = left; tell(); }
 }
 
-/** The 3D place, when there is one: it takes the pictures and shows them on its wall. `rest`: there are no more to take for now. */
-export interface Camera { snap: (p: Photo) => Promise<HTMLCanvasElement>; rest: () => void; flash: () => void; visit: (at: number | null | false) => void }
+/** The 3D place, when there is one: it takes the pictures and shows them on its wall. `rest`: there are no more to take for now. `look`: turn my head. */
+export interface Camera { snap: (p: Photo) => Promise<HTMLCanvasElement>; rest: () => void; flash: () => void; visit: (at: number | null | false) => void; look: () => void }
 let camera: Camera | null = null;
 export const useCamera = () => useSyncExternalStore((w) => { watchers.add(w); return () => watchers.delete(w); }, () => camera);
 export function setCamera(c: Camera | null) { camera = c; tell(); }
