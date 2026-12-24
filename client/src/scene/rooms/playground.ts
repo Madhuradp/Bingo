@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rng, FLAT } from '../kit.ts';
 import { air, type BuildRoom, eachSeat, gradient, halo, lamp, onTable } from './common.ts';
+import { plates } from '../table.ts';
 import { extras } from './extras.ts';
 import { backTree, clouds, dome, foliage, greenLeaves, ground, tufts } from './outdoors.ts';
 
@@ -75,8 +76,7 @@ export const playground: BuildRoom = (g) => {
   });
   k.cyl(1.3, 1.3, 0.09, '#d9d3c4', { p: [0, 0.7, 0] }, 48); k.cyl(0.24, 0.38, 0.68, '#c9c2b2', { p: [0, 0.34, 0] }, 20); k.cyl(0.62, 0.66, 0.06, '#c9c2b2', { p: [0, 0.03, 0] }, 24);
   panel(g, 2.56, 2.56, paint(1024, 1024, (c, w) => { c.fillStyle = '#5a98a0'; c.fillRect(0, 0, w, w); for (let i = 0; i < 4000; i++) { c.fillStyle = `rgba(20,50,60,${rnd() * 0.16})`; c.fillRect(rnd() * w, rnd() * w, 3, 3); } c.translate(w / 2, w / 2); for (let i = 0; i < 24; i++) { c.fillStyle = [red, yellow, blue, green][i % 4]; c.beginPath(); c.arc(0, 0, w * 0.49, i * 0.2618, (i + 1) * 0.2618); c.arc(0, 0, w * 0.44, (i + 1) * 0.2618, i * 0.2618, true); c.fill(); } c.strokeStyle = 'rgba(253,254,255,.7)'; c.lineWidth = 9; c.beginPath(); c.arc(0, 0, w * 0.2, 0, 7); c.stroke(); for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * 0.785); c.fillStyle = 'rgba(243,184,58,.95)'; c.beginPath(); c.moveTo(-26, -w * 0.21); c.lineTo(0, -w * 0.29); c.lineTo(26, -w * 0.21); c.fill(); c.restore(); } }), { p: [0, 0.7465, 0], r: FLAT }, { round: true });
-  for (const [s, c] of [[0, '#f08a3a'], [3, '#8fcf5a'], [6, '#f0607a']] as const) onTable(k, s, 0.7465, () => { k.turned([[0, 0], [0.045, 0], [0.058, 0.15], [0.052, 0.15], [0.04, 0.015], [0, 0.015]], '#e6f1f2', {}, 14); k.cyl(0.051, 0.043, 0.11, c, { p: [0, 0.068, 0] }, 12); k.cyl(0.006, 0.006, 0.22, '#fdfeff', { p: [0.02, 0.15, 0], r: [0, 0, -0.18] }, 5); });
-  onTable(k, 4, 0.7465, () => { k.soft(0.36, 0.02, 0.26, 0.008, '#fdf6e0', { p: [0, 0.01, 0] }); for (let i = 0; i < 3; i++) { k.soft(0.13, 0.09, 0.13, 0.035, '#e0a650', { p: [-0.11 + i * 0.11, 0.06, (i % 2) * 0.05 - 0.02], r: [0, i, 0] }); k.ball(0.032, '#c43a31', { p: [-0.11 + i * 0.11, 0.105, (i % 2) * 0.05 - 0.02] }, 7); } });
+  plates(k, 'playground', 0.7465);
   onTable(k, 1, 0.7465, () => { for (let i = 0; i < 5; i++) k.ball(0.034, ['#7fc4d8', '#e0503f', '#8fcf5a', '#f3b83a', '#b58ad6'][i], { p: [Math.sin(i * 2) * 0.08, 0.034, Math.cos(i * 2) * 0.07] }, 12); });
   lamp(g, '#ffd9a0', 8, [-2.5, 3.2, 3], 8);
   const dust = air(g, 0.75, [], '#ffe8b8', 60);

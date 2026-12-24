@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { REACTIONS, type RoomView } from '../../shared/types.ts';
+import type { RoomView } from '../../shared/types.ts';
 import { Board } from './Board.tsx';
 import { Hand } from './Hand.tsx';
 import { Countdown, points, wobble } from './bits.tsx';
 import { act, onEvent, tap } from './net.ts';
 import { Paused } from './Paused.tsx';
+import { Reactions, Treats, useShouts } from './Treats.tsx';
 import { sound } from './sound.ts';
 
 /** Seats go round clockwise from me at the bottom, so chits travel the way they would on the floor. */
@@ -58,12 +59,17 @@ export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
 
       {me ? (
         <div className="mine">
-          <p className="prompt">{iTapped ? (view.settings.silent ? 'You’re safe. Keep a straight face.' : 'You’re safe.') : myTurn ? 'Your turn. Tap a chit to pass it.' : view.phase === 'open' ? 'Drag to arrange. Passing starts soon.' : 'Your chits. Drag to arrange them.'}</p>
+          <p className="prompt">{iTapped ? (view.settings.silent ? 'You’re safe. Keep a straight face.' : 'You’re safe.') : myTurn ? 'Your turn. Tap a chit to pass it.' : view.phase === 'open' ? 'Drag to arrange. Passing starts soon.' : view.passes < view.order.length ? 'Your chits. Drag to arrange them.' : 'Waiting? Have a sip or a bite.'}</p>
           <Hand view={view} live={myTurn && !paused} hidden={paused} />
           <button className="bingo" disabled={view.phase === 'open' || iTapped || paused} onClick={() => tap()}>{iTapped ? 'Hand down' : 'Bingo!'}</button>
-          <Reactions />
+          <div className="extras"><Treats view={view} /><Reactions /></div>
         </div>
-      ) : <p className="watching">You’ve got a seat. This round is already going, so you’ll get chits in the next one.</p>}
+      ) : (
+        <div className="watching">
+          <p>You’ve got a seat. This round is already going, so you’ll get chits in the next one.</p>
+          <div className="extras"><Treats view={view} /><Reactions /></div>
+        </div>
+      )}
 
       {view.phase === 'bingo' && view.claim && me && !iTapped && <Alarm view={view} by={name(view.claim.byId)} />}
       <Paused view={view} />
@@ -86,20 +92,15 @@ function Alarm({ view, by }: { view: RoomView; by: string }) {
 function Ring({ view, seats, tapped }: { view: RoomView; seats: ReturnType<typeof seating>; tapped: string[] }) {
   const seatsRef = useRef(seats); seatsRef.current = seats;
   const [flights, setFlights] = useState<{ key: number; style: CSSProperties }[]>([]);
-  const [shouts, setShouts] = useState<{ key: number; id: string; text: string }[]>([]);
+  const shout = useShouts(view.settings.room);
   useEffect(() => {
     let key = 0;
     return onEvent((e) => {
-      const k = ++key;
-      if (e.type === 'passed') {
-        const a = seatsRef.current.find((s) => s.id === e.from), b = seatsRef.current.find((s) => s.id === e.to);
-        if (!a || !b) return;
-        setFlights((f) => [...f, { key: k, style: { '--x0': `${a.x}%`, '--y0': `${a.y}%`, '--x1': `${b.x}%`, '--y1': `${b.y}%` } as CSSProperties }]);
-        setTimeout(() => setFlights((f) => f.filter((x) => x.key !== k)), 450);
-      } else {
-        setShouts((s) => [...s.filter((x) => x.id !== e.playerId), { key: k, id: e.playerId, text: e.type === 'reaction' ? e.emoji : '−50' }]);
-        setTimeout(() => setShouts((s) => s.filter((x) => x.key !== k)), 1900);
-      }
+      if (e.type !== 'passed') return;
+      const k = ++key, a = seatsRef.current.find((s) => s.id === e.from), b = seatsRef.current.find((s) => s.id === e.to);
+      if (!a || !b) return;
+      setFlights((f) => [...f, { key: k, style: { '--x0': `${a.x}%`, '--y0': `${a.y}%`, '--x1': `${b.x}%`, '--y1': `${b.y}%` } as CSSProperties }]);
+      setTimeout(() => setFlights((f) => f.filter((x) => x.key !== k)), 450);
     });
   }, []);
 
@@ -108,7 +109,6 @@ function Ring({ view, seats, tapped }: { view: RoomView; seats: ReturnType<typeo
         {seats.map((s) => {
           const p = view.players.find((x) => x.id === s.id);
           if (!p) return null;
-          const shout = shouts.find((x) => x.id === s.id);
           return (
             <div key={s.id} className={`seat${view.turn?.playerId === s.id ? ' active' : ''}`} style={{ left: `${s.x}%`, top: `${s.y}%` }}>
               <span className="stack" aria-label={`${p.cardCount} chits`}>
@@ -117,7 +117,7 @@ function Ring({ view, seats, tapped }: { view: RoomView; seats: ReturnType<typeo
               <span className="tag">{s.id === view.meId ? 'You' : p.name}</span>
               {tapped.includes(s.id) && <em aria-label="has a hand down">✋</em>}
               <small>{!p.connected ? 'away, bot playing' : points(p.score)}</small>
-              {shout && <span key={shout.key} className="shout">{shout.text}</span>}
+              {shout(s.id)}
             </div>
           );
         })}
@@ -138,6 +138,7 @@ function Floor({ view, me, simple }: { view: RoomView; me: boolean; simple: bool
     <main className={`table${paused ? ' stopped' : ''}`}>
       <div className="status" aria-live="polite"><b>{!me ? 'You’re watching this round.' : left > 0 ? `Grab ${left} ${left === 1 ? 'chit' : 'chits'}` : 'Waiting for the others to grab theirs'}</b>
         <Countdown key={`${view.order.length}-${paused}`} msLeft={pick.msLeft} totalMs={15000} />
+        <small>This round: {view.categories.join(', ')}</small>
       </div>
       <Board view={view} />
       <div className="window">{simple && <div className="floor">
@@ -158,13 +159,5 @@ function Floor({ view, me, simple }: { view: RoomView; me: boolean; simple: bool
       <Reactions />
       <Paused view={view} />
     </main>
-  );
-}
-
-export function Reactions() {
-  return (
-    <div className="reactions" role="group" aria-label="Send a reaction">
-      {REACTIONS.map((r) => <button key={r} aria-label={`React ${r}`} onClick={() => act('react', { emoji: r })}>{r}</button>)}
-    </div>
   );
 }

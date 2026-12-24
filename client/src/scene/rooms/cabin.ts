@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, planks, rug, FLAT } from '../kit.ts';
-import { against, air, ceiling, doorway, floorLamp, lights, picture, sofa, type BuildRoom, cushion, eachSeat, falling, floor, gradient, halo, lamp, mug, onTable, view } from './common.ts';
+import { against, air, ceiling, doorway, floorLamp, lights, picture, sofa, type BuildRoom, cushion, eachSeat, falling, floor, gradient, halo, lamp, onTable, view } from './common.ts';
+import { plates, pot } from '../table.ts';
 import { extras } from './extras.ts';
 
 /** Log walls, a stone fireplace, a dog asleep in front of it. */
@@ -62,7 +63,7 @@ export const cabin: BuildRoom = (g) => {
     k.at({ p: [1.5, 0.86, 0.5] }, () => { k.soft(0.5, 0.26, 0.24, 0.05, '#b5463b', { p: [0, 0.14, 0] }); k.cyl(0.085, 0.085, 0.02, '#2d2320', { p: [-0.12, 0.14, 0.125], r: [Math.PI / 2, 0, 0] }); k.box(0.16, 0.1, 0.02, '#f4ead2', { p: [0.12, 0.17, 0.12] }); }); k.plant([0.7, 0.86, 0.5], 0.6, '#e4d6bc', '#4b7a4c', 12, 0.8);
   });
   lights(g, k, [-6, 4.2, 5.8], [0, 4.3, 5.9], 0.5, 14); lights(g, k, [0, 4.3, 5.9], [6, 4.2, 5.8], 0.5, 14);
-  const cozy = air(g, 0.757, [0, 2, 3, 5, 6]);
+  const cozy = air(g, 0.757, [5]);
 
   // window with a snowy night outside
   view(g, 4.9, 2.1, [2.65, 1.98, -4.85], (c, w, h) => {
@@ -138,8 +139,7 @@ export const cabin: BuildRoom = (g) => {
   k.cyl(1.3, 1.26, 0.11, '#8f5f38', { p: [0, 0.7, 0] }, 48);
   k.cyl(0.2, 0.32, 0.62, '#5b3820', { p: [0, 0.34, 0] }, 12); k.cyl(0.62, 0.7, 0.08, '#5b3820', { p: [0, 0.05, 0] }, 20);
   panel(g, 2.56, 2.56, paint(512, 512, (c) => { c.fillStyle = '#b98550'; c.fillRect(0, 0, 512, 512); for (let r = 250; r > 4; r -= 6 + rnd() * 9) { c.strokeStyle = `rgba(96,56,26,${0.18 + rnd() * 0.24})`; c.lineWidth = 1 + rnd() * 2.5; c.beginPath(); for (let a = 0; a <= 6.3; a += 0.1) { const q = r + Math.sin(a * 3 + r * 0.02) * 4; c.lineTo(256 + Math.cos(a) * q, 256 + Math.sin(a) * q); } c.stroke(); } }), { p: [0, 0.757, 0], r: FLAT }, { round: true });
-  [[0, '#b5463b'], [2, '#e7dcc6'], [3, '#3d6a66'], [5, '#d99b4a'], [6, '#e7dcc6']].forEach(([s, c]) => onTable(k, s as number, 0.757, () => mug(k, c as string)));
-  onTable(k, 4, 0.757, () => { k.cyl(0.17, 0.13, 0.03, '#e7dcc6', { p: [0, 0.015, 0] }); for (let i = 0; i < 6; i++) k.cyl(0.05, 0.05, 0.02, '#a8703b', { p: [Math.sin(i) * 0.08, 0.04 + (i % 2) * 0.02, Math.cos(i) * 0.08], vary: 0.08 }, 10); });
+  plates(k, 'cabin', 0.757); onTable(k, 5, 0.757, () => pot(k, '#b5463b'));
 
   // the dog
   k.at({ p: [-4.15, 0, -2.35], r: [0, -0.25, 0], s: 1.45 }, () => {

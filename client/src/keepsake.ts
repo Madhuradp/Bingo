@@ -6,7 +6,7 @@ import { loadFace, loadPicture, type Print } from './photo.ts';
 
 export interface Keepsake {
   title: string; room: RoomId; place: string; rounds: string; date: string;
-  scores: { place: number; name: string; points: string; mascot: string }[];
+  scores: { place: number; name: string; points: string; mascot: string; wear: string }[];
 }
 type Bit = 'flake' | 'flower' | 'star' | 'petal' | 'leaf' | 'kite';
 /** Paper, ink and tape that suit each place, and the little things that lie scattered about. */
@@ -72,7 +72,7 @@ export async function keepsake(photos: Print[], { title, room, place, rounds, da
   const [page, stickers, stamps, , ...faces] = await Promise.all([
     loadPicture(`/album/${room}-page.webp`), loadPicture(`/album/${room}-stickers.webp`), loadPicture(`/album/${room}-stamps.webp`),
     Promise.all(['700 40px Kalam', '700 30px "Baloo 2"'].map((f) => document.fonts.load(f).catch(() => null))),
-    ...scores.map((s) => loadFace(s.mascot)),
+    ...scores.map((s) => loadFace(s.mascot, s.wear)),
   ]);
   let seed = 41 + photos.length * 97 + room.length; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const { spots, H } = arrange(photos.length, r), look = LOOKS[room], canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = canvas.getContext('2d')!;

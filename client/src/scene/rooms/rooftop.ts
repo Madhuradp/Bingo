@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rng, FLAT } from '../kit.ts';
 import { air, doorway, type BuildRoom, eachSeat, gradient, halo, lamp, lights, onTable } from './common.ts';
+import { plates } from '../table.ts';
 import { extras } from './extras.ts';
 import { clouds, dome } from './outdoors.ts';
 
@@ -70,11 +71,10 @@ export const rooftop: BuildRoom = (g) => {
   });
   k.cyl(1.3, 1.3, 0.07, '#7a4326', { p: [0, 0.68, 0] }, 48); k.ring(1.3, 0.03, '#d9a441', { p: [0, 0.68, 0], r: [Math.PI / 2, 0, 0] }); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.line([[Math.sin(a) * 0.8, 0, Math.cos(a) * 0.8], [Math.sin(a + 0.5) * 0.45, 0.34, Math.cos(a + 0.5) * 0.45], [Math.sin(a + 1.0) * 0.85, 0.66, Math.cos(a + 1.0) * 0.85]], 0.034, '#7a4326', 12); }
   panel(g, 2.52, 2.52, paint(1024, 1024, (c, w) => { c.fillStyle = '#d9a86a'; c.fillRect(0, 0, w, w); c.translate(w / 2, w / 2); for (let ring = 0; ring < 6; ring++) { const n = 8 + ring * 8, R = w * (0.06 + ring * 0.082); for (let i = 0; i < n; i++) { c.save(); c.rotate((i / n) * 6.283 + (ring % 2) * (3.1416 / n)); c.fillStyle = ring % 2 ? 'rgba(122,67,38,.42)' : 'rgba(164,96,50,.36)'; c.beginPath(); c.ellipse(0, -R, w * 0.017, w * 0.034, 0, 0, 7); c.fill(); c.restore(); } } for (let i = 0; i < 260; i++) { c.strokeStyle = `rgba(100,54,28,${rnd() * 0.09})`; const y = (rnd() - 0.5) * w; c.beginPath(); c.moveTo(-w / 2, y); c.lineTo(w / 2, y + 12); c.stroke(); } }), { p: [0, 0.7165, 0], r: FLAT }, { round: true });
-  for (const s of [0, 2, 3, 6]) onTable(k, s, 0.7165, () => { k.turned([[0, 0], [0.035, 0], [0.056, 0.09], [0.05, 0.09], [0.03, 0.012], [0, 0.012]], '#b8643f', {}, 14); k.cyl(0.05, 0.045, 0.012, '#b9793f', { p: [0, 0.074, 0] }, 12); });
-  onTable(k, 4, 0.7165, () => { k.cyl(0.21, 0.16, 0.03, '#d9a441', { p: [0, 0.015, 0] }); for (let i = 0; i < 9; i++) k.add(new THREE.TetrahedronGeometry(0.075), '#dba04a', { p: [Math.sin(i * 2.4) * 0.1, 0.065 + (i > 5 ? 0.06 : 0), Math.cos(i * 2.4) * 0.1], r: [i, i * 2, 0], vary: 0.08 }); k.cyl(0.045, 0.035, 0.04, '#58a55c', { p: [0.15, 0.05, 0.09] }, 12); });
+  plates(k, 'rooftop', 0.7165);
   onTable(k, 5, 0.7165, () => { for (let i = 0; i < 5; i++) k.ball(0.055, '#e8c08a', { p: [Math.sin(i * 1.257) * 0.075, 0.05 + (i === 4 ? 0.07 : 0), Math.cos(i * 1.257) * 0.075] }, 12); k.cyl(0.15, 0.12, 0.02, '#f6e2c0', { p: [0, 0.01, 0] }); });
   halo(g, '#ffd08a', 2.2, [0, 2.0, 7.0], 0.35);
-  const cozy = air(g, 0.7165, [0, 2, 3, 6], '#ffe0b0', 34);
+  const cozy = air(g, 0.7165, [], '#ffe0b0', 34);
   extras.rooftop(g, k);
   k.finish();
   return {

@@ -3,18 +3,21 @@ import { SEATS, type RoomId, type RoomView } from '../../shared/types.ts';
 import { points } from './bits.tsx';
 import { WallBar } from './Photos.tsx';
 import { act, local, onEvent, saved, toast } from './net.ts';
+import { useShouts } from './Treats.tsx';
 import { setCamera, usePrints } from './photo.ts';
 import { loadRoom } from './scene/rooms/index.ts';
 import type { SceneState, Stage, Tuning } from './scene/stage.ts';
 import { sound } from './sound.ts';
 import { setSimple } from './ui.ts';
 
+/** Who you are going to be, before you are in a room. */
+export interface Look { mascot: string; wear: string }
 /** Any time except in the middle of your own round. */
 export const isFree = (view: RoomView) => ['lobby', 'roundEnd', 'gameEnd'].includes(view.phase) || !view.order.includes(view.meId);
 
-function sceneState(view: RoomView | null, room: RoomId, preview: string, cheer: boolean): SceneState {
+function sceneState(view: RoomView | null, room: RoomId, preview: Look, cheer: boolean): SceneState {
   // Before joining, the mascot you're choosing is already sitting across the table.
-  if (!view) return { room, shot: 'wide', mySeat: null, meId: '', canVisit: false, people: [{ id: 'preview', seat: 4, mascot: preview, cards: 0, tapped: -1, cheer }], activeId: null, floor: null };
+  if (!view) return { room, shot: 'wide', mySeat: null, meId: '', canVisit: false, people: [{ id: 'preview', seat: 4, ...preview, cards: 0, tapped: -1, cheer }], activeId: null, floor: null };
   const me = view.players.find((p) => p.id === view.meId);
   const cardsOut = ['open', 'play', 'bingo', 'roundEnd'].includes(view.phase);
   const winners = view.result ? [view.result.winnerId] : view.final && view.final.roundsPlayed ? view.final.standings.filter((s) => s.place === 1).map((s) => s.playerId) : [];
@@ -22,7 +25,7 @@ function sceneState(view: RoomView | null, room: RoomId, preview: string, cheer:
     room, meId: view.meId, mySeat: me?.seat ?? 0, canVisit: isFree(view),
     shot: view.phase === 'pick' ? 'floor' : ['open', 'play', 'bingo'].includes(view.phase) ? 'seat' : 'wide',
     people: view.players.map((p) => ({
-      id: p.id, seat: p.seat, mascot: p.mascot, cards: cardsOut ? p.cardCount : 0,
+      id: p.id, seat: p.seat, mascot: p.mascot, wear: p.wear, cards: cardsOut ? p.cardCount : 0,
       tapped: view.claim?.tapped.indexOf(p.id) ?? -1, cheer: winners.includes(p.id),
     })),
     activeId: view.turn?.playerId ?? null,
@@ -34,12 +37,12 @@ function sceneState(view: RoomView | null, room: RoomId, preview: string, cheer:
 const tuned = (): Partial<Tuning> => { try { const t = JSON.parse(saved.get(local, 'tuning') || '{}'); return Date.now() - t.at < 7 * 864e5 ? t : {}; } catch { return {}; } };
 
 /** The 3D room behind everything, with name tags that follow people around. */
-export function RoomScene({ view, room, preview }: { view: RoomView | null; room: RoomId; preview: string }) {
+export function RoomScene({ view, room, preview }: { view: RoomView | null; room: RoomId; preview: Look }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const [shown, setShown] = useState(false);            // the first place has been drawn
   const [here, setHere] = useState<RoomId | null>(null); // the newest place that has been fetched
-  const [shouts, setShouts] = useState<{ key: number; id: string; text: string }[]>([]);
+  const shout = useShouts(room);
   const [grabbed, setGrabbed] = useState<number[]>([]);
   const [looking, setLooking] = useState(false);
   const [visiting, setVisiting] = useState<number | null | false>(false);
@@ -70,7 +73,9 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
       stage.resize(w, h);
       const free = document.querySelector('.window')?.getBoundingClientRect();
       if (visiting !== false) return stage.frameIn({ x: 0, y: 56, w, h: h - 56 - 96 });
-      if (free) setCorner({ top: Math.max(8, free.top + scrollY + 8), right: w - free.right + 10 });
+      // On a phone the names of those across the table are at the top, so while playing the button goes to the bottom.
+      const low = w < 860 && !!document.querySelector('.table');
+      if (free) setCorner({ top: low ? free.bottom + scrollY - 48 : Math.max(8, free.top + scrollY + 8), right: w - free.right + 10 });
       stage.frameIn(free && free.height > 40 ? { x: free.left + 8, y: free.top + scrollY + 6, w: free.width - 16, h: free.height - 12 } : { x: 0, y: 0, w, h });
     };
     fit();
@@ -94,15 +99,10 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
   useEffect(() => { if (here === room) stage?.hang(prints); }, [stage, here, prints, room]);
   useEffect(() => { if (view?.phase === 'bingo') stage?.thump(); }, [stage, view?.phase]);
 
-  useEffect(() => {
-    let key = 0;
-    return onEvent((e) => {
-      if (e.type === 'passed') return stage?.pass(e.from, e.to);
-      const k = ++key;
-      setShouts((s) => [...s.filter((x) => x.id !== e.playerId), { key: k, id: e.playerId, text: e.type === 'reaction' ? e.emoji : '−50' }]);
-      setTimeout(() => setShouts((s) => s.filter((x) => x.key !== k)), 1900);
-    });
-  }, [stage]);
+  useEffect(() => onEvent((e) => {
+    if (e.type === 'passed') stage?.pass(e.from, e.to);
+    if (e.type === 'treat') stage?.treat(e.playerId, e.kind);
+  }), [stage]);
 
   // While looking around, the arrow keys turn my head too.
   useEffect(() => {
@@ -126,21 +126,18 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
     <div className="scene">
       {!shown && <img className="still" src={`/rooms/${room}.webp`} alt="" />}
       <canvas ref={canvas} aria-hidden="true" className={shown ? 'on' : ''} />
-      {stage && shown && view && view.players.map((p) => {
-        const shout = shouts.find((s) => s.id === p.id);
-        return (
-          <div key={p.id} className={`nametag${view.turn?.playerId === p.id ? ' active' : ''}`} ref={(el) => stage.anchor('p:' + p.id, el)}>
-            {shout && <span key={shout.key} className="shout">{shout.text}</span>}
-            {!pick && <span className="slip">
-              {p.id === view.meId ? 'You' : p.name}
-              {scored && <small>{points(p.score)}</small>}
-              {!p.connected && <small>away</small>}
-              {!scored && p.id === view.hostId && <small>host</small>}
-              {view.claim?.tapped.includes(p.id) && <em aria-label="hand down">✋</em>}
-            </span>}
-          </div>
-        );
-      })}
+      {stage && shown && view && view.players.map((p) => (
+        <div key={p.id} className={`nametag${view.turn?.playerId === p.id ? ' active' : ''}`} ref={(el) => stage.anchor('p:' + p.id, el)}>
+          {shout(p.id)}
+          {!pick && <span className="slip">
+            {p.id === view.meId ? 'You' : p.name}
+            {scored && <small>{points(p.score)}</small>}
+            {!p.connected && <small>away</small>}
+            {!scored && p.id === view.hostId && <small>host</small>}
+            {view.claim?.tapped.includes(p.id) && <em aria-label="hand down">✋</em>}
+          </span>}
+        </div>
+      ))}
       {stage && shown && view && canMove && !pick && Array.from({ length: SEATS }, (_, i) => !view.players.some((p) => p.seat === i) && (
         <button key={'s' + i} className="sit" ref={(el) => stage.anchor('s:' + i, el)} onClick={() => act('sit', { seat: i })}>Sit here</button>
       ))}

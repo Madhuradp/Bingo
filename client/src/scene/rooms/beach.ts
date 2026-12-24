@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rng, FLAT } from '../kit.ts';
 import { air, type BuildRoom, eachSeat, gradient, halo, lamp, lights, onTable } from './common.ts';
+import { plates } from '../table.ts';
 import { extras } from './extras.ts';
 import { clouds, dome, foliage, greenLeaves, ground, hills, water } from './outdoors.ts';
 
@@ -62,9 +63,8 @@ export const beach: BuildRoom = (g) => {
   });
   k.cyl(1.3, 1.27, 0.09, '#a88560', { p: [0, 0.52, 0] }, 44); for (let i = 0; i < 5; i++) { const a = i * 1.257; k.limb([[Math.sin(a) * 0.95, 0, Math.cos(a) * 0.95], [Math.sin(a + 0.2) * 0.6, 0.26, Math.cos(a + 0.2) * 0.6], [Math.sin(a) * 0.7, 0.5, Math.cos(a) * 0.7]], 0.075, 0.055, '#94775a', 8); }
   panel(g, 2.54, 2.54, paint(512, 512, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = ['#cdab82', '#c19d72', '#d6b68e'][i % 3]; c.fillRect(0, i * 64, 512, 64); for (let j = 0; j < 7; j++) { c.strokeStyle = `rgba(100,70,44,${0.1 + rnd() * 0.18})`; c.lineWidth = 1 + rnd() * 2; const y = i * 64 + rnd() * 64; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(170, y + 8, 340, y - 8, 512, y + 3); c.stroke(); } c.fillStyle = 'rgba(70,46,28,.55)'; c.fillRect(0, i * 64, 512, 2.5); } }), { p: [0, 0.5665, 0], r: FLAT }, { round: true });
-  for (const s of [0, 3, 6]) onTable(k, s, 0.566, () => { k.ball(0.1, '#7fa85a', { p: [0, 0.085, 0], s: [1, 0.92, 1] }, 16); k.cyl(0.055, 0.055, 0.02, '#fdf6e6', { p: [0, 0.172, 0] }, 14); k.cyl(0.007, 0.007, 0.2, '#e8684a', { p: [0.02, 0.24, 0], r: [0, 0, -0.25] }, 5); k.add(new THREE.ConeGeometry(0.075, 0.03, 10), '#f0b648', { p: [-0.05, 0.27, 0], r: [0, 0, 0.3] }); });
+  plates(k, 'beach', 0.566);
   onTable(k, 1, 0.566, () => { k.cyl(0.075, 0.075, 0.015, '#3a3230', { p: [0, 0.01, 0] }, 14); for (let i = 0; i < 4; i++) k.cyl(0.006, 0.006, 0.2, '#3a3230', { p: [Math.sin(i * 1.571) * 0.065, 0.11, Math.cos(i * 1.571) * 0.065] }, 5); k.cyl(0.035, 0.035, 0.1, '#fdf3dc', { p: [0, 0.07, 0] }, 12); k.glow(new THREE.ConeGeometry(0.017, 0.055, 6), '#ffd27a', { p: [0, 0.15, 0] }); k.cyl(0.03, 0.08, 0.05, '#3a3230', { p: [0, 0.235, 0] }, 14); });
-  onTable(k, 4, 0.566, () => { k.soft(0.44, 0.02, 0.22, 0.008, '#8d6239', { p: [0, 0.01, 0] }); for (let i = 0; i < 4; i++) { k.cyl(0.03, 0.022, 0.2, '#f2c84a', { p: [-0.15 + i * 0.1, 0.05, 0], r: [Math.PI / 2, 0, 0] }, 10); k.leaf(0.14, 0.05, '#8fae5a', { p: [-0.15 + i * 0.1, 0.045, 0.09] }); } });
   const p1 = halo(g, '#ffce85', 0.7, [-Math.sin(1.178) * 1.12, 0.72, Math.cos(1.178) * 1.12], 0.5);
   const cozy = air(g, 0.57, [], '#ffcf8a', 26);
   extras.beach(g, k);

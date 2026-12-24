@@ -1,11 +1,21 @@
 import * as THREE from 'three';
+import type { Treat } from '../../../shared/types.ts';
 import { Kit, type Stuff } from './kit.ts';
-import { HeadKit, design } from './mascots.ts';
+import { dress } from './festive.ts';
+import { HEAD, HeadKit, design } from './mascots.ts';
+import { puff } from './rooms/common.ts';
+import { beside, type Drink, type Snack } from './table.ts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 /** Height of the hips when standing. Short legs. */
 const STAND = 0.37;
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+/** Seconds for one sip or one bite. The server lets nobody have the next one sooner. */
+const TREAT = 1.95;
+/** How much taller something festive makes them. */
+export const extra = (wear: string) => (wear && wear !== 'marigold' ? 0.18 : 0);
+/** From here to there and back: 0 before `from`, 1 between, 0 again after `to`. */
+const there = (t: number, from: number, to: number, ease: number) => smooth((t - from) / ease) * (1 - smooth((t - to) / ease));
 
 /** One stretchy arm: a sleeve from shoulder to wherever the hand is. */
 class Arm {
@@ -37,6 +47,8 @@ export interface Pose {
   seatHeight: number; tableHeight: number; floor: boolean;
   /** Distance from this chair to the middle of the table. */
   reach: number;
+  /** What this place has to drink and eat. Not needed for a photo. */
+  served?: { drink: Drink; snack: Snack };
 }
 
 export class Person {
@@ -44,6 +56,9 @@ export class Person {
   private body = new THREE.Group();
   private head: THREE.Group;
   private eyes: THREE.Group; private happy: THREE.Group;
+  private hat = new THREE.Group(); private hatAt = new THREE.Vector3(); private donning = 0;
+  private cup: THREE.Group | null = null; private bit: THREE.Group | null = null; private steam: THREE.Sprite[] = [];
+  private treat: { kind: Treat; t: number } | null = null;
   private blink = 1 + Math.random() * 4;
   private sitting = new THREE.Group();
   private walking = new THREE.Group();
@@ -59,7 +74,7 @@ export class Person {
   private nod = Math.random() * 9;
   gone = false;
 
-  constructor(readonly id: string, public seat: number, readonly mascot: string, private spot: THREE.Vector3, private pose: Pose, from: THREE.Vector3[] | null) {
+  constructor(readonly id: string, public seat: number, readonly mascot: string, readonly wear: string, private spot: THREE.Vector3, private pose: Pose, from: THREE.Vector3[] | null) {
     const d = design(mascot), wide = d.wide ?? 1, body = { of: d.stuff };
     const k = new Kit(this.body, 5, false);
     // a soft pear shape, with round shoulders
@@ -68,8 +83,13 @@ export class Person {
     k.at({ s: [1.07 * wide, 1, 1.07 * wide] }, () => d.body?.(k)); // what they wear fits their size
     k.finish();
     this.head = new THREE.Group();
-    const h = new HeadKit(this.head);
+    const h = new HeadKit(this.head, wear);
     h.draw(d.head);
+    if (wear) {
+      const on = new Kit(this.hat, 5, false); let at: [number, number, number] = [0, 0, 0];
+      on.at({ s: HEAD }, () => { at = dress(on, wear, mascot, h); });
+      on.finish(); this.hatAt.set(...at).multiplyScalar(HEAD); this.hat.position.copy(this.hatAt); this.head.add(this.hat);
+    }
     this.eyes = h.eyes; this.happy = h.happy;
     this.head.position.y = 0.752;
     this.body.add(this.head);
@@ -90,6 +110,11 @@ export class Person {
     this.left = new Arm(this.root, new THREE.Vector3(0.17 * wide, 0.405, 0.01), d.sleeve ?? d.top, d.paw, d.stuff);
     this.right = new Arm(this.root, new THREE.Vector3(-0.17 * wide, 0.405, 0.01), d.sleeve ?? d.top, d.paw, d.stuff);
     this.root.add(this.body, this.sitting, this.walking);
+    if (pose.served) {
+      const { drink, snack } = pose.served, made = (draw: (k: Kit) => void) => { const g = new THREE.Group(), k = new Kit(g, 5, false); draw(k); k.finish(); g.visible = false; this.root.add(g); return g; };
+      this.cup = made((k) => drink.draw(k, seat)); this.bit = made(snack.piece);
+      if (drink.hot) for (let i = 0; i < 2; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), transparent: true, depthWrite: false, opacity: 0 })); this.steam.push(s); this.root.add(s); }
+    }
     this.root.traverse((o) => { o.receiveShadow = false; }); // small round shapes shade themselves badly
 
     if (from) this.route([...from, spot]);
@@ -122,7 +147,8 @@ export class Person {
     this.root.rotation.y += turn * follow;
   }
 
-  headTop(out: THREE.Vector3) { return out.copy(this.root.position).setY(this.root.position.y + 1.16); }
+  /** Just above the head, and above whatever is on it. */
+  headTop(out: THREE.Vector3) { return out.copy(this.root.position).setY(this.root.position.y + 1.16 + extra(this.wear)); }
   showLegs() { this.sitting.visible = this.seated > 0.3; this.walking.visible = this.seated <= 0.3; }
 
   /** Hold still for a group photo: standing here, turned to the camera, in one of a few poses. */
@@ -140,10 +166,39 @@ export class Person {
     this.beam(pose === 0);
   }
 
+  /** Whatever they just put on drops onto their head. */
+  dressed() { if (this.wear) this.donning = 1; }
+
+  /** A sip or a bite. Anything that matters in the game ends it at once. */
+  have(kind: Treat) { if (this.cup && this.settled && !this.tapped) this.treat = { kind, t: 0 }; }
+  /** Where the mouth is, with the head as it is held now. */
+  private mouth(forward: number) { const a = this.head.rotation.x, y = -0.107; return new THREE.Vector3(0, 0.752 + y * Math.cos(a) - forward * Math.sin(a), y * Math.sin(a) + forward * Math.cos(a)); }
+  /** Moves the arms and what they hold. Returns how far the head tips back: far for a sip, a little for a good bite. */
+  private enjoy(dt: number, table: number): number {
+    const treat = this.treat!, t = (treat.t += dt), { drink } = this.pose.served!;
+    if (t >= TREAT) { this.treat = null; return 0; }
+    if (treat.kind === 'sip') {
+      const up = there(t, 0.22, 1.42, 0.42), tip = there(t, 0.64, 1.3, 0.24), a = drink.tilt * tip, [ly, lz] = drink.lip, m = this.mouth(0.35), cup = this.cup!;
+      cup.position.set(0, table, 0.7).lerp(m.sub(new THREE.Vector3(0, ly * Math.cos(a) + lz * Math.sin(a), lz * Math.cos(a) - ly * Math.sin(a))), up);
+      cup.rotation.x = -a;
+      const grip = new THREE.Vector3(0, Math.max(0.05, Math.min(0.1, ly * 0.45)), 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), -a).add(cup.position), hold = there(t, 0, 1.72, 0.2);
+      for (const [arm, s] of [[this.left, 1], [this.right, -1]] as const) arm.want.lerp(grip.clone().setX(s * (drink.wide + 0.05)), hold);
+      return tip * 0.3;
+    }
+    const [x, , z] = beside(this.seat), side = Math.sign(x), up = there(t, 0.36, 1.62, 0.36), arm = side > 0 ? this.left : this.right, bites = Math.max(0, Math.min(3, Math.floor((t - 0.62) / 0.33)));
+    const chew = there(t, 0.72, 1.7, 0.1), piece = new THREE.Vector3(x, table + 0.085, z).lerp(this.mouth(0.4), up);
+    piece.z += chew * Math.abs(Math.sin(((t - 0.62) / 0.33) * Math.PI)) * 0.05;
+    this.bit!.visible = t > 0.34 && bites < 3; this.bit!.position.copy(piece); this.bit!.scale.setScalar([1.3, 1, 0.66, 0.01][bites]); this.bit!.rotation.set(0, side * 0.25, 0);
+    arm.want.lerp(piece.clone().add(new THREE.Vector3(side * 0.075, -0.06, 0.005)), there(t, 0, 1.72, 0.22));
+    this.head.scale.y = 1 + chew * Math.sin(t * 24) * 0.022;
+    return there(t, 1.0, 1.75, 0.12) * 0.1;
+  }
+
   /** Returns true while something is moving. */
   update(t: number, dt: number, calm: boolean): boolean {
     const k = 1 - Math.exp(-dt * 9);
-    let busy = false;
+    let busy = false, back = 0;
+    this.head.scale.y = 1; if (this.bit) this.bit.visible = false;
     if (this.path.length) {
       busy = true;
       this.walked += dt * 3.7;
@@ -165,7 +220,8 @@ export class Person {
         this.root.position.copy(this.spot).setY(STAND + (this.pose.seatHeight - STAND) * s + Math.sin(s * Math.PI) * 0.12);
       }
       this.face(new THREE.Vector3(), k);
-      const onTable = this.pose.tableHeight - this.pose.seatHeight + 0.045;
+      const table = this.pose.tableHeight - this.pose.seatHeight, onTable = table + 0.045;
+      if (this.tapped || this.pushed > 0 || !this.settled) this.treat = null;
       this.pushed = Math.max(0, this.pushed - dt * 2.6);
       const push = Math.sin(this.pushed * Math.PI);
       const edge = this.pose.reach - 1.2;
@@ -180,10 +236,27 @@ export class Person {
         this.left.want.set(0.19 + push * 0.42, onTable, edge + push * 0.18);
         this.right.want.set(-0.19, onTable, edge);
       }
+      if (this.treat) { busy = true; back = this.enjoy(dt, table); }
+      if (this.cup) {
+        if (this.treat?.kind !== 'sip') { this.cup.position.lerp(new THREE.Vector3(0, table, 0.7), this.cup.visible ? k : 1); this.cup.rotation.x *= 1 - k; }
+        this.cup.visible = this.settled;
+      }
     }
+    if (this.cup && !this.settled) this.cup.visible = false;
+    this.steam.forEach((s, i) => {
+      const f = (t * 0.28 + i / 2 + this.nod) % 1, c = this.cup!;
+      s.visible = c.visible && this.treat?.kind !== 'sip'; if (!s.visible) return;
+      s.position.set(Math.sin(f * 5 + i * 3) * 0.03, c.position.y + 0.13 + f * 0.34, c.position.z); s.scale.setScalar(0.06 + f * 0.15); s.material.opacity = Math.sin(f * Math.PI) * 0.3;
+    });
+    if (this.donning > 0) { // falls, squashes a little, settles
+      busy = true; this.donning = Math.max(0, this.donning - dt * 1.7);
+      const f = 1 - this.donning, drop = smooth(f / 0.45), wob = Math.exp(-Math.max(0, f - 0.42) * 9) * Math.sin(Math.max(0, f - 0.42) * 26) * 0.22;
+      this.hat.position.copy(this.hatAt).y += (1 - drop) * 0.5; this.hat.scale.set(1 + wob * 0.5, Math.max(0.2, 1 - wob), 1 + wob * 0.5); this.hat.rotation.z = (1 - drop) * 0.5;
+    }
+    const cheer = this.cheering && !this.treat; // even a winner sits still to drink
     const lean = this.tapped ? 0.42 : this.active ? 0.13 : 0.02;
     this.body.rotation.x += (lean + this.pushed * 0.1 - this.body.rotation.x) * k;
-    this.body.position.y = calm ? 0 : Math.sin(t * 1.7 + this.nod) * 0.008 + (this.cheering ? Math.abs(Math.sin(t * 9)) * 0.06 : 0);
+    this.body.position.y = calm ? 0 : Math.sin(t * 1.7 + this.nod) * 0.008 + (cheer ? Math.abs(Math.sin(t * 9)) * 0.06 : 0);
     let yaw = 0, pitch = 0.12;
     if (this.lookAt && this.settled) {
       const d = this.lookAt.clone().sub(this.root.position);
@@ -191,18 +264,19 @@ export class Person {
       yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(yaw), Math.cos(yaw)))); pitch = 0;
     }
     if (!calm) yaw += Math.sin(t * 0.6 + this.nod * 3) * 0.12;
+    if (this.treat) { yaw = 0; pitch = 0.05 - back; } // eyes on the cup
     // a curious tilt of the head, and a blink every few seconds
-    const tilt = calm ? 0 : Math.sin(t * 0.43 + this.nod * 5) * 0.07 + (this.cheering ? Math.sin(t * 9) * 0.1 : 0);
+    const tilt = calm ? 0 : Math.sin(t * 0.43 + this.nod * 5) * 0.07 + (cheer ? Math.sin(t * 9) * 0.1 : 0);
     this.head.rotation.z += (tilt - this.head.rotation.z) * k * 0.6;
-    this.beam(this.cheering && this.settled);
+    this.beam((cheer && this.settled) || back > 0.06);
     if (!calm && (this.blink -= dt) < 0) this.blink = Math.random() < 0.2 ? 0.3 : 2 + Math.random() * 4;
     this.eyes.scale.y = this.blink < 0.15 ? 1 - Math.sin((this.blink / 0.15) * Math.PI) * 0.92 : 1;
     this.head.rotation.y += (yaw - this.head.rotation.y) * k * 0.6;
     this.head.rotation.x += (pitch - this.body.rotation.x * 0.7 - this.head.rotation.x) * k * 0.6;
-    const quick = 1 - Math.exp(-dt * (this.tapped ? 22 : 10));
+    const quick = 1 - Math.exp(-dt * (this.treat ? 30 : this.tapped ? 22 : 10));
     this.left.update(quick); this.right.update(quick);
     return busy || this.pushed > 0 || this.cheering || this.right.hand.distanceToSquared(this.right.want) > 0.0004;
   }
 
-  dispose() { this.root.removeFromParent(); this.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); }
+  dispose() { this.root.removeFromParent(); this.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } else if (o instanceof THREE.Sprite) o.material.dispose(); }); }
 }

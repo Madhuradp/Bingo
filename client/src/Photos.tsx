@@ -86,7 +86,7 @@ export function GamePicture({ view, final, title }: { view: RoomView; final: Fin
     const place = ROOMS.find((r) => r.id === view.settings.room)?.name, date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     void import('./keepsake.ts').then(({ keepsake }) => keepsake(prints, {
       title, room: view.settings.room, place: place ?? '', date, rounds: `${final.roundsPlayed} ${final.roundsPlayed === 1 ? 'round' : 'rounds'}`,
-      scores: final.standings.map((s) => ({ place: s.place, name: s.name, points: `${points(s.score)} points`, mascot: view.players.find((p) => p.id === s.playerId)?.mascot ?? 'ghost' })),
+      scores: final.standings.map((s) => { const p = view.players.find((x) => x.id === s.playerId); return { place: s.place, name: s.name, points: `${points(s.score)} points`, mascot: p?.mascot ?? 'ghost', wear: p?.wear ?? '' }; }),
     })).then((blob) => { if (blob && !off) { url = URL.createObjectURL(blob); setMade({ blob, url }); } });
     return () => { off = true; if (url) URL.revokeObjectURL(url); setMade(null); };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- scores no longer change once the game is over

@@ -34,6 +34,8 @@ export interface Settings {
   mode: Mode;
   deckId: string;
   deckIds: string[];
+  /** After each round the game picks categories nobody has had yet. The host can still choose others. */
+  freshDecks: boolean;
   cardsEach: number;
   turnSeconds: number;
   /** Time to look at your chits before the first pass. */
@@ -64,6 +66,8 @@ export interface PlayerView {
   seat: number;
   /** Who they look like: an id from shared/mascots.ts, or bot0 to bot7. */
   mascot: string;
+  /** Something festive on their head: an id from shared/festive.ts, or nothing. */
+  wear: string;
   /** Points gained or lost in the last finished round. */
   gained: number | null;
   inRound: boolean;
@@ -97,7 +101,7 @@ export interface Photo {
   round: number;
   winner: string;
   setName: string;
-  people: { name: string; mascot: string; won: boolean }[];
+  people: { name: string; mascot: string; wear: string; won: boolean }[];
 }
 
 export interface FinalResult {
@@ -140,6 +144,7 @@ export type Ack<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export type RoomEvent =
   | { type: 'passed'; from: string; to: string }
   | { type: 'reaction'; playerId: string; emoji: string }
+  | { type: 'treat'; playerId: string; kind: Treat }
   | { type: 'falseTap'; playerId: string };
 
 export const LIMITS = {
@@ -147,5 +152,15 @@ export const LIMITS = {
   minCards: 3, maxCards: 6,
   minWords: 3, maxWords: 40, maxWordLength: 24, maxCustomDecks: 20,
 };
+
+// ---- points ----
+
+/** Calling bingo is worth this much for every player in the round, so 1000 with five. */
+export const BINGO_POINTS = 200;
+/** What the others get for their tap, quickest first. Everyone after that gets the last of these. */
+export const TAP_POINTS = [200, 150, 100, 50];
 export const FALSE_TAP_PENALTY = 50;
+
+/** Something to do while the chits are with the others. It changes nothing in the game. */
+export type Treat = 'sip' | 'bite';
 export const REACTIONS = ['😂', '😱', '😤', '👏', '🙈', '🔥'];

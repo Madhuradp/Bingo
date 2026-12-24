@@ -2,13 +2,16 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ROOMS, type RoomId } from '../../shared/types.ts';
 import { AppleInstall, HowToPlay } from './bits.tsx';
 import { Face } from './Board.tsx';
+import { Wardrobe } from './Festive.tsx';
 import { MascotPicker, mascotName } from './MascotPicker.tsx';
+import type { Look } from './RoomScene.tsx';
 import { ask, codeInUrl, enter, local, saved, savedToken, useStore } from './net.ts';
 import { install, isApple, useUi } from './ui.ts';
 
 interface Peek { host: string; count: number; seat: string | null; room: RoomId; taken: string[] }
 
-export function Home({ room: scene, onRoom, mascot, onMascot }: { room: RoomId; onRoom: (r: RoomId) => void; mascot: string; onMascot: (id: string) => void }) {
+export function Home({ room: scene, onRoom, look, onMascot, onWear }: { room: RoomId; onRoom: (r: RoomId) => void; look: Look; onMascot: (id: string) => void; onWear: (id: string) => void }) {
+  const { mascot, wear } = look;
   const { online, notice } = useStore();
   const [name, setName] = useState(() => saved.get(local, 'name'));
   const [invited, setInvited] = useState(codeInUrl);
@@ -34,8 +37,8 @@ export function Home({ room: scene, onRoom, mascot, onMascot }: { room: RoomId; 
   async function go(how: 'create' | 'join' | 'rejoin', data: object) {
     if (how !== 'rejoin' && !name.trim()) return setError('Type your name first.');
     setBusy(true); setError('');
-    saved.set(local, 'name', name.trim());
-    setError(await enter(how, { name, mascot, ...data }));
+    saved.set(local, 'name', name.trim()); saved.set(local, 'mascot', mascot);
+    setError(await enter(how, { name, mascot, wear, ...data }));
     setBusy(false);
   }
   const submit = (e: FormEvent) => {
@@ -64,7 +67,8 @@ export function Home({ room: scene, onRoom, mascot, onMascot }: { room: RoomId; 
         </label>
         <fieldset>
           <legend>Your mascot</legend>
-          <p className="chosen"><Face id={mascot} size={72} /><b>{mascotName(mascot)}</b>{room?.taken?.includes(mascot) && <small>Someone in the room is already this one. Pick another, or you’ll get one that’s free.</small>}</p>
+          <p className="chosen"><Face id={mascot} wear={wear} size={72} /><b>{mascotName(mascot)}</b>{room?.taken?.includes(mascot) && <small>Someone in the room is already this one. Pick another, or you’ll get one that’s free.</small>}</p>
+          <Wardrobe value={wear} onWear={onWear} />
           <MascotPicker value={mascot} taken={room?.taken ?? []} onPick={onMascot} />
         </fieldset>
         {!online && waited >= 3 && !lost && <p className="waking" role="status"><i />Waking the game up. It sleeps when nobody is playing and needs about a minute. You can get ready meanwhile.</p>}

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, planks, FLAT } from '../kit.ts';
 import { against, air, ceiling, picture, type BuildRoom, cat, cushion, eachSeat, falling, floor, gradient, halo, lamp, onTable, view } from './common.ts';
+import { plates, pot } from '../table.ts';
 import { extras } from './extras.ts';
 
 /** A covered Mumbai balcony at dusk, with rain coming down past the railing. */
@@ -62,7 +63,7 @@ export const balcony: BuildRoom = (g) => {
     k.line([[-0.2, 2.35, 0.45], [1.4, 2.22, 0.45], [3.2, 2.35, 0.45]], 0.009, '#e8e0cc', 16); ([[0.3, 0.62, 0.8, '#e8e1f2'], [1.05, 0.5, 0.95, '#d9713f'], [1.75, 0.62, 0.7, '#efe3cb'], [2.5, 0.55, 0.9, '#8c3f55']] as const).forEach(([x, w, h, c]) => { k.soft(w, h, 0.03, 0.012, c, { p: [x, 2.24 - h / 2, 0.45], r: [0.03, 0, (x - 1.4) * -0.04] }); for (const s of [-1, 1]) k.box(0.022, 0.08, 0.03, '#c9893f', { p: [x + s * w * 0.35, 2.26, 0.45] }); });
     k.turned([[0, 0], [0.16, 0], [0.3, 0.24], [0.22, 0.46], [0.13, 0.52], [0.17, 0.58], [0, 0.55]], '#b8573a', { p: [0.4, 0, 0.6] }); k.soft(0.95, 0.42, 0.4, 0.03, '#7a4c2b', { p: [2.3, 0.21, 0.45] }); for (const [x, c] of [[2.05, '#c43a31'], [2.3, '#3f5d7f'], [2.55, '#e3b04a']] as const) { k.soft(0.1, 0.07, 0.25, 0.03, c, { p: [x - 0.055, 0.46, 0.45] }); k.soft(0.1, 0.07, 0.25, 0.03, c, { p: [x + 0.055, 0.46, 0.45] }); }
   });
-  const cozy = air(g, 0.707, [0, 1, 3, 5, 6], '#ffe9c4', 20);
+  const cozy = air(g, 0.707, [5], '#ffe9c4', 20);
   // house walls: teal with shutters
   for (const s of [-1, 1]) {
     k.box(0.2, 5, 10.8, '#5aa3a0', { p: [s * 6.4, 2.5, 1.2] }); k.box(0.24, 0.9, 10.8, '#3c7a7a', { p: [s * 6.38, 0.45, 1.2] });
@@ -104,8 +105,7 @@ export const balcony: BuildRoom = (g) => {
   k.cyl(0.5, 0.72, 0.62, '#b88a4e', { p: [0, 0.33, 0] }, 24); for (const y of [0.05, 0.35, 0.62]) k.ring(0.74 - y * 0.34, 0.028, '#8d6431', { p: [0, y, 0], r: [Math.PI / 2, 0, 0] });
   k.cyl(1.3, 1.3, 0.05, '#7a4c2b', { p: [0, 0.68, 0] }, 48); k.ring(1.3, 0.036, '#b88a4e', { p: [0, 0.68, 0], r: [Math.PI / 2, 0, 0] });
   panel(g, 2.54, 2.54, paint(512, 512, (c) => { c.fillStyle = '#d2a968'; c.fillRect(0, 0, 512, 512); c.lineWidth = 3; for (let i = -512; i < 1024; i += 13) { c.strokeStyle = 'rgba(122,80,34,.42)'; c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 512, 512); c.stroke(); c.strokeStyle = 'rgba(255,226,170,.35)'; c.beginPath(); c.moveTo(i, 512); c.lineTo(i + 512, 0); c.stroke(); } }), { p: [0, 0.7065, 0], r: FLAT }, { round: true });
-  for (const s of [0, 1, 3, 5, 6]) onTable(k, s, 0.707, () => { k.turned([[0, 0], [0.042, 0], [0.036, 0.05], [0.05, 0.11], [0.044, 0.11], [0.03, 0.05], [0, 0.012]], '#d5e4df', {}, 14); k.cyl(0.042, 0.034, 0.075, '#b06f38', { p: [0, 0.052, 0] }, 12); });
-  onTable(k, 4, 0.707, () => { k.cyl(0.2, 0.16, 0.03, '#efe3cb', { p: [0, 0.015, 0] }); for (let i = 0; i < 9; i++) k.ball(0.055, '#c98535', { p: [Math.sin(i * 2.4) * 0.1, 0.06 + (i > 5 ? 0.05 : 0), Math.cos(i * 2.4) * 0.1], s: [1.1, 0.75, 0.9], vary: 0.12 }, 6); k.cyl(0.045, 0.035, 0.035, '#4c7a37', { p: [0.13, 0.05, 0.1] }, 12); });
+  plates(k, 'balcony', 0.707); onTable(k, 5, 0.707, () => pot(k, '#c9ced2', '#3a2418'));
   extras.balcony(g, k);
   k.finish();
   return {

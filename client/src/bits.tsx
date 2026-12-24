@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BINGO_POINTS, FALSE_TAP_PENALTY, TAP_POINTS } from '../../shared/types.ts';
 
 /** Steady pseudo-random number for a position, so chits don't jump about between updates. */
 export const wobble = (seed: string | number, range: number) => {
@@ -42,7 +43,8 @@ export function Countdown({ msLeft, totalMs }: { msLeft: number; totalMs: number
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
+  // The browser scrolls to the first button, which may be at the very end. Start at the top.
+  useEffect(() => { ref.current!.showModal(); ref.current!.scrollTop = 0; }, []);
   return (
     <dialog ref={ref} onClose={onClose} className="page" aria-label={title}>
       <h2>{title}</h2>
@@ -62,7 +64,10 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         <li>Got a set? Hit Bingo. The game won’t tell you, so watch your chits.</li>
         <li>Everyone else taps as fast as they can. The quicker you are, the more points you get. Not tapping gets you nothing.</li>
       </ol>
-      <p>Hitting Bingo without a set costs 50 points. If someone has to step away, the host can press Pause at the top.</p>
+      <h3>Points</h3>
+      <p>Bingo is worth {BINGO_POINTS} points for every player at the table, so {BINGO_POINTS * 5} with five. After that the quickest tap gets {TAP_POINTS[0]}, then {TAP_POINTS[1]} and {TAP_POINTS[2]}, and {TAP_POINTS[3]} for everyone else in time. Hitting Bingo without a set costs {FALSE_TAP_PENALTY}.</p>
+      <h3>While you wait</h3>
+      <p>Sip your drink or have a snack with the two buttons beside the emojis. It changes nothing in the game. If someone has to step away, the host can press Pause at the top.</p>
       <button className="main" onClick={onClose}>Got it</button>
     </Dialog>
   );

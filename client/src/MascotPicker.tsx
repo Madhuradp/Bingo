@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { MASCOTS, MASCOT_GROUPS } from '../../shared/mascots.ts';
+import type { RoomView } from '../../shared/types.ts';
 import { Face } from './Board.tsx';
+import { Wardrobe, wear } from './Festive.tsx';
 import { Dialog } from './bits.tsx';
 import { act, local, saved } from './net.ts';
 
@@ -33,14 +35,21 @@ function Group({ name, value, taken, onPick }: { name: string; value: string; ta
   );
 }
 
-/** Changing who you are once you're in the room. */
-export function MascotDialog({ mine, taken, onClose }: { mine: string; taken: string[]; onClose: () => void }) {
+/** Changing who you are, or what is on your head, once you're in the room. */
+export function MascotDialog({ view, onClose }: { view: RoomView; onClose: () => void }) {
+  const me = view.players.find((p) => p.id === view.meId), free = ['lobby', 'roundEnd', 'gameEnd'].includes(view.phase);
   const [busy, setBusy] = useState(false);
   const pick = async (id: string) => { setBusy(true); if (await act('mascot', { id })) saved.set(local, 'mascot', id); setBusy(false); };
+  // Steps aside when the game needs you.
+  const opened = useRef(view.phase), needed = view.phase !== opened.current || view.turn?.playerId === view.meId;
+  useEffect(() => { if (needed) onClose(); });
+  if (!me || needed) return null;
   return (
-    <Dialog title="Pick your mascot" onClose={onClose}>
-      <p className="chosen"><Face id={mine} size={88} /><b>{mascotName(mine)}</b></p>
-      <div aria-busy={busy}><MascotPicker value={mine} taken={taken} onPick={pick} /></div>
+    <Dialog title={free ? 'Pick your mascot' : 'Dress up your mascot'} onClose={onClose}>
+      <p className="chosen"><Face id={me.mascot} wear={me.wear} size={88} /><b>{mascotName(me.mascot)}</b></p>
+      <Wardrobe value={me.wear} onWear={wear} />
+      {free ? <div aria-busy={busy}><MascotPicker value={me.mascot} taken={view.players.map((p) => p.mascot)} onPick={pick} /></div>
+        : <p className="words">You can change the mascot itself between rounds.</p>}
       <button className="main" onClick={onClose}>Done</button>
     </Dialog>
   );

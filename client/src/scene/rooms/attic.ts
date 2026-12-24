@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, planks, rug, FLAT } from '../kit.ts';
-import { against, air, doorway, floorLamp, picture, type BuildRoom, cat, cushion, eachSeat, floor, gradient, halo, lamp, mug, onTable, view } from './common.ts';
+import { against, air, doorway, floorLamp, picture, type BuildRoom, cat, cushion, eachSeat, floor, gradient, halo, lamp, onTable, view } from './common.ts';
+import { plates, pot } from '../table.ts';
 import { extras } from './extras.ts';
 
 /** Under the roof at night, with fairy lights and a round window full of moon. */
@@ -43,7 +44,7 @@ export const attic: BuildRoom = (g) => {
   // boxes, an old TV and a skylight under the slopes
   against(g, k, 'e', () => { for (const [x, y, w, c] of [[2.0, 0, 0.7, '#c39670'], [2.75, 0, 0.6, '#b58a62'], [2.3, 0.5, 0.55, '#d0a67e']] as const) { k.soft(w, 0.5, 0.52, 0.015, c, { p: [x, y + 0.25, 0.75], r: [0, x * 0.3, 0] }); k.box(0.09, 0.505, 0.525, '#e6d3b5', { p: [x, y + 0.25, 0.75], r: [0, x * 0.3, 0] }); } });
   against(g, k, 'w', () => { k.at({ p: [-1.6, 0, 1.0], r: [0, 0.2, 0] }, () => { k.soft(1.0, 0.42, 0.5, 0.03, '#8d6446', { p: [0, 0.21, 0] }); k.soft(0.82, 0.62, 0.5, 0.06, '#d9704f', { p: [0, 0.75, 0] }); k.glow(new THREE.BoxGeometry(0.5, 0.4, 0.02), '#7fc4d8', { p: [-0.1, 0.77, 0.25] }); k.box(0.12, 0.06, 0.022, '#f0c56a', { p: [-0.12, 0.72, 0.255] }); for (const y of [0.88, 0.76]) k.cyl(0.028, 0.028, 0.03, '#2e1c17', { p: [0.3, y, 0.26], r: [Math.PI / 2, 0, 0] }, 8); for (const s of [-1, 1]) k.cyl(0.008, 0.008, 0.5, '#d9d2c8', { p: [s * 0.13, 1.28, 0], r: [0, 0, -s * 0.5] }, 5); }); });
-  const cozy = air(g, 0.5, [0, 2, 5, 7], '#e8d0ff');
+  const cozy = air(g, 0.5, [5], '#e8d0ff');
 
   // round window
   view(g, 2.7, 2.7, [0, 2.65, -4.55], (c, w, h) => {
@@ -93,8 +94,7 @@ export const attic: BuildRoom = (g) => {
   // table: a big cable drum
   k.cyl(1.3, 1.3, 0.09, '#a87c5a', { p: [0, 0.455, 0] }, 48); k.cyl(0.55, 0.55, 0.38, '#8d6446', { p: [0, 0.23, 0] }, 24); k.cyl(1.05, 1.05, 0.07, '#8d6446', { p: [0, 0.04, 0] }, 40);
   panel(g, 2.54, 2.54, paint(512, 512, planks('#c39670', '#5d3d2b', 7, 12)), { p: [0, 0.5015, 0], r: FLAT }, { round: true });
-  [[0, '#e08c78'], [2, '#5c6ab0'], [5, '#f0c56a'], [7, '#6fa394']].forEach(([s, c]) => onTable(k, s as number, 0.5, () => { mug(k, c as string, '#6b3f28'); for (let i = 0; i < 3; i++) k.soft(0.026, 0.02, 0.026, 0.008, '#fff6ec', { p: [Math.sin(i * 2) * 0.022, 0.112, Math.cos(i * 2) * 0.022] }); }));
-  onTable(k, 4, 0.5, () => { k.turned([[0, 0], [0.11, 0], [0.18, 0.13], [0.165, 0.13], [0.1, 0.02], [0, 0.02]], '#e6cfd6'); for (let i = 0; i < 24; i++) k.ball(0.036, '#fbeec4', { p: [Math.sin(i * 2.4) * Math.sqrt(i) * 0.03, 0.13 + (1 - i / 24) * 0.05, Math.cos(i * 2.4) * Math.sqrt(i) * 0.03], vary: 0.05 }, 6); });
+  plates(k, 'attic', 0.5); onTable(k, 5, 0.5, () => pot(k, '#f0c56a'));
   extras.attic(g, k);
   k.finish();
   return {

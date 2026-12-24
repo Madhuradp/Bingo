@@ -53,11 +53,13 @@ export const MASCOTS = [
 ] as const;
 export const MASCOT_GROUPS = ['Animals', 'Characters', 'Snack gang', 'People'] as const;
 export const isMascot = (id: unknown): id is string => MASCOTS.some((m) => m.id === id);
-/** Bots are always robots, in eight colours: bot0 to bot7. */
-/** Everyone in a group shares one picture, five across, in the order of the list above. A phone then fetches five files instead of fifty-eight. */
+/**
+ * Everyone in a group shares one picture, five across, in the order of the list above, so a phone fetches a few files instead of fifty-eight.
+ * Bots are robots in eight colours: bot0 to bot7. With something festive on (shared/festive.ts), the group has another picture.
+ */
 export const ACROSS = 5;
-export function portrait(id: string) {
+export function portrait(id: string, wear = '') {
   const who = MASCOTS.find((m) => m.id === id), group = who ? MASCOTS.filter((m) => m.group === who.group) : null;
   const at = who ? group!.indexOf(who) : Number(id.replace('bot', '')) || 0, rows = Math.ceil((group?.length ?? 8) / ACROSS);
-  return { src: `/portraits/${(who?.group ?? 'Robots').toLowerCase().replace(' ', '-')}.webp`, x: at % ACROSS, y: Math.floor(at / ACROSS), rows };
+  return { src: `/portraits/${wear && wear + '-'}${(who?.group ?? 'Robots').toLowerCase().replace(' ', '-')}.webp`, x: at % ACROSS, y: Math.floor(at / ACROSS), rows };
 }

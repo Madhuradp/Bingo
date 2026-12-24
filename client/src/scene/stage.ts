@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import type { Photo, RoomId } from '../../../shared/types.ts';
+import type { Photo, RoomId, Treat } from '../../../shared/types.ts';
 import { PHOTO_H, PHOTO_W, framePhoto, lineUp } from '../photo.ts';
-import { Person } from './people.ts';
+import { Person, extra } from './people.ts';
 import { BUILDERS } from './rooms/index.ts';
 import { ROWS, photoWall } from './rooms/extras.ts';
 import { SEAT_R, seatSpot, type BuiltRoom } from './rooms/common.ts';
 import { REACH, rng, roundedBox, sideOf, type Side } from './kit.ts';
+import { TABLE } from './table.ts';
 
 export type Shot = 'wide' | 'seat' | 'floor';
 export interface SceneState {
@@ -16,7 +17,7 @@ export interface SceneState {
   meId: string;
   /** Not in the middle of my own round, so there's time to walk to the photos. */
   canVisit: boolean;
-  people: { id: string; seat: number; mascot: string; cards: number; tapped: number; cheer: boolean }[];
+  people: { id: string; seat: number; mascot: string; wear: string; cards: number; tapped: number; cheer: boolean }[];
   activeId: string | null;
   floor: { total: number; seed: string; taken: { i: number; by: string }[] } | null;
 }
@@ -113,9 +114,13 @@ export class Stage {
 
   resize(w: number, h: number) {
     this.size = { w, h };
+    this.camera.aspect = w / h;
+    const has = this.renderer.getSize(new THREE.Vector2());
+    if (has.x === w && has.y === h && this.renderer.getPixelRatio() === this.quality) return;
     this.renderer.setPixelRatio(this.quality);
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
+    // A new size wipes the picture. Put it back at once, or the place blinks.
+    if (this.ready && this.state) { this.moveCamera(0); this.renderer.render(this.scene, this.camera); }
   }
   /** The part of the screen not covered by panels. The view is framed to fit inside it. */
   frameIn(rect: Rect) { this.rect = rect; }
@@ -281,16 +286,16 @@ export class Stage {
     const pose = { seatHeight: this.room.seatHeight, tableHeight: this.room.tableHeight, floor: false, reach: SEAT_R };
     people.forEach((p, i) => {
       const inFront = i < front, n = inFront ? front : back, j = inFront ? i : i - front, gap = inFront ? 0.72 : 0.7;
-      const who = new Person('', 0, p.mascot, new THREE.Vector3(), pose, null), x = (j - (n - 1) / 2) * gap + (back && front % 2 === back % 2 ? (inFront ? -0.18 : 0.18) : 0); // everyone looks through a gap
+      const who = new Person('', 0, p.mascot, p.wear, new THREE.Vector3(), pose, null), x = (j - (n - 1) / 2) * gap + (back && front % 2 === back % 2 ? (inFront ? -0.18 : 0.18) : 0); // everyone looks through a gap
       who.poseFor(x, inFront ? 3.3 - Math.abs(x) * 0.08 : 2.62, inFront ? 0 : 0.6, -x * 0.13, p.won ? 0 : 1 + ((photo.round * 3 + i * 2) % 5));
       this.scene.add(who.root); cast.push(who);
     });
     const live = [...this.people.values(), ...this.leaving];
     live.forEach((p) => { p.root.visible = false; }); this.chits.visible = false;
     const wide = Math.max(2.5, (Math.max(front, back) - 1) * 0.72 + 1.3), cam = new THREE.PerspectiveCamera(34, PHOTO_W / PHOTO_H, 0.1, 160);
-    const d = Math.max(wide / 2 / (Math.tan(0.2967) * cam.aspect), back ? 3.7 : 3.2);
+    const hats = Math.max(0, ...people.map((p) => extra(p.wear))), d = Math.max(wide / 2 / (Math.tan(0.2967) * cam.aspect), back ? 3.7 : 3.2) + hats * 2;
     const before = this.camera; this.camera = cam;
-    cam.position.set(0.25, 1.45, 3.2 + d); cam.lookAt(0, back ? 1.04 : 0.8, 3.0); cam.updateMatrixWorld();
+    cam.position.set(0.25, 1.45, 3.2 + d); cam.lookAt(0, (back ? 1.04 : 0.8) + hats * 0.55, 3.0); cam.updateMatrixWorld();
     this.showSides(false);
     this.flash.position.set(-1.2, 3.2, 3.2 + d); this.flash.target.position.set(0, 0.9, 3); this.flash.target.updateMatrixWorld(); this.flash.intensity = 1.15;
     this.renderer.setPixelRatio(1); this.renderer.setSize(PHOTO_W, PHOTO_H, false);
@@ -300,9 +305,8 @@ export class Stage {
     this.camera = before; this.flash.intensity = 0;
     cast.forEach((p) => p.dispose());
     live.forEach((p) => { p.root.visible = true; }); this.chits.visible = true;
-    this.resize(this.size.w, this.size.h);
     this.renderer.shadowMap.needsUpdate = true;
-    if (this.state) this.renderer.render(this.scene, this.camera);
+    this.resize(this.size.w, this.size.h);
     return print;
   }
   /** The light of the camera going off, for everyone at the table. */
@@ -346,7 +350,7 @@ export class Stage {
     this.setRoom(s.room);
     if (s.shot === 'floor' || (moved && !first)) this.lookAround(false);
     this.canVisit = s.canVisit; if (!s.canVisit && this.visit.on) this.goToPhoto(false);
-    const pose = { seatHeight: this.room.seatHeight, tableHeight: this.room.tableHeight, floor: this.room.floor, reach: SEAT_R };
+    const pose = { seatHeight: this.room.seatHeight, tableHeight: this.room.tableHeight, floor: this.room.floor, reach: SEAT_R, served: TABLE[s.room] };
     const here = new Set(s.people.map((p) => p.id));
     for (const [id, p] of this.people) if (!here.has(id)) {
       this.people.delete(id);
@@ -355,11 +359,12 @@ export class Stage {
     }
     for (const p of s.people) {
       let who = this.people.get(p.id), changed = false;
-      if (who && who.mascot !== p.mascot) { who.dispose(); who = undefined; changed = true; }
+      if (who && (who.mascot !== p.mascot || who.wear !== p.wear)) { who.dispose(); who = undefined; changed = true; }
       if (!who) {
         const spot = this.place(p.seat);
         const walk = !first && !newRoom && !this.calm && !changed; // whoever was here before me is already sitting
-        who = new Person(p.id, p.seat, p.mascot, spot, pose, walk ? this.route(spot) : null);
+        who = new Person(p.id, p.seat, p.mascot, p.wear, spot, pose, walk ? this.route(spot) : null);
+        if (changed && !this.calm) who.dressed();
         this.scene.add(who.root);
         this.people.set(p.id, who);
       } else if (who.seat !== p.seat) {
@@ -384,6 +389,8 @@ export class Stage {
     a.push();
     this.flights.push({ from: this.pile(a.seat, 0), to: this.pile(b.seat, 0), t: 0 });
   }
+  /** Someone has a sip of their drink, or a bite from the nearest plate. */
+  treat(id: string, kind: Treat) { this.people.get(id)?.have(kind); this.stir(2600); }
   thump() { if (!this.calm) this.shake = 1; }
 
   /** Where a player's own chits lie on the table. */
@@ -399,10 +406,10 @@ export class Stage {
     const everyone = s.shot === 'wide';
     for (let i = 0; i < 8; i++) {
       const p = this.place(i);
-      const taken = s.people.some((q) => q.seat === i);
+      const who = s.people.find((q) => q.seat === i), taken = !!who, hat = who ? extra(who.wear) : 0;
       if (!everyone && (!taken || i === s.mySeat)) continue; // my own back can slip off the bottom
       const wide = i === 0 ? 1 : 1.14;
-      out.push(p.clone().multiplyScalar(wide).setY(this.room.seatHeight + (everyone ? 1.25 : 1.42)), p.clone().multiplyScalar(wide).setY(0.3));
+      out.push(p.clone().multiplyScalar(wide).setY(this.room.seatHeight + (everyone ? 1.25 : 1.42) + hat), p.clone().multiplyScalar(wide).setY(0.3));
     }
     for (let i = 0; i < 8; i++) out.push(new THREE.Vector3(Math.sin(i * 0.785) * 1.32, y, Math.cos(i * 0.785) * 1.32));
     return out;
@@ -515,7 +522,7 @@ export class Stage {
     for (const [key, el] of this.anchors) {
       const [kind, id] = [key[0], key.slice(2)];
       let on = true;
-      if (kind === 'p') { const who = this.people.get(id); if (!who) continue; who.headTop(v); on = id !== this.state!.meId || this.look.mix < 0.4; }
+      if (kind === 'p') { const who = this.people.get(id); if (!who) continue; who.headTop(v); if (id === this.state!.meId) { v.y -= extra(who.wear); on = this.look.mix < 0.4; } } // mine must not hide the table
       else if (kind === 's') v.copy(this.place(Number(id))).setY(this.room.seatHeight + 0.42);
       else if (kind === 'c' && this.state!.floor) { const l = landing(Number(id), this.state!.floor.total, this.state!.floor.seed); v.set(l.x, this.room.tableHeight, l.z); }
       else continue;

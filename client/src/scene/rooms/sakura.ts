@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rng, FLAT, type Side } from '../kit.ts';
 import { air, type BuildRoom, cushion, eachSeat, falling, gradient, halo, onTable } from './common.ts';
+import { plates } from '../table.ts';
 import { extras } from './extras.ts';
 import { backTree, blossom, clouds, dome, foliage, greenLeaves, ground, hills, tufts, water } from './outdoors.ts';
 
@@ -64,12 +65,11 @@ export const sakura: BuildRoom = (g) => {
   eachSeat(k, (i) => { const c = ['#4a6fa5', '#f2e4c8', '#7fa05a', '#e0a63f'][i % 4]; cushion(k, 0.82, 0.16, 0.78, c, { p: [0, 0.1, 0] }); for (const s of [-1, 1]) for (const z of [-1, 1]) k.ball(0.036, '#fdf6e6', { p: [s * 0.4, 0.1, z * 0.38] }, 6); k.ball(0.03, '#fdf6e6', { p: [0, 0.185, 0] }, 7); });
   k.cyl(1.3, 1.3, 0.07, '#8a5638', { p: [0, 0.4, 0] }, 48); k.cyl(1.15, 1.1, 0.06, '#6d4229', { p: [0, 0.34, 0] }, 40); for (let i = 0; i < 4; i++) { const a = i * 1.571; k.soft(0.14, 0.34, 0.14, 0.03, '#6d4229', { p: [Math.sin(a) * 0.9, 0.17, Math.cos(a) * 0.9] }); }
   panel(g, 2.54, 2.54, paint(512, 512, (c) => { c.fillStyle = '#b57a50'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 90; i++) { c.strokeStyle = `rgba(90,50,26,${0.1 + rnd() * 0.16})`; c.lineWidth = 1 + rnd() * 3; const y = rnd() * 512; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(170, y + 15, 340, y - 15, 512, y + 6); c.stroke(); } }), { p: [0, 0.4365, 0], r: FLAT }, { round: true });
-  for (const [s, c] of [[0, '#4f6d6a'], [3, '#f2e4c8'], [6, '#b8493f']] as const) onTable(k, s, 0.436, () => { k.turned([[0, 0], [0.04, 0], [0.056, 0.05], [0.055, 0.1], [0.046, 0.1], [0.04, 0.02], [0, 0.02]], c, {}, 14); k.cyl(0.048, 0.044, 0.01, '#9fbe62', { p: [0, 0.082, 0] }, 12); });
+  plates(k, 'sakura', 0.436);
   onTable(k, 1, 0.436, () => { k.soft(0.4, 0.07, 0.3, 0.02, '#2a2423', { p: [0, 0.035, 0] }); k.box(0.36, 0.01, 0.26, '#a5322c', { p: [0, 0.068, 0] }); for (let i = 0; i < 6; i++) { k.cyl(0.036, 0.036, 0.05, '#1f2a24', { p: [-0.12 + (i % 3) * 0.085, 0.095, -0.05 + Math.floor(i / 3) * 0.09] }, 12); k.cyl(0.028, 0.028, 0.052, '#fdfbf4', { p: [-0.12 + (i % 3) * 0.085, 0.096, -0.05 + Math.floor(i / 3) * 0.09] }, 12); } k.soft(0.07, 0.04, 0.16, 0.018, '#f08a5a', { p: [0.13, 0.09, 0] }); });
-  onTable(k, 4, 0.436, () => { k.cyl(0.18, 0.14, 0.025, '#f7efdc', { p: [0, 0.013, 0] }); for (let i = 0; i < 4; i++) { const a = i * 0.32 - 0.5; k.cyl(0.006, 0.006, 0.3, '#d9b48a', { p: [(i - 1.5) * 0.06, 0.055, 0], r: [Math.PI / 2, a * 0.2, 0] }, 5); ['#f7a8bb', '#fdfbf4', '#a8c46a'].forEach((c, j) => k.ball(0.032, c, { p: [(i - 1.5) * 0.06, 0.058, -0.07 + j * 0.06] }, 10)); } });
   onTable(k, 5, 0.436, () => { k.turned([[0, 0], [0.08, 0], [0.12, 0.08], [0.09, 0.16], [0, 0.18]], '#4f6d6a'); k.ball(0.022, '#4f6d6a', { p: [0, 0.195, 0] }, 7); k.line([[0.1, 0.07, 0], [0.17, 0.11, 0], [0.2, 0.17, 0]], 0.018, '#4f6d6a', 6); k.ring(0.1, 0.009, '#8d6239', { p: [0, 0.17, 0] }, Math.PI); });
   const drift = falling(g, { n: 210, box: [15, 5.6, 15], p: [0, 2.7, 0], color: '#ffd3de', size: [0.062, 0.046], speed: 0.42, sway: 0.42, opacity: 0.95 });
-  const cozy = air(g, 0.436, [0, 3, 6], '#fff4e0', 24);
+  const cozy = air(g, 0.436, [5], '#fff4e0', 24);
   halo(g, '#ffe2b0', 1.2, [-4.4, 1.1, -3.1], 0.4);
   extras.sakura(g, k);
   k.finish();

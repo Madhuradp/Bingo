@@ -112,14 +112,14 @@ export class Kit {
   }
 
   /** A limb that gets thinner: trunks, branches, driftwood. */
-  limb(points: V3[], from: number, to: number, color: THREE.ColorRepresentation, sides = 9) {
+  limb(points: V3[], from: number, to: number, color: THREE.ColorRepresentation, sides = 9, of: Stuff = 'wood') {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), n = points.length * 5, g = new THREE.TubeGeometry(curve, n, 1, sides), pos = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
     for (let i = 0; i <= n; i++) {
       curve.getPointAt(i / n, c);
       const r = from + (to - from) * (i / n);
       for (let j = 0; j <= sides; j++) { const at = i * (sides + 1) + j; v.fromBufferAttribute(pos, at).sub(c).multiplyScalar(r * (1 + Math.sin((j % sides) * 2.3 + i * 0.4) * 0.09)).add(c); pos.setXYZ(at, v.x, v.y, v.z); }
     }
-    this.add(g, color, { vary: 0.03, of: 'wood' });
+    this.add(g, color, { vary: 0.03, of });
   }
 
   leaf(length: number, width: number, color: THREE.ColorRepresentation, place?: Place) {

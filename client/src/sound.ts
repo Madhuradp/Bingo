@@ -63,6 +63,10 @@ export const sound = {
   count: (last = false) => say((b, t) => { b.wood(t, last ? 1050 : 700, 1.6); }),
   shutter: () => say((b, t) => { b.hiss(t, 0.35, 0.001, 0.03, 'bandpass', 3400, 1.2, 0.4); b.hiss(t + 0.075, 0.28, 0.001, 0.045, 'bandpass', 2200, 1.2, 0.4); b.play('box', 88, t + 0.1, 0.8); }),
   react: () => say((b, t) => b.drop(t, 420, 760, 0.1, 0.09, 0.06, 0.4)),
+  dress: () => say((b, t) => { b.hiss(t, 0.05, 0.03, 0.12, 'bandpass', 900, 0.6, 0.2); b.play('box', 79, t + 0.12, 0.7); b.play('box', 86, t + 0.21, 0.7); }),
+  // These two keep time with the arms in scene/people.ts. Somebody else's are only just audible.
+  sip: (mine = true) => say((b, t) => { const v = mine ? 1 : 0.3; for (let i = 0; i < 5; i++) b.hiss(t + 0.68 + i * 0.075, (0.045 + i * 0.012) * v, 0.022, 0.055, 'bandpass', 1200 + i * 360, 3.4, 0.08); b.drop(t + 1.12, 210, 125, 0.1 * v, 0.1, 0.07, 0.1); b.wood(t + 1.84, 640, 0.4 * v); }),
+  bite: (mine = true) => say((b, t) => { const v = mine ? 1 : 0.3; [2500, 2100, 2800].forEach((f, n) => { for (let i = 0; i < 3; i++) b.hiss(t + 0.7 + n * 0.33 + i * 0.034, 0.1 * v * (1 - i * 0.22), 0.001, 0.03, 'bandpass', f + i * 450, 1.2, 0.06); }); }),
 };
 
 // ---- what plays in each place ----

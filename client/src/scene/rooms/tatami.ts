@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, FLAT } from '../kit.ts';
 import { against, air, ceiling, floorLamp, picture, type BuildRoom, cat, cushion, eachSeat, falling, floor, gradient, halo, lamp, onTable, view } from './common.ts';
+import { plates, pot } from '../table.ts';
 import { extras } from './extras.ts';
 
 /** Morning light, sliding screens open to a snowy garden, legs under a warm kotatsu. */
@@ -39,7 +40,7 @@ export const tatami: BuildRoom = (g) => {
   against(g, k, 'e', () => { for (let i = 0; i < 7; i++) { const a = -0.95 + i * 0.316; k.box(0.32, 0.72, 0.012, ['#f7efdc', '#e78aa5'][i % 2], { p: [2.4 + Math.sin(a) * 0.42, 1.75 + Math.cos(a) * 0.42, 0.13 + i * 0.004], r: [0, 0, -a] }); }  k.at({ p: [2.4, 0, 0.6] }, () => { k.soft(1.5, 0.06, 0.6, 0.02, '#6d4a2f', { p: [0, 0.42, 0] }); for (const x of [-0.65, 0.65]) k.box(0.07, 0.4, 0.5, '#6d4a2f', { p: [x, 0.2, 0] }); k.soft(0.52, 0.36, 0.32, 0.05, '#e8dcc4', { p: [-0.35, 0.64, 0] }); k.cyl(0.09, 0.09, 0.02, '#3a2c24', { p: [-0.42, 0.64, 0.165], r: [Math.PI / 2, 0, 0] }, 16); k.plant([0.4, 0.45, 0], 0.6, '#4f6d6a', '#6d9a5a', 14, 0.75); }); });
   floorLamp(g, k, [4.9, 0, 5.2], '#fff0cf', '#6d4a2f'); floorLamp(g, k, [-4.9, 0, 5.2], '#fff0cf', '#6d4a2f'); lamp(g, '#ffe0ae', 8, [-4, 2, 4.4], 7); lamp(g, '#ffe0ae', 8, [4, 2, 4.4], 7);
   ceiling(g, paint(512, 512, (c, w, h) => { c.fillStyle = '#b98f63'; c.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { c.fillStyle = `rgba(90,56,30,${rnd() * 0.12})`; c.fillRect(rnd() * w, 0, 2, h); } c.fillStyle = '#6d4a2f'; for (let i = 0; i < 4; i++) { c.fillRect(i * 128, 0, 9, h); c.fillRect(0, i * 128, w, 9); } }, [2.6, 2.3]), 4.7);
-  const cozy = air(g, 0.43, [0, 2, 3, 5, 7], '#ffffff');
+  const cozy = air(g, 0.43, [5], '#ffffff');
 
   // garden
   view(g, 9, 5.2, [0, 2.2, -8.6], (c, w, h) => {
@@ -104,8 +105,7 @@ export const tatami: BuildRoom = (g) => {
   for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12; k.pill(0.03, 0.3, '#f0dcc0', { p: [Math.sin(a) * 1.455, 0.2, Math.cos(a) * 1.455], r: [-0.5, a, 0], s: [1, 1, 0.5] }); }
   k.cyl(1.28, 1.3, 0.06, dark, { p: [0, 0.4, 0] }, 48);
   panel(g, 2.5, 2.5, paint(512, 512, (c) => { c.fillStyle = '#a87c55'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 90; i++) { c.strokeStyle = `rgba(90,56,30,${0.1 + rnd() * 0.17})`; c.lineWidth = 1 + rnd() * 3; const y = rnd() * 512; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(170, y + 16, 340, y - 16, 512, y + 6); c.stroke(); } }), { p: [0, 0.4315, 0], r: FLAT }, { round: true });
-  for (const [s, c] of [[0, '#4f6d6a'], [2, '#e8dcc4'], [3, '#3f5d7f'], [5, '#4f6d6a'], [7, '#b8493f']] as const) onTable(k, s, 0.4315, () => { k.turned([[0, 0], [0.04, 0], [0.056, 0.05], [0.055, 0.1], [0.046, 0.1], [0.04, 0.02], [0, 0.02]], c, {}, 14); k.cyl(0.048, 0.044, 0.01, '#8fae5a', { p: [0, 0.082, 0] }, 12); });
-  onTable(k, 4, 0.4315, () => { k.turned([[0, 0], [0.12, 0], [0.21, 0.09], [0.195, 0.09], [0.1, 0.02], [0, 0.02]], '#6d4a2f'); for (let i = 0; i < 7; i++) { const p: [number, number, number] = [Math.sin(i * 1.05) * (i < 6 ? 0.1 : 0), i < 6 ? 0.1 : 0.17, Math.cos(i * 1.05) * (i < 6 ? 0.1 : 0)]; k.ball(0.062, '#f0932b', { p, s: [1, 0.82, 1] }, 10); k.leaf(0.05, 0.03, '#4f7a3a', { p: [p[0], p[1] + 0.05, p[2]], r: [0, i, 0] }); } });
+  plates(k, 'tatami', 0.4315); onTable(k, 5, 0.4315, () => pot(k, '#3f5d7f'));
   cat(k, '#f3ede2', { p: [2.55, 0.02, -2.75], r: [0, 2.4, 0], s: 1.3 });
   extras.tatami(g, k);
   k.finish();

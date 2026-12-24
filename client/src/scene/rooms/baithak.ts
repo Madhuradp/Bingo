@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rug, FLAT } from '../kit.ts';
 import { against, air, ceiling, picture, type BuildRoom, cushion, eachSeat, floor, gradient, halo, lamp, onTable, view } from './common.ts';
+import { plates, pot } from '../table.ts';
 import { extras } from './extras.ts';
 
 const arch = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => {
@@ -77,7 +78,7 @@ export const baithak: BuildRoom = (g) => {
   });
   ceiling(g, paint(512, 512, (c, w, h) => { c.fillStyle = '#7a3f1f'; c.fillRect(0, 0, w, h); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.fillStyle = '#a3242f'; c.fillRect(x * 128 + 10, y * 128 + 10, 108, 108); c.fillStyle = '#e9b949'; for (let i = 0; i < 8; i++) { c.save(); c.translate(x * 128 + 64, y * 128 + 64); c.rotate(i * 0.785); c.beginPath(); c.ellipse(0, -26, 7, 17, 0, 0, 7); c.fill(); c.restore(); } c.fillStyle = '#1f5f6b'; c.beginPath(); c.arc(x * 128 + 64, y * 128 + 64, 12, 0, 7); c.fill(); } }, [2.4, 2]), 4.95);
   lamp(g, '#ffbd70', 12, [-3.8, 3.0, 3.6], 8); lamp(g, '#ffbd70', 12, [3.8, 3.0, 3.6], 8);
-  const cozy = air(g, 0.44, [0, 2, 3, 5, 7]);
+  const cozy = air(g, 0.44, [5]);
 
   // jharokha
   view(g, 1.75, 2.35, [0, 2.2, -4.56], (c, w, h) => {
@@ -139,8 +140,7 @@ export const baithak: BuildRoom = (g) => {
   k.cyl(1.3, 1.3, 0.09, '#6d3519', { p: [0, 0.395, 0] }, 48); k.ring(1.29, 0.028, brass, { p: [0, 0.4, 0], r: [Math.PI / 2, 0, 0] }); k.cyl(1.1, 1.06, 0.08, '#542610', { p: [0, 0.32, 0] }, 40);
   for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; k.turned([[0, 0], [0.09, 0], [0.05, 0.08], [0.1, 0.17], [0.05, 0.24], [0.08, 0.3], [0, 0.3]], '#6d3519', { p: [Math.sin(a) * 0.98, 0, Math.cos(a) * 0.98] }, 12); }
   panel(g, 2.5, 2.5, paint(1024, 1024, rug([{ r: 1, fill: '#7f431f' }, { r: 0.97, fill: '#8d4f28', motif: 'petal', n: 40, ink: '#d9a35f' }, { r: 0.86, fill: '#d9a35f' }, { r: 0.85, fill: '#9a5a30' }, { r: 0.42, fill: '#d9a35f' }, { r: 0.41, fill: '#93532b', motif: 'petal', n: 16, ink: '#c98f4d' }, { r: 0.28, fill: '#9a5a30' }])), { p: [0, 0.4405, 0], r: FLAT }, { round: true });
-  for (const s of [0, 2, 3, 5, 7]) onTable(k, s, 0.44, () => { k.turned([[0, 0], [0.04, 0], [0.05, 0.1], [0.044, 0.1], [0.036, 0.015], [0, 0.015]], '#cfe3df', {}, 14); k.cyl(0.043, 0.041, 0.07, '#b9793f', { p: [0, 0.045, 0] }, 12); });
-  onTable(k, 4, 0.44, () => { k.cyl(0.2, 0.15, 0.035, brass, { p: [0, 0.018, 0] }); for (let i = 0; i < 8; i++) k.ball(0.048, i % 3 ? '#f0b13c' : '#e8dcc8', { p: [Math.sin(i * 2.4) * 0.1, 0.06 + (i > 5 ? 0.05 : 0), Math.cos(i * 2.4) * 0.1], vary: 0.05 }, 9); });
+  plates(k, 'baithak', 0.44); onTable(k, 5, 0.44, () => pot(k, brass, '#3a2418'));
   extras.baithak(g, k);
   k.finish();
   return {

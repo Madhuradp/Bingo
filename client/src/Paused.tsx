@@ -30,7 +30,7 @@ export function Paused({ view }: { view: RoomView }) {
       <section className="page" role="status">
         <h2>Game paused</h2>
         <p>{host ? 'All the timers have stopped. Carry on when everyone is back.' : `All the timers have stopped. ${name} will carry on when everyone is back.`}</p>
-        {away.length > 0 && <ul aria-label="Away">{away.map((p) => <li key={p.id}><Face id={p.mascot} />{p.name} is away</li>)}</ul>}
+        {away.length > 0 && <ul aria-label="Away">{away.map((p) => <li key={p.id}><Face id={p.mascot} wear={p.wear} />{p.name} is away</li>)}</ul>}
         {host && <button className="main" onClick={() => act('resume')}>Resume game</button>}
       </section>
     </div>

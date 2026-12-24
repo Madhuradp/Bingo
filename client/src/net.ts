@@ -119,6 +119,7 @@ socket.on('state', (view: RoomView) => {
 socket.on('event', (e: RoomEvent) => {
   if (e.type === 'passed') sound.pass();
   if (e.type === 'reaction') sound.react();
+  if (e.type === 'treat') sound[e.kind](e.playerId === store.view?.meId);
   if (e.type === 'falseTap' && e.playerId === store.view?.meId) { sound.wrong(); toast('Too early! You don’t have a full set. −50'); }
   listeners.forEach((l) => l(e));
 });

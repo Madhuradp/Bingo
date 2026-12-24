@@ -164,17 +164,19 @@ export function lights(g: THREE.Object3D, k: Kit, a: [number, number, number], b
   for (let i = 0; i <= n; i++) { const p = at(i / n); p[1] -= 0.03; k.bulb(size, colors[i % colors.length], p); if (glow && i % 2 === 0) out.push(halo(g, colors[i % colors.length], glow, p, 0.5)); }
   return out;
 }
-/** Warm steam over the cups, and dust drifting in the lamplight. */
+let soft: THREE.Texture | null = null;
+/** One soft round smudge, for steam and dust. */
+export const puff = () => (soft ??= paint(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }));
+/** Warm steam over whatever is hot between the chairs, and dust drifting in the lamplight. */
 export function air(g: THREE.Group, y: number, cups: number[], dust = '#ffe2b0', specks = 46) {
-  const puff = paint(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64); });
   const steam = cups.flatMap((slot) => [0, 1, 2].map((i) => {
-    const a = ((slot + 0.5) * Math.PI) / 4, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, transparent: true, depthWrite: false, opacity: 0 }));
+    const a = ((slot + 0.5) * Math.PI) / 4, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), transparent: true, depthWrite: false, opacity: 0 }));
     s.userData.side = 'mid' satisfies Side; g.add(s);
     return { s, x: -Math.sin(a) * 1.12, z: Math.cos(a) * 1.12, o: i / 3 + slot * 0.13 };
   }));
   const pos = new Float32Array(specks * 3), seed = Array.from({ length: specks }, () => [Math.random() * 7 - 3.5, Math.random() * 2.6 + 0.6, Math.random() * 7 - 3.5, Math.random() * 6]);
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const motes = new THREE.Points(geo, new THREE.PointsMaterial({ color: dust, size: 0.035, map: puff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const motes = new THREE.Points(geo, new THREE.PointsMaterial({ color: dust, size: 0.035, map: puff(), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
   motes.frustumCulled = false; motes.userData.side = 'mid' satisfies Side; g.add(motes);
   return (t: number) => {
     for (const p of steam) { const f = (t * 0.28 + p.o) % 1; p.s.position.set(p.x + Math.sin(f * 5 + p.o * 9) * 0.035, y + 0.14 + f * 0.42, p.z); p.s.scale.setScalar(0.06 + f * 0.17); p.s.material.opacity = Math.sin(f * Math.PI) * 0.34; }

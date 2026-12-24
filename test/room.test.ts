@@ -2,18 +2,19 @@ import assert from 'node:assert/strict';
 import { mock, test, beforeEach, afterEach } from 'node:test';
 import { BUILT_IN_DECKS } from '../shared/decks.ts';
 import { Room, TIMING } from '../server/room.ts';
-import type { Settings } from '../shared/types.ts';
+import type { RoomEvent, Settings } from '../shared/types.ts';
 
 beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 }));
 afterEach(() => mock.timers.reset());
 const tick = (ms: number) => { for (let i = 0; i < ms; i += 100) mock.timers.tick(100); };
 
 function game(n = 5, settings: Partial<Settings> = {}) {
-  const room = new Room('TEST', () => {}, () => {});
+  const events: RoomEvent[] = [];
+  const room = new Room('TEST', () => {}, (e) => events.push(e));
   const ps = Array.from({ length: n }, (_, i) => room.join('P' + i));
   room.changeSettings(ps[0].id, settings);
   // Listed the way they sit, which is the way chits travel. The host is always first.
-  return { room, ps: [...ps].sort((a, b) => a.seat - b.seat), host: ps[0].id, joined: ps };
+  return { room, ps: [...ps].sort((a, b) => a.seat - b.seat), host: ps[0].id, joined: ps, events };
 }
 function toPlay(room: Room, host: string) {
   room.start(host);
@@ -30,6 +31,16 @@ function giveSet(room: Room, pid: string) {
     const out = p.hand.find((x) => x.group !== group)!;
     p.hand[p.hand.indexOf(out)] = c; o.hand[o.hand.indexOf(c)] = out;
   }
+}
+
+/** From the start of a round to the results. */
+function playRound(room: Room, host: string, winner = host) {
+  if (room.phase === 'roundEnd') room.next(host); else room.start(host);
+  tick(TIMING.pick + room.settings.lookSeconds * 1000);
+  giveSet(room, winner);
+  room.tap(winner, {});
+  tick(TIMING.bingoWindow);
+  assert.equal(room.phase, 'roundEnd');
 }
 
 test('no word is in two ready-made packs, and every pack can serve 8 players', () => {
@@ -93,7 +104,7 @@ test('nobody is sent anyone else\'s chits', () => {
   for (const c of ps[1].hand) assert.ok(!seen.includes(c.id));
 });
 
-test('bingo scores 500, 400, 300, 200 and 0 for not tapping; slow internet is not punished', () => {
+test('bingo scores 1000, the taps 200, 150 and 100, and not tapping 0; slow internet is not punished', () => {
   const { room, ps, host } = game();
   toPlay(room, host);
   room.tap(ps[3].id, {});                      // no set yet
@@ -107,7 +118,31 @@ test('bingo scores 500, 400, 300, 200 and 0 for not tapping; slow internet is no
   tick(300); room.tap(ps[3].id, { seen: true, reactionMs: 1 }); // impossible claim is capped
   tick(TIMING.bingoWindow);
   assert.equal(room.phase, 'roundEnd');
-  assert.deepEqual(ps.map((p) => p.score), [400, 300, 500, 150, 0]);
+  assert.deepEqual(ps.map((p) => p.score), [200, 150, 1000, 50, 0]);
+});
+
+test('with a full table the slowest taps still get something, and a bingo is worth more', () => {
+  const { room, ps, host } = game(8);
+  toPlay(room, host);
+  giveSet(room, ps[0].id);
+  room.tap(ps[0].id, {});
+  for (const p of ps.slice(1)) { tick(300); room.tap(p.id, { seen: true, reactionMs: 5000 }); }
+  assert.deepEqual(ps.map((p) => p.score), [1600, 200, 150, 100, 50, 50, 50, 50]);
+});
+
+test('only tapping quickly, never collecting, does not win a game', () => {
+  const { room, ps, host } = game();
+  const quick = ps[4];
+  for (let round = 0; round < 5; round++) {
+    if (round) room.next(host); else room.start(host);
+    tick(TIMING.pick + room.settings.lookSeconds * 1000);
+    const winner = ps[round % 4];
+    giveSet(room, winner.id);
+    room.tap(winner.id, {});
+    for (const p of [quick, ...ps.slice(0, 4)]) if (p !== winner) { tick(300); room.tap(p.id, { seen: true, reactionMs: 5000 }); }
+  }
+  assert.equal(quick.score, 1000, 'second every time');
+  for (const p of ps.slice(0, 4)) assert.ok(p.score > quick.score, 'one real bingo beats it');
 });
 
 test('silent mode keeps passing after bingo and shows only who has tapped', () => {
@@ -193,7 +228,7 @@ test('one group photo for each round, gone when the next game starts or settings
     assert.equal(v.photos.length, round);
     assert.equal(v.photos[round - 1].people.length, 3);
     assert.equal(v.photos[round - 1].people.find((p) => p.won)!.name, ps[1].name);
-    assert.equal(v.players.find((p) => p.id === ps[1].id)!.gained, 300);
+    assert.equal(v.players.find((p) => p.id === ps[1].id)!.gained, 600);
   }
   room.next(host);
   assert.equal(room.phase, 'gameEnd');
@@ -378,4 +413,121 @@ test('everybody drops out of a paused game and one comes back', () => {
   assert.deepEqual(room.view(back.id).pause, { msLeft: null });
   room.resume(back.id); tick(TIMING.getReady + 20_000);
   assert.ok(room.view(back.id).passes > 0);
+});
+
+test('every round brings a new category, and nothing comes back while others are unplayed', () => {
+  const { room, host } = game(4, { rounds: 30 });
+  const seen: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    playRound(room, host);
+    seen.push(...room.view(host).categories);
+    const next = room.settings.deckId;
+    assert.ok(!seen.includes(room.decks.find((d) => d.id === next)!.name), 'the next one is already chosen, and new');
+  }
+  assert.equal(seen[0], 'Fruits', 'the first round uses what the host chose');
+  assert.equal(new Set(seen).size, 12);
+});
+
+test('many categories: each round gets a fresh set for everyone', () => {
+  const { room, host } = game(5, { mode: 'multi', rounds: 30 });
+  const seen: string[] = [];
+  for (let i = 0; i < 6; i++) { playRound(room, host); assert.equal(room.view(host).categories.length, 5); seen.push(...room.view(host).categories); }
+  assert.equal(new Set(seen).size, 30);
+});
+
+test('between rounds the host can choose the next category, and only that', () => {
+  const { room, ps, host } = game(4);
+  room.start(host);
+  assert.throws(() => room.changeSettings(host, { deckId: 'birds' }), /when this round is over/);
+  assert.throws(() => room.surprise(host), /when this round is over/);
+  tick(TIMING.pick + room.settings.lookSeconds * 1000);
+  giveSet(room, ps[1].id); room.tap(ps[1].id, {}); tick(TIMING.bingoWindow);
+  assert.throws(() => room.changeSettings(ps[1].id, { deckId: 'birds' }), /Only the host/);
+  assert.throws(() => room.surprise(ps[1].id), /Only the host/);
+  room.changeSettings(host, { deckId: 'birds', cardsEach: 6, rounds: 1, mode: 'multi', room: 'beach' });
+  assert.equal(room.settings.deckId, 'birds');
+  assert.deepEqual([room.settings.cardsEach, room.settings.rounds, room.settings.mode, room.settings.room], [4, 5, 'single', 'cabin']);
+  assert.equal(room.view(ps[1].id).settings.deckId, 'birds', 'everyone sees what is next');
+  const own = room.saveDeck(host, { name: 'Our gang', words: ['Riya', 'Aman', 'Zoya', 'Dev', 'Isha'] });
+  room.changeSettings(host, { deckId: own });
+  room.next(host);
+  assert.deepEqual(room.view(host).categories, ['Our gang']);
+});
+
+test('surprise me never repeats what is chosen now, and the host can switch new categories off', () => {
+  const { room, host } = game(4, { rounds: 30 });
+  playRound(room, host);
+  for (let i = 0; i < 50; i++) { const was = room.settings.deckId; room.surprise(host); assert.notEqual(room.settings.deckId, was); assert.notEqual(room.settings.deckId, 'fruits'); }
+  room.changeSettings(host, { freshDecks: false, deckId: 'fruits' });
+  for (let i = 0; i < 3; i++) { playRound(room, host); assert.deepEqual(room.view(host).categories, ['Fruits']); }
+  room.changeSettings(host, { freshDecks: true });
+  assert.notEqual(room.settings.deckId, 'fruits', 'switching it on takes effect straight away');
+});
+
+test('choosing more categories than needed: they take turns', () => {
+  const many = ['fruits', 'birds', 'colours', 'flowers', 'vehicles', 'languages'];
+  const { room, host } = game(3, { mode: 'multi', freshDecks: false, deckIds: many, rounds: 30 });
+  playRound(room, host); const first = room.view(host).categories;
+  playRound(room, host); const second = room.view(host).categories;
+  assert.equal(new Set([...first, ...second]).size, 6);
+});
+
+test('someone joins a many-categories game: there is a category for them too', () => {
+  const { room, host } = game(5, { mode: 'multi' });
+  room.start(host);
+  tick(1000);
+  const early = room.join('Early');
+  assert.ok(room.view(early.id).order.includes(early.id), 'dealt in while chits are still being grabbed');
+  assert.equal(room.view(early.id).categories.length, 6);
+  tick(TIMING.pick + room.settings.lookSeconds * 1000);
+  giveSet(room, host); room.tap(host, {}); tick(TIMING.bingoWindow);
+  room.join('Late');
+  assert.equal(room.view(host).startProblem, null);
+  room.next(host);
+  assert.equal(room.view(host).order.length, 7);
+
+  // When the host chooses for themselves, they are told, instead of someone quietly being left out.
+  const own = game(5, { mode: 'multi', freshDecks: false });
+  playRound(own.room, own.host);
+  own.room.join('Late');
+  assert.throws(() => own.room.next(own.host), /Choose 1 more/);
+  own.room.changeSettings(own.host, { deckIds: [...own.room.settings.deckIds, 'birds'] });
+  own.room.next(own.host);
+  assert.equal(own.room.view(own.host).order.length, 6);
+});
+
+test('festive wear: your own choice at any moment, kept in the photo, and bots dress like the host', () => {
+  const { room, ps, host } = game(3);
+  const guest = ps.find((p) => p.id !== host)!;
+  room.addBot(host);
+  const worn = (pid: string) => room.view(host).players.find((p) => p.id === pid)!.wear, bot = room.players[3].id;
+  assert.equal(worn(host), '');
+  toPlay(room, host);
+  room.dressUp(host, 'santa');
+  assert.equal(worn(host), 'santa'); assert.equal(worn(bot), 'santa'); assert.equal(worn(guest.id), '');
+  room.dressUp(guest.id, 'party'); room.dressUp(guest.id, '<img>');
+  assert.equal(worn(guest.id), '', 'anything unknown takes it off');
+  giveSet(room, host); room.tap(host, {}); tick(TIMING.bingoWindow);
+  room.dressUp(host, '');
+  assert.equal(room.view(host).photos[0].people.filter((p) => p.wear === 'santa').length, 2);
+  assert.equal(worn(bot), '');
+  assert.equal(room.join('Late', 'fox', 'antlers').wear, 'antlers');
+});
+
+test('a sip or a bite: when the chits are elsewhere, at a human pace, and never instead of playing', () => {
+  const { room, ps, host, events } = game();
+  const treats = () => events.filter((e) => e.type === 'treat').length;
+  room.start(host);
+  room.treat(ps[1].id, 'sip'); assert.equal(treats(), 0, 'busy grabbing');
+  tick(TIMING.pick + room.settings.lookSeconds * 1000);
+  room.treat(ps[0].id, 'sip'); assert.equal(treats(), 0, 'your turn: pass a chit');
+  room.treat(ps[1].id, 'sip'); room.treat(ps[1].id, 'bite'); room.treat(ps[2].id, 'poison');
+  assert.deepEqual(events.filter((e) => e.type === 'treat'), [{ type: 'treat', playerId: ps[1].id, kind: 'sip' }]);
+  room.pause(host); tick(5000); room.treat(ps[1].id, 'bite'); assert.equal(treats(), 1);
+  room.resume(host); tick(TIMING.getReady);
+  for (let i = 0; i < 3; i++) { room.treat(ps[3].id, 'bite'); tick(TIMING.treat); }
+  assert.equal(treats(), 4);
+  assert.ok(ps.every((p) => p.score === 0));
+  room.end(host);
+  assert.deepEqual(room.view(host).final!.awards.at(-1), { title: 'Here for the snacks', name: ps[3].name, detail: '3 sips and bites' });
 });

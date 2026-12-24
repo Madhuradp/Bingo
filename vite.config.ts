@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { FESTIVE } from './shared/festive.ts';
 
 /** Lets the opening screen show before the styles arrive, and leaves a small Brotli copy of each script and style sheet for the server to send. */
 function quickStart(): Plugin {
@@ -24,13 +25,15 @@ function appShell(): Plugin {
     name: 'app-shell',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const folder = new URL('./client/public/portraits/', import.meta.url), portraits = readdirSync(folder);
+      // The plain portraits only. Festive ones are fetched when somebody wears something.
+      const pictures = ['portraits', 'icons'].flatMap((dir) => readdirSync(new URL(`./client/public/${dir}/`, import.meta.url)).map((f) => `/${dir}/${f}`));
+      const portraits = pictures.filter((f) => f.startsWith('/portraits/') && !FESTIVE.some((x) => f.includes(`/${x.id}-`)));
       const files = ['/', '/manifest.webmanifest', '/icon.svg', '/icons/icon-192.png',
-        ...portraits.map((f) => '/portraits/' + f),
+        ...portraits,
         ...Object.keys(bundle).filter((f) => /\.(js|css|woff2)$/.test(f) && !/devanagari|vietnamese|latin-ext/.test(f)).map((f) => '/' + f)];
       const source = readFileSync(new URL('./client/sw.js', import.meta.url), 'utf8');
       const hash = createHash('sha256').update(source + files.join());
-      for (const f of portraits) hash.update(readFileSync(new URL(f, folder)));
+      for (const f of pictures) hash.update(readFileSync(new URL('./client/public' + f, import.meta.url)));
       const version = hash.digest('hex').slice(0, 10);
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: source.replace('__VERSION__', version).replace("'__FILES__'", files.map((f) => JSON.stringify(f)).join(', ')) });
     },

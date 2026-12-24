@@ -47,16 +47,16 @@
       They land folded in the middle. Take yours, open them, and get a few seconds to look and drag them into order.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/4-pass.jpg" alt="Your turn: two chits say Lychee, and the others say Grapes, Chikoo and Kiwi.">
+      <img src="docs/4-pass.jpg" alt="Your turn: two chits say Banana, and the others say Watermelon, Grapes and Papaya.">
       <h3>4. Pass one on</h3>
-      Two Lychees? Keep them and get rid of the Kiwi. You have five seconds, and if you freeze, a random one goes for you.
+      Two Bananas? Keep them and get rid of the Papaya. You have five seconds, and if you freeze, a random one goes for you.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/5-bingo.jpg" alt="Four chits that all say Guava, just after calling bingo.">
+      <img src="docs/5-bingo.jpg" alt="Four chits that all say Shy, just after calling bingo.">
       <h3>5. Call bingo, then race</h3>
-      The game never tells you when you have a full set, so watch your chits. The moment someone calls it, everyone else slams a hand down. Slower hands get fewer points.
+      The game never tells you when you have a full set, so watch your chits. The moment someone calls it, everyone else slams a hand down. Quick hands get a few points, but one real bingo is worth five of those.
     </td>
     <td width="50%" valign="top">
       <img src="docs/6-photo.jpg" alt="The round's scores next to a group photo captioned Round 1: Aarav called bingo!">
@@ -66,7 +66,24 @@
   </tr>
 </table>
 
-**Two ways to play.** *One category:* collect four of the same word. *Many categories:* collect a set of different words that belong together, like four rivers. There are 83 ready-made categories, from street food to space, and you can write your own.
+**Two ways to play.** *One category:* collect four of the same word. *Many categories:* collect a set of different words that belong together, like four rivers. There are 83 ready-made categories, from street food to space, and you can write your own. Every round brings a new one, and the host can always choose what comes next.
+
+## Little things to do
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/festive.jpg" alt="Eight mascots posing in a snowed-in cabin in Christmas caps, reindeer antlers, party hats and marigold crowns.">
+      <h3>Dress for the season</h3>
+      Give your mascot a Christmas cap, reindeer antlers, a party hat or a marigold crown. Everyone switches their own on or off, even in the middle of a round. Bots dress like the host.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/treats.jpg" alt="Four mascots enjoying themselves: a bear with a mug of cocoa, a robot with a slice of pizza, a cat with dango and an astronaut with lemonade.">
+      <h3>Have a sip while you wait</h3>
+      Every place serves its own drink and snack: kulhad chai and samosas on the rooftop, coconut water and corn on the beach. When the chits are with the others, help yourself. It changes nothing in the game.
+    </td>
+  </tr>
+</table>
 
 ## Ten places to sit
 
@@ -120,7 +137,8 @@ Play in the browser, or install it like an app. Open the game and choose **Insta
 - Chits travel clockwise from chair to chair, so changing seats changes who you pass to.
 - When time runs out, a random chit goes, but not one from a finished set if there's a spare.
 - Nobody starts a round with a full set, and a different player goes first each round.
-- With 5 players, points are 500, 400, 300, 200 and 100. Not tapping in time gets 0. A wrong bingo costs 50.
+- Calling bingo is worth 200 points for every player at the table, so 1000 with five. After that the quickest tap gets 200, the next 150, then 100, and everyone else in time gets 50. Too late gets 0, and a wrong bingo costs 50. So nobody can win by only tapping quickly.
+- When a round ends, the game picks a category you haven't played yet and shows it to everyone. The host can ask for another, choose one, write a new deck on the spot, or switch this off and keep the same words.
 - Someone who arrives while chits are being grabbed is dealt in. Later than that, they sit down, watch, and get chits in the next round.
 - If the host leaves, the next person who joined becomes the host.
 - The host can pause at any time in a round, except in the few seconds when everyone is racing to tap. Chits lie face down until the host presses Resume. Then there's a 3-2-1, and whoever's turn it was gets their full time again.
@@ -187,11 +205,13 @@ There are no 3D model files and no sound files in this repository. Every chair, 
 | All game rules | `server/room.ts` |
 | Timers (grabbing, tap window, reconnecting) | `TIMING` at the top of `server/room.ts` |
 | Ready-made decks, by topic | `shared/decks.ts` |
-| Early-tap penalty, player and chit limits, reactions | `shared/types.ts` |
+| Points, player and chit limits, reactions | `shared/types.ts` |
 | Screens | `client/src` |
 | Places | `client/src/scene/rooms`, one file each. Their names are in `shared/types.ts`, their pictures in `client/public/rooms` |
 | Props and photo walls | `client/src/scene/rooms/extras.ts` |
 | Mascots | Names in `shared/mascots.ts`, shapes in `client/src/scene/mascots.ts`, pictures in `client/public/portraits` |
+| Festive caps and crowns | Names in `shared/festive.ts`, shapes and how they fit each head in `client/src/scene/festive.ts`, pictures in `client/public/portraits` and `client/public/icons/festive.webp` |
+| Drinks and snacks | Names in `shared/treats.ts`, shapes in `client/src/scene/table.ts`, icons in `client/public/icons/treats.webp`, the arm movements in `client/src/scene/people.ts` |
 | The scrapbook picture | Layout and colours in `client/src/keepsake.ts`, backdrops, stickers and stamps in `client/public/album` |
 | Music and sounds | `client/src/music.ts`, `client/src/sound.ts` |
 | App name, icon and colours | `client/public/manifest.webmanifest`, `client/public/icons` |

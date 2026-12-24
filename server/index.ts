@@ -133,11 +133,11 @@ io.on('connection', (socket) => {
     free();
     if (!String(d.name ?? '').trim()) throw new GameError('Type your name first.');
     const r = openRoom();
-    const host = r.join(d.name, d.mascot);
+    const host = r.join(d.name, d.mascot, d.wear);
     r.changeSettings(host.id, { room: d.room });
     return seat(r, host);
   });
-  on('join', (d) => { free(); const r = roomFor(d.code); return seat(r, r.join(d.name, d.mascot)); });
+  on('join', (d) => { free(); const r = roomFor(d.code); return seat(r, r.join(d.name, d.mascot, d.wear)); });
   on('rejoin', (d) => {
     free();
     const r = roomFor(d.code);
@@ -161,6 +161,7 @@ io.on('connection', (socket) => {
   inRoom('leave', (r) => { const pid = me; room = null; me = ''; sockets.delete(pid); socket.leave(r.code); r.leave(pid); });
   inRoom('settings', (r, d) => r.changeSettings(me, d));
   inRoom('saveDeck', (r, d) => ({ id: r.saveDeck(me, d) }));
+  inRoom('surprise', (r) => r.surprise(me));
   inRoom('deleteDeck', (r, d) => r.deleteDeck(me, String(d.id)));
   inRoom('addBot', (r) => r.addBot(me));
   inRoom('remove', (r, d) => {
@@ -170,6 +171,7 @@ io.on('connection', (socket) => {
     if (s) { sockets.delete(pid); s.emit('removed'); s.disconnect(true); }
   });
   inRoom('mascot', (r, d) => r.changeMascot(me, d.id));
+  inRoom('wear', (r, d) => r.dressUp(me, d.id));
   inRoom('sit', (r, d) => r.sit(me, d.seat));
   inRoom('start', (r) => r.start(me));
   inRoom('next', (r) => r.next(me));
@@ -181,6 +183,7 @@ io.on('connection', (socket) => {
   inRoom('pass', (r, d) => r.pass(me, String(d.id)));
   inRoom('tap', (r, d) => r.tap(me, d));
   inRoom('react', (r, d) => r.react(me, String(d.emoji)));
+  inRoom('treat', (r, d) => r.treat(me, d.kind));
 
   socket.on('disconnect', () => {
     clearInterval(refill); clearInterval(ping);

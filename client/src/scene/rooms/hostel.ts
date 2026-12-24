@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rug, FLAT } from '../kit.ts';
 import { against, air, ceiling, doorway, type BuildRoom, cushion, eachSeat, floor, floorLamp, gradient, halo, lamp, lights, mug, onTable, picture, view } from './common.ts';
+import { plates } from '../table.ts';
 import { extras } from './extras.ts';
 
 /** A shared student room the night before nothing is due: unmade bed, posters, noodles, a fan going round. */
@@ -79,10 +80,9 @@ export const hostel: BuildRoom = (g) => {
   // low folding table, crowded with snacks
   k.cyl(1.3, 1.3, 0.05, '#c9955c', { p: [0, 0.42, 0] }, 48); k.ring(1.3, 0.026, '#f2eee2', { p: [0, 0.42, 0], r: [Math.PI / 2, 0, 0] }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; k.cyl(0.03, 0.025, 0.4, '#8d949c', { p: [Math.sin(a) * 0.85, 0.2, Math.cos(a) * 0.85] }, 8); }
   panel(g, 2.54, 2.54, paint(512, 512, (c) => { c.fillStyle = '#e2b47c'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 70; i++) { c.strokeStyle = `rgba(130,82,36,${0.08 + rnd() * 0.15})`; c.lineWidth = 1 + rnd() * 3; const y = rnd() * 512; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(170, y + 14, 340, y - 14, 512, y + 5); c.stroke(); } c.strokeStyle = 'rgba(90,50,20,.18)'; c.lineWidth = 5; for (const [x, y] of [[170, 150], [360, 330]]) { c.beginPath(); c.arc(x, y, 26, 0, 7); c.stroke(); } }), { p: [0, 0.4465, 0], r: FLAT }, { round: true });
-  [[0, '#d9603f'], [3, '#3f8a86'], [6, '#4a7cb0']].forEach(([s, c]) => onTable(k, s as number, 0.446, () => mug(k, c as string)));
+  plates(k, 'hostel', 0.446);
   for (const s of [1, 5]) onTable(k, s, 0.446, () => { k.turned([[0, 0], [0.09, 0], [0.15, 0.1], [0.14, 0.1], [0.08, 0.015], [0, 0.015]], '#fdfeff'); k.cyl(0.13, 0.12, 0.02, '#e8a83a', { p: [0, 0.08, 0] }, 16); for (let i = 0; i < 9; i++) k.ring(0.035 + (i % 3) * 0.02, 0.008, '#f7d98a', { p: [Math.sin(i * 2) * 0.05, 0.095, Math.cos(i * 2) * 0.05], r: [1.4, i, 0] }); for (const x of [0.02, 0.05]) k.cyl(0.006, 0.006, 0.3, '#8c5a3a', { p: [x, 0.13, 0], r: [0, 0, 1.2] }, 5); });
-  onTable(k, 4, 0.446, () => { k.soft(0.36, 0.03, 0.36, 0.01, '#d6a56d', { p: [0, 0.015, 0] }); k.cyl(0.155, 0.155, 0.02, '#f0c46a', { p: [0, 0.04, 0] }, 24); for (let i = 0; i < 8; i++) k.cyl(0.024, 0.024, 0.01, '#c43a31', { p: [Math.sin(i * 2.4) * 0.05 * Math.sqrt(i * 0.8), 0.055, Math.cos(i * 2.4) * 0.05 * Math.sqrt(i * 0.8)] }, 10); });
-  const cozy = air(g, 0.446, [0, 1, 3, 5, 6]);
+  const cozy = air(g, 0.446, [1, 5]);
   extras.hostel(g, k);
   k.finish();
   return {
