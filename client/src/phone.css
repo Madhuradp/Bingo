@@ -1,8 +1,11 @@
 /* Phones. The place fills the whole screen and everything else floats on it, near the thumb.
    Whatever isn't needed this moment is one tap away, in a panel that slides up. */
-.app.phone { --bar: 0px; --top: env(safe-area-inset-top); --low: env(safe-area-inset-bottom); --glass: rgb(20 26 63 / .66); height: 100dvh; min-height: 0; overflow: hidden; }
+.app.phone { --bar: 0px; --top: env(safe-area-inset-top); --low: env(safe-area-inset-bottom); --glass: rgb(20 26 63 / .66); --edge: 0 0 2px rgb(12 15 38 / .9), 0 1px 3px rgb(12 15 38 / .85), 0 0 9px rgb(12 15 38 / .6); height: 100dvh; min-height: 0; overflow: hidden; }
 
 /* ---- floating on the place ---- */
+/* No wide shades here: they make the whole place look dull. Each text brings its own dark edge (--edge) instead. */
+.phone .scene::after { background: radial-gradient(ellipse at 50% 46%, transparent 62%, rgb(12 8 24 / .2)); }
+.phone .mine::before { display: none; }
 .phone .bar { position: fixed; inset: calc(12px + var(--top)) max(12px, env(safe-area-inset-right)) auto max(12px, env(safe-area-inset-left)); height: auto; padding: 0; gap: 8px; background: none; pointer-events: none; }
 .phone .bar > button { pointer-events: auto; border: 0; background: var(--glass); min-height: 44px; }
 .pill { margin-right: auto; padding: 2px 14px 0 16px; gap: 8px; border-radius: 22px; font-size: 16px; } .pill svg { width: 11px; height: 8px; margin-bottom: 3px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
@@ -12,20 +15,18 @@
 .phone .cheese { height: 42dvh; padding-top: 40px; }
 
 /* names: only the one that matters now gets a label */
-.phone .slip { background: none; box-shadow: none; color: var(--paper); padding: 5px 8px 3px; border-radius: 13px; gap: 5px; text-shadow: 0 0 3px rgb(12 15 38 / .95), 0 1px 3px rgb(12 15 38 / .9), 0 0 10px rgb(12 15 38 / .75); }
+.phone .slip { background: none; box-shadow: none; color: var(--paper); padding: 5px 8px 3px; border-radius: 13px; gap: 5px; text-shadow: var(--edge); }
 .phone .slip small { color: inherit; } .phone .active .slip { background: var(--marigold); color: #2b1d00; text-shadow: none; box-shadow: 0 2px 6px rgb(0 0 0 / .35); } .phone .slip em { right: -7px; text-shadow: none; }
 .phone .sit { min-height: 0; width: 22px; height: 22px; padding: 0; border-width: 2px; border-style: solid; border-radius: 50%; background: rgb(12 15 38 / .3); opacity: .85; } .phone .sit::after { inset: -10px; }
 
 /* ---- playing ---- */
-.phone .table { height: 100dvh; padding: calc(104px + var(--top)) max(10px, env(safe-area-inset-right)) calc(16px + var(--low)) max(10px, env(safe-area-inset-left)); }
-.phone .table::before { content: ''; position: fixed; inset: 0 0 auto; height: 185px; z-index: -1; background: linear-gradient(rgb(12 15 38 / .72), rgb(12 15 38 / .45) 60%, transparent); }
-.phone .table > .countdown { position: fixed; inset: var(--top) 0 auto; z-index: 13; height: 4px; border-radius: 0; background: rgb(253 254 255 / .28); }
+.phone .table { height: 100dvh; padding: calc(120px + var(--top)) max(10px, env(safe-area-inset-right)) calc(16px + var(--low)) max(10px, env(safe-area-inset-left)); }
+.phone .table > .countdown { position: fixed; inset: var(--top) 0 auto; z-index: 13; height: 4px; border-radius: 0; background: rgb(12 15 38 / .45); }
 .phone .table > .countdown:has(+ .loud) { height: 7px; } .phone .table > .countdown i { background: var(--marigold); }
-.say { position: absolute; inset: calc(66px + var(--top)) 14px auto; text-align: center; line-height: 1.15; text-wrap: balance; text-shadow: 0 2px 8px rgb(0 0 0 / .55); }
+.say { position: absolute; inset: calc(66px + var(--top)) 14px auto; text-align: center; line-height: 1.15; text-wrap: balance; text-shadow: var(--edge), 0 0 16px rgb(12 15 38 / .75), 0 0 30px rgb(12 15 38 / .55); }
 .say p { font-size: 20px; } .say b { color: var(--marigold); } .say small { display: block; font-size: 15px; margin-top: 3px; }
 .say.loud p { font-size: 28px; line-height: 1.05; }
 .phone .mine { position: relative; max-width: 560px; }
-.phone .mine::before { height: 270px; background: linear-gradient(transparent, rgb(12 15 38 / .8) 62%); }
 .phone .hand { flex-wrap: wrap; height: calc(2 * var(--h) + 6px); margin: 0; }
 /* one row, and the chit you were just given above it */
 .phone .hand.row1 { flex-wrap: wrap-reverse; align-content: flex-start; height: var(--h); gap: 8px 6px; }
@@ -49,8 +50,7 @@
 /* ---- lobby, results, first screen: the place on top, one short sheet below ---- */
 .phone .split { height: 100dvh; flex: none; }
 .phone .split .window { flex: 1 1 0; height: auto; min-height: 0; margin-top: calc(60px + var(--top)); }
-.phone .split::before { content: ''; position: fixed; inset: 0 0 auto; height: 130px; z-index: -1; background: linear-gradient(rgb(12 15 38 / .5), transparent); }
-.phone .sheet { flex: 0 1 auto; max-height: calc(100dvh - 150px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; gap: 0; padding: 18px 18px calc(16px + var(--low)); border-radius: 22px 22px 0 0; background: var(--paper); box-shadow: 0 -8px 24px rgb(12 15 38 / .3); }
+.phone .sheet { flex: 0 1 auto; max-height: calc(100dvh - 150px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; gap: 0; padding: 18px 18px calc(16px + var(--low)); border-radius: 22px 22px 0 0; background: var(--paper); box-shadow: 0 -4px 16px rgb(12 15 38 / .18); }
 .phone .main, .go button { min-height: 54px; border-radius: 14px; font-size: 19px; }
 .note { font-size: 16px; line-height: 1.25; text-align: center; margin-top: 10px; } .note .link { min-height: 30px; padding: 0 4px; font-weight: 700; }
 .go { display: flex; gap: 10px; margin-top: 14px; } .go .main { flex: 1; padding: 4px 8px; }
@@ -76,7 +76,7 @@
 .phone .sheet > .link { justify-self: center; margin: 4px 0 -8px; }
 
 .phone .home .window { height: auto; margin-top: calc(148px + var(--top)); padding: 0; background: none; } .phone .home .title { position: absolute; inset: calc(26px + var(--top)) 16px auto; display: grid; justify-items: center; text-align: center; }
-.phone .home h1 { font-size: clamp(64px, 21vw, 92px); } .phone .home .lead { font-size: 18px; text-shadow: 0 1px 6px rgb(12 15 38 / .8); } .phone .home::before { height: 220px; background: linear-gradient(rgb(12 15 38 / .66), rgb(12 15 38 / .5) 60%, transparent); }
+.phone .home h1 { font-size: clamp(64px, 21vw, 92px); } .phone .home .lead { font-size: 18px; text-shadow: var(--edge), 0 0 16px rgb(12 15 38 / .7); } .phone .home h1 { text-shadow: 0 2px 10px rgb(12 15 38 / .55); }
 .phone .home form { gap: 12px; } .phone .home input { min-height: 50px; border-radius: 12px; }
 .whoami { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: end; } .whoami button { position: relative; width: 80px; height: 80px; min-height: 0; padding: 0; border: 0; border-radius: 22px; background: #fff3cf; align-items: flex-start; } .whoami button i { position: absolute; inset: auto 6px -7px; background: var(--ink); color: #fff; border-radius: 10px; font-style: normal; font-size: 13px; line-height: 1; padding: 5px 0 3px; }
 .whoami small { grid-column: 1 / -1; margin-top: 8px; color: var(--ink-soft); line-height: 1.25; }
@@ -111,8 +111,8 @@
   .phone .home .window { margin-top: 110px; } .phone .home .title { right: calc(min(400px, 52vw) + 10px); top: 14px; } .phone .home h1 { font-size: 64px; }
   .phone .results h1 { font-size: 25px; }
   .phone .cheese { inset: 0 min(400px, 52vw) 0 0; height: auto; padding: 0; }
-  .phone .table { padding-top: calc(52px + var(--top)); padding-bottom: calc(12px + var(--low)); } .phone .table::before { height: 120px; } .say { inset: calc(14px + var(--top)) 150px auto; } .say.loud p { font-size: 24px; } .phone .toasts { inset-block-start: 58px; }
-  .phone .mine { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 760px; } .phone .mine::before { height: 150px; }
+  .phone .table { padding-top: calc(72px + var(--top)); padding-bottom: calc(12px + var(--low)); } .say { inset: calc(14px + var(--top)) 150px auto; } .say.loud p { font-size: 24px; } .phone .toasts { inset-block-start: 58px; }
+  .phone .mine { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 760px; }
   .phone .mine .hand { margin: 0 200px 0 72px; } .phone .mine .hand + .dock { position: absolute; inset: auto 0 0; margin: 0; pointer-events: none; grid-template-columns: 54px minmax(0, 1fr) 54px; } .phone .mine .hand + .dock .big { text-align: right; } .phone .mine .hand + .dock .bingo { width: 116px; min-height: 56px; font-size: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .phone dialog.page[open], .phone dialog::backdrop, .pop { animation-duration: .01s; } .dock .treatpic, .more img { animation: none !important; } }
