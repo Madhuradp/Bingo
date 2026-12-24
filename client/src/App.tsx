@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ROOMS, type RoomId } from '../../shared/types.ts';
-import { AppleInstall, HowToPlay } from './bits.tsx';
+import { AppleInstall, HowToPlay, isFree } from './bits.tsx';
 import { savedWear } from './Festive.tsx';
 import { Home } from './Home.tsx';
 import { Lobby } from './Lobby.tsx';
 import { MascotDialog, savedMascot } from './MascotPicker.tsx';
 import { PauseButton } from './Paused.tsx';
-import { Album, Photographer } from './Photos.tsx';
+import { Album, Photographer, usePlace } from './Photos.tsx';
+import { placeOf } from './Places.tsx';
 import { Final, RoundEnd } from './Results.tsx';
-import { RoomScene, isFree, type Look } from './RoomScene.tsx';
+import { RoomScene, type Look } from './RoomScene.tsx';
 import { Table } from './Table.tsx';
-import { act, leave, local, saved, useStore } from './net.ts';
+import { act, leave, local, saved, toast as say, useStore } from './net.ts';
 import { useCamera, usePrints } from './photo.ts';
 import { ambience, mood, setVolume, sound, useVolume } from './sound.ts';
 import { install, isApple, setSimple, stayAwake, useUi } from './ui.ts';
@@ -21,12 +22,19 @@ export function App() {
   // Before you are in a room, show the last one you sat in, or the one you're invited to.
   const [door, setDoor] = useState<RoomId>(() => ROOMS.find((r) => r.id === saved.get(local, 'room'))?.id ?? 'cabin');
   const [look, setLook] = useState<Look>(() => ({ mascot: savedMascot(), wear: savedWear() }));
-  const room = view?.settings.room ?? door;
+  const room = usePlace(view, door);
   const inRoom = !!view;
   const change = useCallback((patch: Partial<Look>) => setLook((old) => ({ ...old, ...patch })), []);
   useEffect(() => { if (inRoom) return () => setLook({ mascot: savedMascot(), wear: savedWear() }); }, [inRoom]); // as they were changed in the room
 
   useEffect(() => { ambience(inRoom ? room : null); if (inRoom) saved.set(local, 'room', room); }, [inRoom, room]);
+  // Between rounds the host can take everyone somewhere else.
+  const was = useRef<RoomId | null>(null);
+  useEffect(() => {
+    if (view && view.phase !== 'lobby' && was.current && was.current !== room) say(`New place: ${placeOf(room).name}`);
+    was.current = inRoom ? room : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the place on this screen changes
+  }, [inRoom, room]);
   const paused = !!view?.pause;
   useEffect(() => { mood(!paused && ['pick', 'open', 'play'].includes(view?.phase ?? ''), view?.phase === 'bingo'); }, [view?.phase, paused]);
   useEffect(() => { void stayAwake(inRoom); }, [inRoom]);
@@ -56,7 +64,7 @@ function TopBar() {
   const running = view.phase !== 'lobby' && view.phase !== 'gameEnd';
   return (
     <header className="bar">
-      <strong>{running ? `Round ${view.round}${view.settings.endBy === 'rounds' ? ` of ${view.settings.rounds}` : ''}` : ROOMS.find((r) => r.id === view.settings.room)?.name}</strong>
+      <strong>{running ? `Round ${view.round}${view.settings.endBy === 'rounds' ? ` of ${view.settings.rounds}` : ''}` : placeOf(view.settings.room).name}</strong>
       <span>{running && view.settings.endBy === 'points' ? `First to ${view.settings.targetScore}` : <><i>Room </i>{view.code}</>}</span>
       <PauseButton />
       <PhotosButton />

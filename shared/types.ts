@@ -30,6 +30,8 @@ export const SEATS = 8;
 
 export interface Settings {
   room: RoomId;
+  /** After each round everyone moves to a place they haven't been to in this game. The host can still choose another. */
+  freshPlaces: boolean;
   /** single: K copies of one word make a set. multi: K different words of one category make a set. */
   mode: Mode;
   deckId: string;
@@ -99,9 +101,17 @@ export interface Award { title: string; name: string; detail: string }
 /** What a group photo shows. Each device draws the picture from this, so no pictures are ever sent or stored. */
 export interface Photo {
   round: number;
+  /** Where everyone was sitting. It stays so when they move on. */
+  room: RoomId;
   winner: string;
   setName: string;
   people: { name: string; mascot: string; wear: string; won: boolean }[];
+}
+/** The place of a whole game: where most of its rounds were played. When places are level, the one everybody sat in first. */
+export function mainPlace(photos: Photo[]): RoomId | undefined {
+  const rounds = new Map<RoomId, number>(); // in the order the places were first sat in, and sorting keeps that
+  for (const { room } of photos) rounds.set(room, (rounds.get(room) ?? 0) + 1);
+  return [...rounds].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
 export interface FinalResult {

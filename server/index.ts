@@ -161,7 +161,7 @@ io.on('connection', (socket) => {
   inRoom('leave', (r) => { const pid = me; room = null; me = ''; sockets.delete(pid); socket.leave(r.code); r.leave(pid); });
   inRoom('settings', (r, d) => r.changeSettings(me, d));
   inRoom('saveDeck', (r, d) => ({ id: r.saveDeck(me, d) }));
-  inRoom('surprise', (r) => r.surprise(me));
+  inRoom('surprise', (r, d) => r.surprise(me, d.what));
   inRoom('deleteDeck', (r, d) => r.deleteDeck(me, String(d.id)));
   inRoom('addBot', (r) => r.addBot(me));
   inRoom('remove', (r, d) => {

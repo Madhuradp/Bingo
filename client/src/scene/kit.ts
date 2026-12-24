@@ -256,9 +256,9 @@ export function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D, 
 export function panel(group: THREE.Object3D, w: number, h: number, map: THREE.Texture, place: Place, opts: { lit?: boolean; clear?: boolean; round?: boolean } = {}) {
   const g = opts.round ? new THREE.CircleGeometry(w / 2, 48) : new THREE.PlaneGeometry(w, h);
   const material = opts.lit === false
-    ? new THREE.MeshBasicMaterial({ map, transparent: opts.clear, toneMapped: false, depthWrite: !opts.clear })
+    ? new THREE.MeshBasicMaterial({ map, transparent: !!opts.clear, toneMapped: false, depthWrite: !opts.clear })
     // The picture is also used as a height map, so gaps between boards and tiles have depth.
-    : new THREE.MeshStandardMaterial({ map, bumpMap: opts.clear ? null : map, bumpScale: 1.6, roughness: opts.clear ? 0.95 : 0.66, transparent: opts.clear, depthWrite: !opts.clear });
+    : new THREE.MeshStandardMaterial({ map, bumpMap: opts.clear ? null : map, bumpScale: 1.6, roughness: opts.clear ? 0.95 : 0.66, transparent: !!opts.clear, depthWrite: !opts.clear });
   const mesh = new THREE.Mesh(g, material);
   mesh.applyMatrix4(matrix(place));
   mesh.receiveShadow = opts.lit !== false;

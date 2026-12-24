@@ -79,7 +79,7 @@ export class Room {
   hostId = '';
   customDecks: Deck[] = [];
   settings: Settings = {
-    room: 'cabin', mode: 'single', deckId: 'fruits',
+    room: 'cabin', freshPlaces: false, mode: 'single', deckId: 'fruits',
     deckIds: ['fruits', 'colours', 'flowers', 'vehicles', 'languages'], freshDecks: true,
     cardsEach: 4, turnSeconds: 5, lookSeconds: 10, endBy: 'rounds', rounds: 5, targetScore: 2500,
     silent: false, showCategory: false,
@@ -342,10 +342,10 @@ export class Room {
 
   get decks() { return [...BUILT_IN_DECKS, ...this.customDecks]; }
 
-  /** Categories can be chosen before a game, and between rounds for the next one. Never while a round is running. */
+  /** The categories and the place can be chosen before a game, and between rounds for the next one. Never while a round is running. */
   private requireChoosing(pid: string) {
     this.requireHost(pid);
-    if (this.phase !== 'lobby' && this.phase !== 'roundEnd') throw new GameError('You can choose new categories when this round is over.');
+    if (this.phase !== 'lobby' && this.phase !== 'roundEnd') throw new GameError('You can change that when this round is over.');
   }
 
   changeSettings(pid: string, patch: Partial<Settings>) {
@@ -353,10 +353,11 @@ export class Room {
     const s = this.settings;
     let p = (patch && typeof patch === 'object' ? patch : {}) as Partial<Settings>;
     // The rest of the settings stay as they are until the game is over.
-    if (this.phase === 'roundEnd') p = { deckId: p.deckId, deckIds: p.deckIds, freshDecks: p.freshDecks };
+    if (this.phase === 'roundEnd') p = { room: p.room, freshPlaces: p.freshPlaces, deckId: p.deckId, deckIds: p.deckIds, freshDecks: p.freshDecks };
     const known = new Set(this.decks.map((d) => d.id));
     this.settings = {
       room: ROOMS.find((r) => r.id === p.room)?.id ?? s.room,
+      freshPlaces: typeof p.freshPlaces === 'boolean' ? p.freshPlaces : s.freshPlaces,
       mode: p.mode === 'single' || p.mode === 'multi' ? p.mode : s.mode,
       deckId: p.deckId && known.has(p.deckId) ? p.deckId : s.deckId,
       deckIds: Array.isArray(p.deckIds) ? [...new Set(p.deckIds)].filter((d) => known.has(d)) : s.deckIds,
@@ -370,15 +371,23 @@ export class Room {
       silent: typeof p.silent === 'boolean' ? p.silent : s.silent,
       showCategory: typeof p.showCategory === 'boolean' ? p.showCategory : s.showCategory,
     };
+    // Switching these on counts for the next round already, unless the host has just chosen a place for it.
     if (this.phase === 'roundEnd' && this.settings.freshDecks && !s.freshDecks) this.chooseFresh();
+    if (this.phase === 'roundEnd' && this.settings.freshPlaces && !s.freshPlaces && this.photos.at(-1)?.room === this.settings.room) this.goElsewhere();
     this.changed();
   }
 
-  /** The host pressed Surprise me. */
-  surprise(pid: string) {
+  /** The host pressed Surprise me, for the words or for the place. */
+  surprise(pid: string, what?: unknown) {
     this.requireChoosing(pid);
-    this.chooseFresh();
+    if (what === 'place') this.goElsewhere(); else this.chooseFresh();
     this.changed();
+  }
+  /** First any place this game hasn't been to, then the one it left longest ago. */
+  private goElsewhere() {
+    const been = this.photos.map((p) => p.room);
+    this.settings.room = shuffle(ROOMS.map((r) => r.id).filter((r) => r !== this.settings.room))
+      .sort((a, b) => been.lastIndexOf(a) - been.lastIndexOf(b))[0];
   }
   /** Everything that would fit: first what this room has never played, then what it played longest ago. */
   private leastPlayed() {
@@ -729,7 +738,7 @@ export class Room {
     this.players.forEach((p) => { const row = rows.find((r) => r.playerId === p.id); p.gained = row ? row.points - row.penalty : null; });
     // Everyone in the room is in the picture, also those who only watched. Mascots at the time are kept.
     this.photos.push({
-      round: this.round, winner: this.find(byId).name, setName: cards[0].groupName,
+      round: this.round, room: this.settings.room, winner: this.find(byId).name, setName: cards[0].groupName,
       people: this.players.filter((p) => !p.left).sort((a, b) => a.seat - b.seat).map((p) => ({ name: p.name, mascot: p.mascot, wear: this.wearOf(p), won: p.id === byId })),
     });
     const s = this.settings;
@@ -742,6 +751,7 @@ export class Room {
     this.phase = 'roundEnd';
     this.players.filter((p) => p.left).forEach((p) => this.drop(p));
     if (s.freshDecks && !this.result.isLast) this.chooseFresh();
+    if (s.freshPlaces && !this.result.isLast) this.goElsewhere();
     this.changed();
   }
 

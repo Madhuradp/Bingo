@@ -59,7 +59,7 @@
       The game never tells you when you have a full set, so watch your chits. The moment someone calls it, everyone else slams a hand down. Quick hands get a few points, but one real bingo is worth five of those.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/6-photo.jpg" alt="The round's scores next to a group photo captioned Round 1: Aarav called bingo!">
+      <img src="docs/6-photo.jpg" alt="The round's scores and a group photo of the whole table. Under them, the next category and a button to change the place.">
       <h3>6. Say cheese</h3>
       The whole table poses for a photo after every round. It goes up on the wall, and you can download it.
     </td>
@@ -87,7 +87,7 @@
 
 ## Ten places to sit
 
-Every place is a full 3D scene with its own music and background sound. Drag to look around it through your mascot's eyes, or tap an empty chair to move there.
+Every place is a full 3D scene with its own music and background sound. Drag to look around it through your mascot's eyes, or tap an empty chair to move there. Between rounds the host can take everyone somewhere else, or let the game pick a new place every round, so one evening can go from the cabin to the beach to a rooftop.
 
 <p><img src="docs/places.jpg" width="100%" alt="All ten places with mascots at the table: Snowed-in cabin, Haveli baithak, Student bedroom, Attic hideout, Winter tatami room, Monsoon balcony, Cherry blossom tree, Playground, Beach bonfire and Kite rooftop."></p>
 
@@ -101,9 +101,9 @@ The bots are robots, so you always know who's real.
 
 ## A picture to remember it by
 
-The round photos hang on the wall (or on a washing line outdoors) while you play. When the game ends, download them all as one scrapbook page, decorated with things from the place you sat in.
+The round photos hang on the wall (or on a washing line outdoors) while you play, and they come along when you change places. When the game ends, download them all as one scrapbook page, decorated with things from the place where you played the most rounds.
 
-<p><img src="docs/collages.jpg" width="100%" alt="Three scrapbook pages, from the cherry blossom tree, the winter tatami room and the haveli, each with group photos, stickers, stamps and final scores."></p>
+<p><img src="docs/collages.jpg" width="100%" alt="Three scrapbook pages, set under the cherry blossom tree, in the winter tatami room and in the haveli, each with group photos, stickers, stamps and final scores. The first game moved between four places, and its photos show each of them."></p>
 
 Photos are drawn on your own device and never uploaded. They disappear when the next game starts.
 
@@ -139,6 +139,7 @@ Play in the browser, or install it like an app. Open the game and choose **Insta
 - Nobody starts a round with a full set, and a different player goes first each round.
 - Calling bingo is worth 200 points for every player at the table, so 1000 with five. After that the quickest tap gets 200, the next 150, then 100, and everyone else in time gets 50. Too late gets 0, and a wrong bingo costs 50. So nobody can win by only tapping quickly.
 - When a round ends, the game picks a category you haven't played yet and shows it to everyone. The host can ask for another, choose one, write a new deck on the spot, or switch this off and keep the same words.
+- Between rounds the host can also move everyone to another place, or switch on "New place every round" and let the game do it. A group photo always shows the place where it was taken. The scrapbook page at the end is set in the place with the most rounds, or if some are level, in the one of those you sat in first.
 - Someone who arrives while chits are being grabbed is dealt in. Later than that, they sit down, watch, and get chits in the next round.
 - If the host leaves, the next person who joined becomes the host.
 - The host can pause at any time in a round, except in the few seconds when everyone is racing to tap. Chits lie face down until the host presses Resume. Then there's a 3-2-1, and whoever's turn it was gets their full time again.
@@ -212,7 +213,7 @@ There are no 3D model files and no sound files in this repository. Every chair, 
 | Mascots | Names in `shared/mascots.ts`, shapes in `client/src/scene/mascots.ts`, pictures in `client/public/portraits` |
 | Festive caps and crowns | Names in `shared/festive.ts`, shapes and how they fit each head in `client/src/scene/festive.ts`, pictures in `client/public/portraits` and `client/public/icons/festive.webp` |
 | Drinks and snacks | Names in `shared/treats.ts`, shapes in `client/src/scene/table.ts`, icons in `client/public/icons/treats.webp`, the arm movements in `client/src/scene/people.ts` |
-| The scrapbook picture | Layout and colours in `client/src/keepsake.ts`, backdrops, stickers and stamps in `client/public/album` |
+| The scrapbook picture | Layout and colours in `client/src/keepsake.ts`, backdrops, stickers and stamps in `client/public/album`. `mainPlace` in `shared/types.ts` decides which place it is set in |
 | Music and sounds | `client/src/music.ts`, `client/src/sound.ts` |
 | App name, icon and colours | `client/public/manifest.webmanifest`, `client/public/icons` |
 | What people see when you share the link | Picture in `client/public/share.jpg`, words in `server/preview.ts` |

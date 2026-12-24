@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SEATS, type RoomId, type RoomView } from '../../shared/types.ts';
-import { points } from './bits.tsx';
+import { isFree, points } from './bits.tsx';
 import { WallBar } from './Photos.tsx';
 import { act, local, onEvent, saved, toast } from './net.ts';
 import { useShouts } from './Treats.tsx';
@@ -12,8 +12,6 @@ import { setSimple } from './ui.ts';
 
 /** Who you are going to be, before you are in a room. */
 export interface Look { mascot: string; wear: string }
-/** Any time except in the middle of your own round. */
-export const isFree = (view: RoomView) => ['lobby', 'roundEnd', 'gameEnd'].includes(view.phase) || !view.order.includes(view.meId);
 
 function sceneState(view: RoomView | null, room: RoomId, preview: Look, cheer: boolean): SceneState {
   // Before joining, the mascot you're choosing is already sitting across the table.
@@ -41,7 +39,7 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const [shown, setShown] = useState(false);            // the first place has been drawn
-  const [here, setHere] = useState<RoomId | null>(null); // the newest place that has been fetched
+  const [here, setHere] = useState<RoomId | null>(null); // the newest place that has been fetched. Until then, everyone stays where they are.
   const shout = useShouts(room);
   const [grabbed, setGrabbed] = useState<number[]>([]);
   const [looking, setLooking] = useState(false);
@@ -94,9 +92,9 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
     loadRoom(room).then(() => { if (!off) setHere(room); }, () => { if (!off) toast('That place didn’t load. Check your internet and reload the page.'); });
     return () => { off = true; };
   }, [room]);
-  useEffect(() => { if (here === room) stage?.update(sceneState(view, room, preview, cheer)); }, [stage, here, view, room, preview, cheer]);
-  useEffect(() => { if (stage && shown && view) setCamera({ snap: (p) => stage.snap(p), flash: () => stage.flashNow(), visit: (at) => stage.goToPhoto(at) }); return () => setCamera(null); }, [stage, shown, !view]);
-  useEffect(() => { if (here === room) stage?.hang(prints); }, [stage, here, prints, room]);
+  useEffect(() => { if (here) stage?.update(sceneState(view, here, preview, cheer)); }, [stage, here, view, preview, cheer]);
+  useEffect(() => { if (stage && shown && view) setCamera({ snap: (p) => stage.snap(p), rest: () => stage.rest(), flash: () => stage.flashNow(), visit: (at) => stage.goToPhoto(at) }); return () => setCamera(null); }, [stage, shown, !view]);
+  useEffect(() => stage?.hang(prints), [stage, prints]);
   useEffect(() => { if (view?.phase === 'bingo') stage?.thump(); }, [stage, view?.phase]);
 
   useEffect(() => onEvent((e) => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test, beforeEach, afterEach } from 'node:test';
 import { BUILT_IN_DECKS } from '../shared/decks.ts';
 import { Room, TIMING } from '../server/room.ts';
-import type { RoomEvent, Settings } from '../shared/types.ts';
+import { mainPlace, type Photo, type RoomEvent, type RoomId, type Settings } from '../shared/types.ts';
 
 beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 }));
 afterEach(() => mock.timers.reset());
@@ -435,7 +435,7 @@ test('many categories: each round gets a fresh set for everyone', () => {
   assert.equal(new Set(seen).size, 30);
 });
 
-test('between rounds the host can choose the next category, and only that', () => {
+test('between rounds the host can choose the next category, and the rest of the settings stay', () => {
   const { room, ps, host } = game(4);
   room.start(host);
   assert.throws(() => room.changeSettings(host, { deckId: 'birds' }), /when this round is over/);
@@ -444,9 +444,9 @@ test('between rounds the host can choose the next category, and only that', () =
   giveSet(room, ps[1].id); room.tap(ps[1].id, {}); tick(TIMING.bingoWindow);
   assert.throws(() => room.changeSettings(ps[1].id, { deckId: 'birds' }), /Only the host/);
   assert.throws(() => room.surprise(ps[1].id), /Only the host/);
-  room.changeSettings(host, { deckId: 'birds', cardsEach: 6, rounds: 1, mode: 'multi', room: 'beach' });
+  room.changeSettings(host, { deckId: 'birds', cardsEach: 6, rounds: 1, mode: 'multi', turnSeconds: 15 });
   assert.equal(room.settings.deckId, 'birds');
-  assert.deepEqual([room.settings.cardsEach, room.settings.rounds, room.settings.mode, room.settings.room], [4, 5, 'single', 'cabin']);
+  assert.deepEqual([room.settings.cardsEach, room.settings.rounds, room.settings.mode, room.settings.turnSeconds], [4, 5, 'single', 5]);
   assert.equal(room.view(ps[1].id).settings.deckId, 'birds', 'everyone sees what is next');
   const own = room.saveDeck(host, { name: 'Our gang', words: ['Riya', 'Aman', 'Zoya', 'Dev', 'Isha'] });
   room.changeSettings(host, { deckId: own });
@@ -530,4 +530,86 @@ test('a sip or a bite: when the chits are elsewhere, at a human pace, and never 
   assert.ok(ps.every((p) => p.score === 0));
   room.end(host);
   assert.deepEqual(room.view(host).final!.awards.at(-1), { title: 'Here for the snacks', name: ps[3].name, detail: '3 sips and bites' });
+});
+
+test('between rounds the host can take everyone to another place, and each photo keeps its own', () => {
+  const { room, ps, host } = game(4, { rounds: 4 });
+  room.start(host);
+  assert.throws(() => room.changeSettings(host, { room: 'beach' }), /when this round is over/);
+  tick(TIMING.pick + room.settings.lookSeconds * 1000);
+  assert.throws(() => room.changeSettings(host, { room: 'beach' }), /when this round is over/);
+  giveSet(room, host); room.tap(host, {});
+  assert.throws(() => room.changeSettings(host, { room: 'beach' }), /when this round is over/, 'not while everyone is racing to tap');
+  tick(TIMING.bingoWindow);
+  assert.throws(() => room.changeSettings(ps[1].id, { room: 'beach' }), /Only the host/);
+
+  const category = room.settings.deckId, chairs = room.players.map((p) => p.seat);
+  room.changeSettings(host, { room: 'beach' });
+  for (const p of ps) assert.equal(room.view(p.id).settings.room, 'beach', 'everyone goes');
+  assert.equal(room.settings.deckId, category, 'the next category is still the same');
+  assert.deepEqual(room.players.map((p) => p.seat), chairs, 'and so are the chairs');
+  assert.equal(room.view(host).photos[0].room, 'cabin', 'the photo was taken before they left');
+  room.changeSettings(host, { room: 'moon' as RoomId });
+  assert.equal(room.settings.room, 'beach', 'no such place');
+
+  playRound(room, host); playRound(room, host);
+  room.changeSettings(host, { room: 'attic' });
+  playRound(room, host);
+  assert.deepEqual(room.view(host).photos.map((p) => p.room), ['cabin', 'beach', 'beach', 'attic']);
+  room.next(host);
+  assert.equal(room.phase, 'gameEnd');
+  assert.equal(mainPlace(room.view(host).photos), 'beach');
+  assert.throws(() => room.changeSettings(host, { room: 'cabin' }), /when this round is over/);
+  room.start(host); // another game begins where the last one ended
+  assert.equal(room.settings.room, 'attic');
+  assert.deepEqual(room.view(host).photos, []);
+});
+
+test('the final picture is set where most rounds were played, or in the first of those that are level', () => {
+  const after = (...rooms: RoomId[]) => mainPlace(rooms.map((room, i): Photo => ({ round: i + 1, room, winner: '', setName: '', people: [] })));
+  assert.equal(after('cabin', 'cabin', 'cabin'), 'cabin');
+  assert.equal(after('cabin', 'beach', 'beach'), 'beach');
+  assert.equal(after('rooftop', 'beach', 'attic', 'cabin'), 'rooftop', 'all different: the first one');
+  assert.equal(after('cabin', 'beach', 'attic', 'attic', 'beach'), 'beach', 'two are level: the earlier of the two');
+  assert.equal(after('beach', 'cabin', 'beach', 'cabin'), 'beach');
+  assert.equal(after('cabin', 'beach', 'cabin', 'beach', 'beach'), 'beach', 'coming back counts');
+  assert.equal(after(), undefined);
+});
+
+test('new place every round: nowhere twice while there are places left, and the host can still choose', () => {
+  const { room, ps, host } = game(3, { rounds: 14, freshPlaces: true });
+  for (let i = 0; i < 10; i++) playRound(room, host);
+  assert.equal(new Set(room.view(host).photos.map((p) => p.room)).size, 10, 'ten rounds in ten places');
+  assert.equal(room.settings.room, 'cabin', 'after all of them, the one they left longest ago');
+  room.changeSettings(host, { room: 'rooftop' });
+  playRound(room, host);
+  assert.equal(room.view(host).photos[10].room, 'rooftop', 'the host chose this one');
+  assert.notEqual(room.settings.room, 'rooftop');
+  room.changeSettings(host, { freshPlaces: false, room: 'attic' });
+  playRound(room, host);
+  assert.equal(room.settings.room, 'attic', 'switched off: we stay');
+  room.changeSettings(host, { freshPlaces: true });
+  assert.notEqual(room.settings.room, 'attic', 'switched on again: off we go');
+  const next = room.settings.room;
+  room.changeSettings(host, { freshPlaces: false }); room.changeSettings(host, { freshPlaces: true });
+  assert.equal(room.settings.room, next, 'they have only just been taken there, so there is no need to move again');
+  playRound(room, host); playRound(room, host);
+  assert.equal(room.view(host).result!.isLast, true);
+  assert.equal(room.settings.room, room.view(host).photos[13].room, 'nobody moves after the last round');
+  assert.throws(() => room.surprise(ps[1].id, 'place'), /Only the host/);
+});
+
+test('surprise me for the place: somewhere new, and the words stay', () => {
+  for (let i = 0; i < 40; i++) {
+    const { room, host } = game(3, { rounds: 5 });
+    playRound(room, host); room.changeSettings(host, { room: 'beach' }); playRound(room, host);
+    const words = room.settings.deckId;
+    room.surprise(host, 'place');
+    assert.ok(!['cabin', 'beach'].includes(room.settings.room), room.settings.room);
+    assert.equal(room.settings.deckId, words);
+    const place = room.settings.room;
+    room.surprise(host);
+    assert.equal(room.settings.room, place, 'and the other way round');
+    assert.notEqual(room.settings.deckId, words);
+  }
 });

@@ -1,31 +1,32 @@
 import { useSyncExternalStore } from 'react';
-import type { Photo, RoomId } from '../../shared/types.ts';
+import type { Photo } from '../../shared/types.ts';
 import { ACROSS, portrait } from '../../shared/mascots.ts';
 import { isApple } from './ui.ts';
 
 // Group photos are drawn on each player's own device and kept only in memory: closing the game or starting a new one clears them.
 export const PHOTO_W = 1120, PHOTO_H = 800;
-export const keyOf = (p: Photo, room: RoomId) => room + JSON.stringify(p);
+export const keyOf = (p: Photo) => JSON.stringify(p);
 
 export interface Print { key: string; round: number; canvas: HTMLCanvasElement; url: string }
-let prints: Print[] = [];
+let prints: Print[] = [], wanted: string[] = [];
 const watchers = new Set<() => void>();
 const tell = () => watchers.forEach((w) => w());
 export const usePrints = () => useSyncExternalStore((w) => { watchers.add(w); return () => watchers.delete(w); }, () => prints);
 export const hasPrint = (key: string) => prints.some((p) => p.key === key);
 export function addPrint(key: string, round: number, canvas: HTMLCanvasElement) {
-  if (hasPrint(key)) return;
+  if (hasPrint(key) || !wanted.includes(key)) return;
   prints = [...prints, { key, round, canvas, url: canvas.toDataURL('image/jpeg', 0.9) }].sort((a, b) => a.round - b.round);
   tell();
 }
 /** Throw away every photo that isn't part of this game any more. */
 export function keepPrints(keys: string[]) {
+  wanted = keys;
   const left = prints.filter((p) => keys.includes(p.key));
   if (left.length !== prints.length) { prints = left; tell(); }
 }
 
-/** The 3D place, when there is one: it takes the pictures and shows them on its wall. */
-export interface Camera { snap: (p: Photo) => HTMLCanvasElement; flash: () => void; visit: (at: number | null | false) => void }
+/** The 3D place, when there is one: it takes the pictures and shows them on its wall. `rest`: there are no more to take for now. */
+export interface Camera { snap: (p: Photo) => Promise<HTMLCanvasElement>; rest: () => void; flash: () => void; visit: (at: number | null | false) => void }
 let camera: Camera | null = null;
 export const useCamera = () => useSyncExternalStore((w) => { watchers.add(w); return () => watchers.delete(w); }, () => camera);
 export function setCamera(c: Camera | null) { camera = c; tell(); }
@@ -73,9 +74,9 @@ export async function loadFace(id: string, wear = '') {
   return canvas;
 }
 /** The photo for devices using the simple view: mascot pictures in front of the place. */
-export async function simplePhoto(photo: Photo, room: RoomId): Promise<HTMLCanvasElement> {
+export async function simplePhoto(photo: Photo): Promise<HTMLCanvasElement> {
   const { people, front } = lineUp(photo);
-  const [place, ...faces] = await Promise.all([loadPicture(`/rooms/${room}.webp`), ...people.map((p) => loadFace(p.mascot, p.wear))]);
+  const [place, ...faces] = await Promise.all([loadPicture(`/rooms/${photo.room}.webp`), ...people.map((p) => loadFace(p.mascot, p.wear))]);
   const canvas = Object.assign(document.createElement('canvas'), { width: PHOTO_W, height: PHOTO_H }), c = canvas.getContext('2d')!;
   c.fillStyle = '#cfe0f5'; c.fillRect(0, 0, PHOTO_W, PHOTO_H);
   if (place) { c.filter = 'blur(3px)'; c.drawImage(place, -60, -40, PHOTO_W + 120, (PHOTO_W + 120) * 0.625 + 80); c.filter = 'none'; }

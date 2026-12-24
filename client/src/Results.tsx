@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FinalResult, RoomView, RoundResult } from '../../shared/types.ts';
 import { Board, Face } from './Board.tsx';
 import { AllPhotos, GamePicture, NewPhoto } from './Photos.tsx';
+import { NextPlace, PlaceDialog } from './Places.tsx';
 import { Chit, Dialog, points } from './bits.tsx';
 import { Categories, chosenDecks } from './Decks.tsx';
 import { act } from './net.ts';
@@ -12,14 +13,14 @@ const faceOf = (view: RoomView, id: string) => { const p = view.players.find((x)
 export function RoundEnd({ view, result }: { view: RoomView; result: RoundResult }) {
   const host = view.meId === view.hostId;
   const hostName = view.players.find((p) => p.id === view.hostId)?.name;
-  const [choosing, setChoosing] = useState(false), kind = view.settings.mode === 'single' ? 'category' : 'categories';
+  const [choosing, setChoosing] = useState<'words' | 'place' | null>(null), many = view.settings.mode === 'multi', kind = many ? 'categories' : 'category';
   return (
     <main className="split results">
       <div className="window" />
       <div className="sheet">
       <h1>{result.winnerId === view.meId ? 'You' : result.winnerName} called bingo</h1>
       <div className="fan">{result.cards.map((w, i) => <Chit key={i} word={w} seed={w + i} />)}</div>
-      <p className="lead">{view.settings.mode === 'multi' ? `${result.setName}, ` : ''}after {result.passes} {result.passes === 1 ? 'pass' : 'passes'}</p>
+      <p className="lead">{many ? `${result.setName}, ` : ''}after {result.passes} {result.passes === 1 ? 'pass' : 'passes'}</p>
       <div>
         <table>
           <thead><tr><th>Player</th><th>Tapped in</th><th>Points</th><th>Total</th></tr></thead>
@@ -40,23 +41,27 @@ export function RoundEnd({ view, result }: { view: RoomView; result: RoundResult
       <Treats view={view} named />
       <Reactions />
       <footer className={`startbar${result.isLast ? '' : ' upnext'}`}>
-        {!result.isLast && <p className="next">Next {kind}: <b>{chosenDecks(view).map((d) => d.name).join(', ') || 'none chosen'}</b></p>}
+        {!result.isLast && <div className={`next${many ? ' many' : ''}`}>
+          <p>{many ? 'Next categories: ' : <small>Next category</small>}<b>{chosenDecks(view).map((d) => d.name).join(', ') || 'none chosen'}</b></p>
+          <NextPlace view={view} onChange={() => setChoosing('place')} />
+        </div>}
         {host ? <>
           {view.startProblem && !result.isLast && <>
             <p>{view.startProblem}</p>
             <button onClick={() => act('addBot')}>Add a bot</button>
           </>}
-          {!result.isLast && <><button onClick={() => act('surprise')}>Surprise me</button><button onClick={() => setChoosing(true)}>Choose</button></>}
+          {!result.isLast && <><button onClick={() => act('surprise')}>Surprise me</button><button onClick={() => setChoosing('words')}>Choose</button></>}
           <button className="main" disabled={!!view.startProblem && !result.isLast} onClick={() => act('next')}>{result.isLast ? 'See who won' : 'Next round'}</button>
         </> : <p>Waiting for {hostName} to {result.isLast ? 'show who won' : 'start the next round'}</p>}
       </footer>
       </div>
-      {choosing && (
-        <Dialog title={`Next ${kind}`} onClose={() => setChoosing(false)}>
+      {choosing === 'words' && (
+        <Dialog title={`Next ${kind}`} onClose={() => setChoosing(null)}>
           <Categories view={view} />
-          <button className="main" onClick={() => setChoosing(false)}>Done</button>
+          <button className="main" onClick={() => setChoosing(null)}>Done</button>
         </Dialog>
       )}
+      {choosing === 'place' && <PlaceDialog view={view} onClose={() => setChoosing(null)} />}
     </main>
   );
 }
@@ -91,7 +96,7 @@ export function Final({ view, final }: { view: RoomView; final: FinalResult }) {
           {final.awards.map((a) => <li key={a.title}><strong>{a.title}</strong><span>{a.name}</span><small>{a.detail}</small></li>)}
         </ul>
       )}
-      <AllPhotos><GamePicture view={view} final={final} title={winners.length === 1 ? `${winners[0].name} wins!` : title} /></AllPhotos>
+      {view.photos.length > 0 && <AllPhotos><GamePicture view={view} final={final} title={winners.length === 1 ? `${winners[0].name} wins!` : title} /></AllPhotos>}
       <Treats view={view} named />
       <Reactions />
       <footer className="startbar">

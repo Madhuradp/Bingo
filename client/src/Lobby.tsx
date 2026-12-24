@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { LIMITS, ROOMS, type RoomView, type Settings } from '../../shared/types.ts';
+import { LIMITS, type RoomView, type Settings } from '../../shared/types.ts';
 import { Face } from './Board.tsx';
 import { Categories } from './Decks.tsx';
 import { Wardrobe, wear } from './Festive.tsx';
 import { MascotDialog } from './MascotPicker.tsx';
+import { Places } from './Places.tsx';
 import { Choice, Row, Stepper, Toggle } from './controls.tsx';
 import { act, toast } from './net.ts';
 
@@ -45,25 +46,7 @@ export function Lobby({ view }: { view: RoomView }) {
       <section>
         <h2>Where you’re sitting</h2>
         <p className="words">Drag the scene to look around. Tap an empty chair to move there.</p>
-        {([['Indoors', false], ['Outdoors', true]] as const).map(([title, outside]) => {
-          const list = ROOMS.filter((r) => r.outside === outside && (host || r.id === s.room));
-          return list.length > 0 && (
-            <div key={title}>
-              {host && <h3>{title}</h3>}
-              <ul className="rooms">
-                {list.map((r) => (
-                  <li key={r.id}>
-                    <button aria-pressed={r.id === s.room} disabled={!host} onClick={() => change({ room: r.id })}>
-                      <img src={`/rooms/${r.id}.webp`} alt="" width="480" height="300" loading="lazy" />
-                      <strong>{r.name}</strong>
-                      <span>{r.about}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
+        <Places view={view} />
       </section>
 
       <section className="settings">

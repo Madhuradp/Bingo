@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BINGO_POINTS, FALSE_TAP_PENALTY, TAP_POINTS } from '../../shared/types.ts';
+import { BINGO_POINTS, FALSE_TAP_PENALTY, TAP_POINTS, type RoomView } from '../../shared/types.ts';
 
 /** Steady pseudo-random number for a position, so chits don't jump about between updates. */
 export const wobble = (seed: string | number, range: number) => {
@@ -10,6 +10,9 @@ export const wobble = (seed: string | number, range: number) => {
 };
 
 export const points = (n: number) => (n < 0 ? `−${-n}` : String(n));
+
+/** Any time except in the middle of your own round. */
+export const isFree = (view: RoomView) => ['lobby', 'roundEnd', 'gameEnd'].includes(view.phase) || !view.order.includes(view.meId);
 
 /** Length of the longest line when these words are split over at most `lines` lines. */
 function longestLine(words: string[], lines: number): number {
@@ -41,12 +44,12 @@ export function Countdown({ msLeft, totalMs }: { msLeft: number; totalMs: number
   return <span className="countdown"><i style={{ animationDuration: `${totalMs}ms`, animationDelay: `${start - totalMs}ms` }} /></span>;
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   // The browser scrolls to the first button, which may be at the very end. Start at the top.
   useEffect(() => { ref.current!.showModal(); ref.current!.scrollTop = 0; }, []);
   return (
-    <dialog ref={ref} onClose={onClose} className="page" aria-label={title}>
+    <dialog ref={ref} onClose={onClose} className={`page${wide ? ' wide' : ''}`} aria-label={title}>
       <h2>{title}</h2>
       {children}
     </dialog>
@@ -66,6 +69,8 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
       </ol>
       <h3>Points</h3>
       <p>Bingo is worth {BINGO_POINTS} points for every player at the table, so {BINGO_POINTS * 5} with five. After that the quickest tap gets {TAP_POINTS[0]}, then {TAP_POINTS[1]} and {TAP_POINTS[2]}, and {TAP_POINTS[3]} for everyone else in time. Hitting Bingo without a set costs {FALSE_TAP_PENALTY}.</p>
+      <h3>Between rounds</h3>
+      <p>The host can choose what the next round is about, and take everyone to another place. The final picture is set in the place where you played the most rounds.</p>
       <h3>While you wait</h3>
       <p>Sip your drink or have a snack with the two buttons beside the emojis. It changes nothing in the game. If someone has to step away, the host can press Pause at the top.</p>
       <button className="main" onClick={onClose}>Got it</button>
