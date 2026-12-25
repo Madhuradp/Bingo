@@ -80,6 +80,10 @@
 .scores i { width: 16px; font-style: normal; font-weight: 700; color: var(--ink-soft); text-align: center; } .scores b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .scores small { color: var(--ink-soft); font-size: 15px; } .scores strong { min-width: 50px; text-align: right; font-size: 18px; }
 .more:not(i) { justify-self: center; min-height: 48px; margin-top: 3px; padding: 0 8px; border: 0; gap: 12px; font-size: clamp(14.5px, 4.4vw, 16px); font-weight: 500; } .more span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; } .more img { width: 42px; height: auto; rotate: -5deg; box-shadow: 0 1px 5px rgb(20 26 63 / .5); animation: print .6s both; }
 .phone .upnext { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--rule); padding-top: 7px; text-align: left; line-height: 1.15; } .phone .upnext small { display: block; color: var(--ink-soft); font-size: 14px; } .phone .upnext b { font-size: 17px; } .phone .upnext .link { font-weight: 700; flex: none; margin-right: -8px; }
+.phone .upnext .add { flex: none; min-height: 44px; padding: 4px 14px 2px; border-radius: 22px; font-size: 16px; }
+.phone .bar .again { min-width: 0; padding: 2px 14px 0; border-radius: 22px; color: var(--marigold); font-size: clamp(14px, 4.1vw, 16px); } .phone .bar .again svg { display: none; }
+.whole { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-content: stretch; gap: 14px; width: 100%; min-height: 84px; margin-top: 8px; padding: 8px 14px 8px 8px; border: 0; border-radius: 14px; background: #e9effb; text-align: left; line-height: 1.2; } .whole img { height: 72px; width: auto; max-width: 104px; object-fit: contain; border-radius: 3px; box-shadow: 0 1px 5px rgb(20 26 63 / .45); } .whole b { display: block; font-size: 17px; text-wrap: balance; } .whole small { color: var(--ink-soft); font-size: 14px; font-weight: 500; }
+.links { display: flex; justify-content: center; gap: 4px 18px; margin: 4px 0 -8px; } .links .link { font-size: 16px; }
 /* the big buttons stay in sight, even when everything above them doesn't fit */
 .phone .sheet > .dock, .go { position: sticky; bottom: calc(-6px - var(--low)); z-index: 2; background: var(--paper); box-shadow: 0 0 0 5px var(--paper); }
 .sheet .dock { margin-top: 10px; } .sheet .dock .thumb { background: #e9effb; } .sheet .dock .main { width: 100%; } .sheet .dock p { line-height: 1.25; }
@@ -119,7 +123,7 @@
   .phone .sheet { width: min(400px, 52vw); height: 100dvh; max-height: none; align-content: safe center; border-radius: 22px 0 0 22px; padding: 14px max(18px, env(safe-area-inset-right)) calc(12px + var(--low)) 18px; }
   .phone .split:has(.sheet) { --side: min(400px, 52vw); } .phone:has(.split .sheet) .bar { right: calc(min(400px, 52vw) + 12px); }
   .phone .home .window { margin-top: 110px; } .phone .home .title { right: calc(min(400px, 52vw) + 10px); top: 14px; } .phone .home h1 { font-size: 64px; }
-  .phone .results h1 { font-size: 25px; }
+  .phone .results h1 { font-size: 25px; } .whole { min-height: 56px; margin-top: 3px; padding: 4px 12px 4px 6px; } .whole img { height: 48px; } .phone .links { margin: 0 0 -10px; }
   .phone .cheese { inset: 0 min(400px, 52vw) 0 0; height: auto; padding: 0; }
   .phone .table { padding-top: calc(72px + var(--top)); padding-bottom: calc(12px + var(--low)); } .say { inset: calc(14px + var(--top)) 150px auto; } .say.loud p { font-size: 24px; } .phone .toasts { inset-block-start: 58px; }
   .phone .mine { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 760px; }

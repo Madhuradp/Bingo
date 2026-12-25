@@ -4,6 +4,7 @@ import { AppleInstall, Dialog, HowToPlay, isFree } from './bits.tsx';
 import { Board } from './Board.tsx';
 import { InviteButton, InviteDialog } from './Invite.tsx';
 import { MascotDialog } from './MascotPicker.tsx';
+import { canAdd, OneMore } from './OneMore.tsx';
 import { Pause, Play, awayNow, pausing } from './Paused.tsx';
 import { Album } from './Photos.tsx';
 import { Sliders, useMenu } from './Menu.tsx';
@@ -15,7 +16,7 @@ import { useUi } from './ui.ts';
 // What only a phone shows. The place fills its whole screen, so everything here is small, near the thumb, or behind a tap.
 
 const running = (phase: Phase) => phase !== 'lobby' && phase !== 'gameEnd';
-const roundName = ({ round, settings }: RoomView) => { const e = ending(settings); return `Round ${round}${e.endBy === 'rounds' ? ` of ${e.rounds}` : ''}`; };
+const roundName = ({ round, rounds }: RoomView) => `Round ${round}${rounds === null ? '' : ` of ${rounds}`}`;
 /** What a set is in this round. */
 export const goal = ({ settings: s, categories }: RoomView) => (s.game === 'cards' ? 'Get rid of your cards: match the colour, the number or the sign. Say “Last card!” when you have one left' : s.mode === 'multi' ? `Collect ${s.cardsEach} from one category` : `Collect ${s.cardsEach} of the same, from ${categories[0]}`);
 
@@ -35,17 +36,18 @@ type Panel = 'menu' | 'round' | 'invite' | 'sound' | 'photos' | 'mascot' | 'help
 export function PhoneBar() {
   const view = useStore().view!, [open, setOpen] = useState<Panel | null>(null), shut = () => setOpen(null);
   useStepAside(view, shut);
-  const pause = pausing(view), on = running(view.phase);
+  const pause = pausing(view), on = running(view.phase), hold = pause && !view.pause && awayNow(view).length > 0, narrow = innerWidth < 345;
   return (
     <header className="bar">
       <button className="pill" onClick={() => setOpen(on ? 'round' : 'invite')}>{on ? roundName(view) : `Room ${view.code}`}<svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1.500 1.500 4.500 4.500 4.500-4.500" /></svg></button>
-      {pause && !view.pause && awayNow(view).length > 0 && <button className="dot" aria-label="Pause" disabled={pause.racing} onClick={pause.press}><Pause /></button>}
+      {canAdd(view) && !(hold && narrow) && <OneMore className="again" short={narrow || !!hold} />}
+      {hold && <button className="dot" aria-label="Pause" disabled={pause.racing} onClick={pause.press}><Pause /></button>}
       <button className="dot" aria-label="Menu" onClick={() => setOpen('menu')}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2.200" /><circle cx="12" cy="12" r="2.200" /><circle cx="19" cy="12" r="2.200" /></svg></button>
       {open === 'menu' && <MenuPanel view={view} go={setOpen} onClose={shut} />}
       {open === 'round' && <RoundPanel view={view} onClose={shut} />}
       {open === 'invite' && <InviteDialog view={view} onClose={shut} />}
       {open === 'sound' && <Dialog title="Sound" onClose={shut}><div className="volume"><Sliders /></div></Dialog>}
-      {open === 'photos' && <Album onClose={shut} />}
+      {open === 'photos' && <Album final={view.final} onClose={shut} />}
       {open === 'mascot' && <MascotDialog view={view} onClose={shut} />}
       {open === 'help' && <HowToPlay game={view.settings.game} onClose={shut} />}
       {open === 'apple' && <AppleInstall onClose={shut} />}
@@ -79,6 +81,7 @@ function RoundPanel({ view, onClose }: { view: RoomView; onClose: () => void }) 
     <Dialog title={roundName(view)} onClose={onClose}>
       <p>{goal(view)}{s.game === 'chits' && s.mode === 'multi' && `: ${view.categories.join(', ')}`}.{end.endBy === 'points' && ` The game ends when someone gets ${end.targetScore} points.`}</p>
       <Board view={view} inline />
+      {canAdd(view) && <><p>This is the last round. Not ready to stop?</p><OneMore /></>}
       <div className="codeline"><p><small>Room code</small><b>{view.code}</b></p><InviteButton view={view}>Invite friends</InviteButton></div>
     </Dialog>
   );

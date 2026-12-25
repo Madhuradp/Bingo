@@ -127,6 +127,11 @@ socket.on('event', (e: RoomEvent) => {
   if (e.type === 'reaction') sound.react();
   if (e.type === 'treat') sound[e.kind](e.playerId === store.view?.meId);
   if (e.type === 'falseTap' && e.playerId === store.view?.meId) { sound.wrong(); toast('Too early! You don’t have a full set. −50'); }
+  if (e.type === 'more') {
+    const host = e.byId === store.view?.meId, idle = !!store.view && ['roundEnd', 'gameEnd'].includes(store.view.phase);
+    sound.move();
+    if (!host) toast(`${store.view?.players.find((p) => p.id === e.byId)?.name ?? 'The host'} added one more round.`); else if (!idle) toast('One more round after this.');
+  }
   cardSounds(e);
   listeners.forEach((l) => l(e));
 });

@@ -114,6 +114,7 @@ export function HowToPlay({ game = 'chits', onClose }: { game?: Game; onClose: (
     </Dialog>
   );
 }
+const MORE = 'In the last round, and after it, the host can press One more round. Everyone keeps their points and photos. When the game is over, all the photos come together in one picture to save.';
 function CardsHelp({ phone }: { phone: boolean }) {
   return <>
     <ol className="steps">
@@ -135,6 +136,8 @@ function CardsHelp({ phone }: { phone: boolean }) {
     <h3>House rules</h3>
     <p>The host can turn on passing on +2 and +4, drawing until something fits, jumping in with the same card, and swapping hands with a 7 or a 0. You’ll find them {phone ? 'under Rules' : 'in the game settings'} before the game.</p>
     <p>The arrows round the cards show which way the turns go, and their colour is the colour that counts.</p>
+    <h3>Still having fun?</h3>
+    <p>{MORE}</p>
   </>;
 }
 function ChitsHelp({ phone }: { phone: boolean }) {
@@ -151,6 +154,8 @@ function ChitsHelp({ phone }: { phone: boolean }) {
       <p>Bingo is worth {BINGO_POINTS} points for every player at the table, so {BINGO_POINTS * 5} with five. After that the quickest tap gets {TAP_POINTS[0]}, then {TAP_POINTS[1]} and {TAP_POINTS[2]}, and {TAP_POINTS[3]} for everyone else in time. Hitting Bingo without a set costs {FALSE_TAP_PENALTY}.</p>
       <h3>Between rounds</h3>
       <p>The host can choose what the next round is about, and take everyone to another place. The final picture is set in the place where you played the most rounds.</p>
+      <h3>Still having fun?</h3>
+      <p>{MORE}</p>
       <h3>While you wait</h3>
       <p>{phone ? 'Sip your drink or have a snack with the button on the right of Bingo, or send an emoji with the one on the left.' : 'Sip your drink or have a snack with the two buttons beside the emojis.'} It changes nothing in the game. If someone has to step away, the host can press Pause {phone ? 'in the menu' : 'at the top'}.</p>
   </>;

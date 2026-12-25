@@ -149,7 +149,7 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
       {stage && shown && view && canMove && !pick && Array.from({ length: SEATS }, (_, i) => !view.players.some((p) => p.seat === i) && (
         <button key={'s' + i} className="sit" ref={(el) => stage.anchor('s:' + i, el)} aria-label="Sit here" onClick={() => act('sit', { seat: i })}>{!phone && 'Sit here'}</button>
       ))}
-      {visiting !== false && <WallBar at={visiting} />}
+      {visiting !== false && <WallBar at={visiting} final={view?.final ?? null} />}
       {stage && shown && !pick && visiting === false && (looking || !phone) && (
         <button className="lookbtn" style={corner} aria-pressed={looking} onClick={() => stage.lookAround(!looking)}>
           {looking ? 'Back to the table' : 'Look around'}

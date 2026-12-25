@@ -175,6 +175,7 @@ io.on('connection', (socket) => {
   inRoom('sit', (r, d) => r.sit(me, d.seat));
   inRoom('start', (r) => r.start(me));
   inRoom('next', (r) => r.next(me));
+  inRoom('more', (r) => r.more(me));
   inRoom('end', (r) => r.end(me));
   inRoom('pause', (r) => r.pause(me));
   inRoom('resume', (r) => r.resume(me));

@@ -120,7 +120,7 @@ The bots are robots, so you always know who's real.
 
 ## A picture to remember it by
 
-The round photos hang on the wall (or on a washing line outdoors) while you play, and they come along when you change places. When the game ends, download them all as one scrapbook page, decorated with things from the place where you played the most rounds.
+The round photos hang on the wall (or on a washing line outdoors) while you play, and they come along when you change places. When a game ends, chits or cards, they all come together on one scrapbook page, decorated with things from the place where you played the most rounds. It's the first thing you see under the winner's name, and one tap saves it.
 
 <p><img src="docs/collages.jpg" width="100%" alt="Three scrapbook pages, set under the cherry blossom tree, in the winter tatami room and in the haveli, each with group photos, stickers, stamps and final scores. The first game moved between four places, and its photos show each of them."></p>
 
@@ -138,6 +138,7 @@ Play in the browser, or install it like an app. Open the game and choose **Insta
 
 - **Your own words.** Make a deck from inside jokes, your class, your family, anything.
 - **Silent bingo.** No alarm when someone gets a set, only a small hand by their name. Keep looking up.
+- **"Just one more!"** In the last round, and after it, the host can press **One more round**. Everyone keeps their points and photos, as often as you like.
 - **Drop out, come back.** If your internet goes, the computer plays for you until you return.
 - **Someone at the door?** The host can pause the game, on a phone with the three dots at the top. Every timer stops until they press Resume.
 - **Fair on slow internet.** Your reaction time is measured on your own device and checked by the server.
@@ -161,6 +162,7 @@ Play in the browser, or install it like an app. Open the game and choose **Insta
 - Calling bingo is worth 200 points for every player at the table, so 1000 with five. After that the quickest tap gets 200, the next 150, then 100, and everyone else in time gets 50. Too late gets 0, and a wrong bingo costs 50. So nobody can win by only tapping quickly.
 - When a round ends, the game picks a category you haven't played yet and shows it to everyone. The host can ask for another, choose one, write a new deck on the spot, or switch this off and keep the same words.
 - Between rounds the host can also move everyone to another place, or switch on "New place every round" and let the game do it. A group photo always shows the place where it was taken. The scrapbook page at the end is set in the place with the most rounds, or if some are level, in the one of those you sat in first.
+- "One more round" is there for the host in the last round, after it, and when the winner is already known. In a game for points it appears once someone has enough. The next new game is as long as the settings say again.
 - Someone who arrives while chits are being grabbed is dealt in. Later than that, they sit down, watch, and get chits in the next round.
 - If the host leaves, the next person who joined becomes the host.
 - The host can pause at any time in a round, except in the few seconds when everyone is racing to tap. Chits lie face down until the host presses Resume. Then there's a 3-2-1, and whoever's turn it was gets their full time again.
@@ -180,7 +182,7 @@ Play in the browser, or install it like an app. Open the game and choose **Insta
 - **Wild:** you choose the colour. **Wild +4:** you choose the colour, and the next player picks up four and misses a turn. You may only play it when you have no card of the colour on the table. If the next player doesn't believe you and is right, you pick up the four. If they're wrong, they pick up six.
 - The first card on the table counts too. A +2 is for the first player, a skip skips them, and a wild card lets them choose anything. A +4 goes back into the pack.
 - Say "Last card!" when you have two cards and are about to play one, or right after. Until you do, anyone can catch you for a few seconds, and then you pick up two.
-- Whoever plays their last card gets points for what the others still hold: number cards are worth their number, Skip, Reverse and +2 are 20, and wild cards 50. A game lasts 3 rounds, or until someone reaches the points the host picked.
+- Whoever plays their last card gets points for what the others still hold: number cards are worth their number, Skip, Reverse and +2 are 20, and wild cards 50. A game lasts 3 rounds, or until someone reaches the points the host picked, and "One more round" works here too.
 - House rules, all off unless the host turns them on. *Pass on +2 and +4:* answer a +2 with a +2, or either with a +4, and the cards add up. *Draw until it fits. Jump in:* play the very same card even when it isn't your turn. *Swapping 7s and 0s:* a 7 swaps your hand with someone else's, and a 0 passes all the hands along.
 - If someone's internet goes, the computer plays for them until they return.
 

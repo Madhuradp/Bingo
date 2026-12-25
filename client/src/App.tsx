@@ -8,7 +8,8 @@ import { MascotDialog, savedMascot } from './MascotPicker.tsx';
 import { Sliders, useMenu } from './Menu.tsx';
 import { PauseButton } from './Paused.tsx';
 import { PhoneBar } from './Phone.tsx';
-import { Album, Photographer, usePlace } from './Photos.tsx';
+import { canAdd, OneMore } from './OneMore.tsx';
+import { Album, GamePrinter, Photographer, usePlace } from './Photos.tsx';
 import { placeOf } from './Places.tsx';
 import { Final, RoundEnd } from './Results.tsx';
 import { RoomScene, type Look } from './RoomScene.tsx';
@@ -46,6 +47,7 @@ export function App() {
     <div className={`app room-${room}${simple ? ' simple' : ''}${phone ? ' phone' : ''}`}>
       {!simple && <RoomScene view={view} room={room} preview={look} />}
       <Photographer view={view} room={room} />
+      {view?.phase === 'gameEnd' && view.final && <GamePrinter view={view} final={view.final} />}
       {view && (phone ? <PhoneBar /> : <TopBar />)}
       {!view ? <Home room={door} onRoom={setDoor} look={look} onMascot={(mascot) => { change({ mascot }); saved.set(local, 'mascot', mascot); sound.grab(); }}
         onWear={(wear) => { change({ wear }); saved.set(local, 'wear', wear); sound.dress(); }} />
@@ -66,8 +68,9 @@ function TopBar() {
   const running = view.phase !== 'lobby' && view.phase !== 'gameEnd', end = ending(view.settings);
   return (
     <header className="bar">
-      <strong>{running ? `Round ${view.round}${end.endBy === 'rounds' ? ` of ${end.rounds}` : ''}` : placeOf(view.settings.room).name}</strong>
+      <strong>{running ? `Round ${view.round}${view.rounds === null ? '' : ` of ${view.rounds}`}` : placeOf(view.settings.room).name}</strong>
       <span>{running && end.endBy === 'points' ? `First to ${end.targetScore}` : <><i>Room </i>{view.code}</>}</span>
+      {canAdd(view) && <OneMore className="icon pause again" />}
       <PauseButton />
       <PhotosButton />
       <SoundPanel />
@@ -86,7 +89,7 @@ function PhotosButton() {
       <button className="icon" aria-label={`Photos, ${n}`} title="Photos" onClick={() => (simple || !camera ? setOpen(true) : camera.visit(null))}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5" /><circle cx="8.7" cy="9.3" r="1.8" /><path d="m4 18 5.500-5.500 3.500 3.500 3-3 4.500 4.500" /></svg><b>{n}</b>
       </button>
-      {open && <Album onClose={() => setOpen(false)} />}
+      {open && <Album final={view.final} onClose={() => setOpen(false)} />}
     </>
   );
 }

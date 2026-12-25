@@ -110,7 +110,7 @@ button:disabled { cursor: default; }
 .icon { position: relative; min-width: 44px; min-height: 44px; padding: 0; border: 0; justify-content: center; } .icon svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } .icon .solid { fill: currentColor; }
 .icon b { position: absolute; right: 1px; top: 3px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--marigold); color: #2b1d00; font-size: 12px; line-height: 17px; }
 .bar > span i { font-style: normal; }
-.icon.pause { gap: 5px; padding: 0 8px; } .icon.pause svg { width: 22px; height: 22px; } .icon.pause:disabled { opacity: .4; }
+.icon.pause { gap: 5px; padding: 0 8px; } .icon.pause svg { width: 22px; height: 22px; } .icon.pause:disabled { opacity: .4; } .icon.again { color: var(--marigold); }
 .bar { gap: 6px; } .menu.volume > div { width: 270px; padding: 14px 16px 6px; gap: 12px; right: -60px; } .volume label { display: grid; gap: 2px; font-weight: 700; } .volume label span { display: flex; justify-content: space-between; } .volume label small { color: var(--ink-soft); }
 .menu.volume button { padding: 0; text-decoration: underline; text-underline-offset: 4px; }
 input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 34px; margin: 0; background: none; cursor: pointer; }
@@ -236,7 +236,7 @@ dialog h3 { font-size: 18px; margin-bottom: -10px; }
 
 /* The corners are hardly rounded at all, but it matters: without a graphics chip, a browser leaves out as much at the top of the 3D picture as a solid bar covers at the bottom. */
 .startbar { border-radius: 1px; position: fixed; inset: auto 0 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--night); color: var(--paper); text-align: center; }
-.startbar .main { min-width: 190px; font-size: 20px; }
+.startbar .main { min-width: 190px; font-size: 20px; } .lastnote { width: 100%; line-height: 1.3; text-wrap: balance; }
 .startbar .main:focus-visible, .startbar button:focus-visible { outline-color: #fff; }
 .upnext { gap: 8px; } .next { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; line-height: 1.25; } .next b { color: var(--marigold); }
 .next p:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } .next small { display: block; }

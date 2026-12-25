@@ -613,3 +613,121 @@ test('surprise me for the place: somewhere new, and the words stay', () => {
     assert.notEqual(room.settings.deckId, words);
   }
 });
+
+for (const cards of [false, true]) {
+  const name = cards ? 'Last Card' : 'Pass the Chits';
+  const two = (n = 4, more: Partial<Settings> = {}) => {
+    const g = game(n, cards ? { game: 'cards', ...more } : more);
+    g.room.changeSettings(g.host, cards ? { cards: { ...g.room.settings.cards, rounds: 2, ...(more.cards ?? {}) } } : { rounds: 2, ...more });
+    return g;
+  };
+  /** A whole round, won by this player. */
+  const round = (room: Room, host: string, winner = host) => {
+    if (!cards) return playRound(room, host, winner);
+    if (room.phase === 'roundEnd') room.next(host); else room.start(host);
+    finish(room, winner);
+  };
+  const finish = (room: Room, winner: string) => {
+    if (!cards) { tick(TIMING.pick + room.settings.lookSeconds * 1000); giveSet(room, winner); room.tap(winner, {}); tick(TIMING.bingoWindow); }
+    else {
+      tick(TIMING.deal);
+      const t = (room as any).table, top = t.pile.at(-1), hand = t.hands.get(winner);
+      t.at = t.order.indexOf(winner); t.owed = null; t.drawnId = null; t.colour = 'red';
+      t.pack.unshift(...hand.splice(0)); const i = t.pack.findIndex((c: any) => c.colour === 'red' && c.kind === '5' && c !== top); hand.push(...t.pack.splice(i, 1));
+      room.card(winner, { do: 'play', id: hand[0].id }); tick(TIMING.over);
+    }
+    assert.equal(room.phase, 'roundEnd');
+  };
+
+  test(`${name}: one more round, asked for while the last one is running`, () => {
+    const { room, host, ps, events } = two();
+    room.start(host);
+    assert.equal(room.view(host).rounds, 2);
+    room.more(host); // this isn't the last round yet
+    assert.equal(room.view(host).rounds, 2);
+    finish(room, host); room.next(host);
+    assert.throws(() => room.more(ps.find((p) => p.id !== host)!.id), /host/i);
+    room.more(host);
+    assert.equal(room.view(host).rounds, 3);
+    room.more(host); // pressed twice, or too late: one is enough
+    assert.equal(room.view(host).rounds, 3);
+    assert.equal(events.filter((e) => e.type === 'more').length, 1);
+    finish(room, host);
+    assert.equal(room.view(host).result!.isLast, false);
+    round(room, host);
+    assert.equal(room.view(host).result!.isLast, true);
+    room.next(host);
+    assert.equal(room.view(host).final!.roundsPlayed, 3);
+    assert.equal(room.view(host).photos.length, 3);
+    // the next game is as long as the settings say
+    room.start(host);
+    assert.equal(room.view(host).rounds, 2);
+  });
+
+  test(`${name}: one more round after the last one, again and again, with points and photos kept`, () => {
+    const { room, host } = two();
+    round(room, host); round(room, host);
+    for (let n = 3; n <= 5; n++) {
+      const scores = room.view(host).players.map((p) => p.score);
+      assert.equal(room.view(host).result!.isLast, true);
+      room.more(host);
+      assert.deepEqual([room.phase, room.view(host).result!.isLast, room.view(host).rounds], ['roundEnd', false, n]);
+      room.changeSettings(host, { room: 'beach' }); // the usual choices between rounds are there
+      assert.deepEqual(room.view(host).players.map((p) => p.score), scores);
+      round(room, host);
+      assert.equal(room.view(host).photos.length, n);
+      assert.equal(room.view(host).round, n);
+    }
+  });
+
+  test(`${name}: one more round when the winner is already on the screen, or the game was broken off`, () => {
+    const { room, host } = two();
+    round(room, host); round(room, host); room.next(host);
+    assert.equal(room.phase, 'gameEnd');
+    const before = room.view(host).final!.standings;
+    room.more(host);
+    assert.deepEqual([room.phase, room.view(host).final, room.view(host).rounds, room.view(host).photos.length], ['roundEnd', null, 3, 2]);
+    round(room, host);
+    assert.equal(room.view(host).round, 3);
+    assert.ok(room.view(host).players.find((p) => p.id === host)!.score > before[0].score);
+    room.more(host); room.next(host); room.end(host); // in the middle of round 4
+    assert.deepEqual([room.phase, room.view(host).final!.roundsPlayed], ['gameEnd', 3]);
+    room.more(host);
+    assert.deepEqual([room.phase, room.view(host).round, room.view(host).result!.isLast], ['roundEnd', 3, false]);
+    round(room, host);
+    assert.deepEqual([room.view(host).round, room.view(host).photos.length], [4, 4]);
+    room.next(host); room.start(host); room.end(host); // nothing finished, so there is nothing to go on with
+    room.more(host);
+    assert.equal(room.phase, 'gameEnd');
+    room.toLobby(host); room.more(host);
+    assert.equal(room.phase, 'lobby');
+  });
+
+  test(`${name}: one more round in a game for points`, () => {
+    const g = game(4, cards ? { game: 'cards' } : {}), { room, host } = g;
+    room.changeSettings(host, cards ? { cards: { ...room.settings.cards, endBy: 'points', targetScore: 100 } } : { endBy: 'points', targetScore: 500 });
+    room.start(host);
+    room.more(host); // nobody knows yet whether this is the last one
+    assert.equal(room.view(host).rounds, null);
+    finish(room, host);
+    for (let i = 0; !room.view(host).result!.isLast && i < 20; i++) round(room, host);
+    const n = room.view(host).round;
+    room.more(host);
+    assert.equal(room.view(host).result!.isLast, false);
+    round(room, host);
+    assert.deepEqual([room.view(host).round, room.view(host).result!.isLast], [n + 1, true]);
+  });
+}
+
+test('one more round brings a new category and a new place when the game chooses them', () => {
+  const { room, host } = game(4, { rounds: 1, freshDecks: true, freshPlaces: true });
+  playRound(room, host);
+  const { deckId, room: place } = room.settings;
+  room.more(host);
+  assert.notEqual(room.settings.deckId, deckId); assert.notEqual(room.settings.room, place);
+  playRound(room, host); room.next(host);
+  const next = { deckId: room.settings.deckId, room: room.settings.room };
+  room.more(host);
+  assert.equal(room.settings.deckId, next.deckId, 'already chosen when the game ended');
+  assert.notEqual(room.settings.room, next.room);
+});

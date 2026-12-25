@@ -104,6 +104,8 @@ export class Room {
   private claim: { byId: string; at: number; until: number; cards: Card[]; taps: Map<string, number> } | null = null;
   private table: CardRound | null = null;  // a round of Last Card
   private result: RoundResult | null = null;
+  private newest: RoundResult | null = null; // the last round that was finished, also while the next one is running
+  private extra = 0;                       // rounds added with "One more round"
   private final: FinalResult | null = null;
   private photos: Photo[] = [];
   private main: Job | undefined;           // the one that moves the round along
@@ -492,8 +494,8 @@ export class Room {
     if (this.phase !== 'lobby' && this.phase !== 'gameEnd') throw new GameError('A game is already running.');
     const problem = this.startProblem();
     if (problem) throw new GameError(problem);
-    this.round = 0;
-    this.final = null;
+    this.round = 0; this.extra = 0;
+    this.final = null; this.newest = null;
     this.photos = [];
     for (const p of this.players) Object.assign(p, { score: 0, bingos: 0, lasts: 0, falseTaps: 0, reactions: [], treats: 0, gained: null, wins: 0, cards: noCards() });
     this.startRound();
@@ -508,6 +510,27 @@ export class Room {
     this.startRound();
   }
 
+  /** How many rounds this game has, or null when it goes on until someone has enough points. */
+  private get rounds() { const { endBy, rounds } = ending(this.settings); return endBy === 'rounds' ? rounds + this.extra : null; }
+
+  /** One more round: during the last one, after it, or when the winner is already known. Points and photos stay. */
+  more(pid: string) {
+    this.requireHost(pid);
+    const { settings: s, newest } = this;
+    if (this.idle) {
+      if (this.phase === 'lobby' || !newest || (this.phase === 'roundEnd' && !newest.isLast)) return;
+      const over = this.phase === 'gameEnd';
+      // Back to the results of that round, where the host chooses what comes next. A round that was broken off doesn't count.
+      this.phase = 'roundEnd'; this.final = null; this.round = this.photos.length;
+      this.result = this.newest = { ...newest, isLast: false };
+      if (s.game === 'chits' && s.freshDecks && !over) this.chooseFresh();
+      if (s.freshPlaces && this.photos.at(-1)?.room === s.room) this.goElsewhere();
+    } else if (this.rounds === null || this.round < this.rounds) return;
+    if (this.rounds !== null) this.extra += Math.max(0, this.round + 1 - this.rounds);
+    this.emit({ type: 'more', byId: pid });
+    this.changed();
+  }
+
   end(pid: string) {
     this.requireHost(pid);
     if (this.phase === 'lobby' || this.phase === 'gameEnd') return;
@@ -518,7 +541,7 @@ export class Room {
     this.requireHost(pid);
     if (this.phase !== 'gameEnd') return;
     this.phase = 'lobby';
-    this.final = null; this.result = null; this.photos = [];
+    this.final = null; this.result = this.newest = null; this.photos = []; this.extra = 0;
     this.players.filter((p) => !p.isBot && !p.connected).forEach((p) => this.drop(p));
     this.changed();
   }
@@ -760,14 +783,14 @@ export class Room {
   }
   /** The end of a round, in either game: the points, the photo and what comes next. */
   private showResult(r: Pick<RoundResult, 'winnerId' | 'setName' | 'cards' | 'passes' | 'rows' | 'lastCard'>) {
-    const s = this.settings, end = ending(s), { game } = s, winner = this.find(r.winnerId);
+    const s = this.settings, { game } = s, winner = this.find(r.winnerId);
     this.players.forEach((p) => { const row = r.rows.find((x) => x.playerId === p.id); p.gained = row ? row.points - row.penalty : null; });
     // Everyone in the room is in the picture, also those who only watched. Mascots at the time are kept.
     this.photos.push({
       round: this.round, game, room: s.room, winner: winner.name, setName: r.setName,
       people: this.players.filter((p) => !p.left).sort((a, b) => a.seat - b.seat).map((p) => ({ name: p.name, mascot: p.mascot, wear: this.wearOf(p), won: p === winner })),
     });
-    this.result = { ...r, game, winnerName: winner.name, isLast: end.endBy === 'rounds' ? this.round >= end.rounds : r.rows.some((x) => x.score >= end.targetScore) };
+    this.result = this.newest = { ...r, game, winnerName: winner.name, isLast: this.rounds !== null ? this.round >= this.rounds : r.rows.some((x) => x.score >= ending(s).targetScore) };
     this.phase = 'roundEnd';
     this.players.filter((p) => p.left).forEach((p) => this.drop(p));
     if (game === 'chits' && s.freshDecks && !this.result.isLast) this.chooseFresh();
@@ -972,7 +995,7 @@ export class Room {
         cardCount: this.phase === 'pick' ? this.picksOf(p.id) : this.table ? this.table.hand(p.id).length : p.hand.length,
       })),
       settings: s, customDecks: this.customDecks, startProblem: this.idle ? this.startProblem() : null,
-      round: this.round, order: this.order, categories: this.categories, passes: this.passes,
+      round: this.round, rounds: this.rounds, order: this.order, categories: this.categories, passes: this.passes,
       turn: this.phase === 'play' && this.table ? (this.table.winnerId ? null : { playerId: this.table.turnId, nextId: this.table.nextId, msLeft: left, totalMs: s.cards.turnSeconds * 1000 }) : this.phase === 'play' ? {
         playerId: this.order[this.turnIdx], nextId: this.order[(this.turnIdx + 1) % this.order.length],
         msLeft: left, totalMs: s.turnSeconds * 1000,

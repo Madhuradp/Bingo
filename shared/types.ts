@@ -146,6 +146,8 @@ export interface RoomView {
   /** Why the next round can't start, or null when it can. */
   startProblem: string | null;
   round: number;
+  /** How many this game has, or null when it is played for points. */
+  rounds: number | null;
   order: string[];
   categories: string[];
   passes: number;
@@ -172,6 +174,7 @@ export type RoomEvent =
   | { type: 'reaction'; playerId: string; emoji: string }
   | { type: 'treat'; playerId: string; kind: Treat }
   | { type: 'falseTap'; playerId: string }
+  | { type: 'more'; byId: string }
   | CardEvent;
 
 export const LIMITS = {

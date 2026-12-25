@@ -25,6 +25,15 @@ export function keepPrints(keys: string[]) {
   if (left.length !== prints.length) { prints = left; tell(); }
 }
 
+/** The picture of the whole game, once it is over. 'failed': it didn't come together. */
+export interface Made { blob: Blob; url: string }
+let made: Made | 'failed' | null = null;
+export const useMade = () => useSyncExternalStore((w) => { watchers.add(w); return () => watchers.delete(w); }, () => made);
+export function setMade(blob: Blob | 'failed' | null) {
+  if (made && made !== 'failed') URL.revokeObjectURL(made.url);
+  made = blob instanceof Blob ? { blob, url: URL.createObjectURL(blob) } : blob; tell();
+}
+
 /** The 3D place, when there is one: it takes the pictures and shows them on its wall. `rest`: there are no more to take for now. `look`: turn my head. */
 export interface Camera { snap: (p: Photo) => Promise<HTMLCanvasElement>; rest: () => void; flash: () => void; visit: (at: number | null | false) => void; look: () => void }
 let camera: Camera | null = null;

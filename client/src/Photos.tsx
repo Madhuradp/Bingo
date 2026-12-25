@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { mainPlace, type FinalResult, type Photo, type RoomId, type RoomView } from '../../shared/types.ts';
+import { useEffect, useRef, useState } from 'react';
+import { mainPlace, type FinalResult, type Game, type Photo, type RoomId, type RoomView } from '../../shared/types.ts';
 import { Dialog, isFree, points } from './bits.tsx';
 import { placeOf } from './Places.tsx';
-import { addPrint, download, hasPrint, keepPrints, keyOf, save, simplePhoto, useCamera, usePrints } from './photo.ts';
+import { addPrint, download, hasPrint, keepPrints, keyOf, save, setMade, simplePhoto, useCamera, useMade, usePrints } from './photo.ts';
 import { sound } from './sound.ts';
 import { useUi } from './ui.ts';
 
@@ -55,7 +55,9 @@ export function Photographer({ view, room }: { view: RoomView | null; room: Room
       for (const p of due) {
         await new Promise((r) => setTimeout(r, 60)); // let the screen breathe between pictures
         if (off) break;
-        if (!hasPrint(keyOf(p))) addPrint(keyOf(p), p.round, await (simple ? simplePhoto(p) : camera!.snap(p).catch(() => simplePhoto(p))));
+        if (hasPrint(keyOf(p))) continue;
+        const shot = await (simple ? simplePhoto(p) : camera!.snap(p).catch(() => simplePhoto(p))).catch((e) => { console.warn(e); return null; });
+        if (shot) addPrint(keyOf(p), p.round, shot);
       }
       camera?.rest();
     }).catch(console.warn);
@@ -79,49 +81,60 @@ export function NewPhoto({ round, onVisit }: { round: number; onVisit?: () => vo
   );
 }
 /** All of this game's photos. */
-export function AllPhotos({ title = 'Photos', children }: { title?: string; children?: ReactNode }) {
+export function AllPhotos({ title = 'Photos' }: { title?: string }) {
   const prints = usePrints();
   return (
     <section className="album">
       {title && <h2>{title}</h2>}
       <p>These disappear when the next game starts, so download the ones you want to keep.</p>
-      {children}
       <ul>{prints.map((p) => <li key={p.key}><img src={p.url} alt={`Round ${p.round}`} width="1200" height="1020" /><button onClick={() => download(p)} aria-label={`Download round ${p.round}`}>Download</button></li>)}</ul>
     </section>
   );
 }
-/** The whole game in one picture, ready once the last photo is. It is set in the place where most rounds were played. */
-export function GamePicture({ view, final, title }: { view: RoomView; final: FinalResult; title: string }) {
-  const prints = usePrints(), [made, setMade] = useState<{ blob: Blob; url: string } | null>(null);
-  const whole = prints.length > 0 && prints.length === view.photos.length;
+/** Puts the whole game in one picture as soon as it is over, and its last photo is there. It is set in the place where most rounds were played. */
+export function GamePrinter({ view, final }: { view: RoomView; final: FinalResult }) {
+  const prints = usePrints(), made = useMade(), [late, setLate] = useState(false), [tries, setTries] = useState(0);
+  const ready = prints.length > 0 && (late || prints.length === view.photos.length);
+  // One photo that can't be taken must not hold up all the others.
+  useEffect(() => { const t = setTimeout(() => setLate(true), 15_000); return () => clearTimeout(t); }, []);
+  useEffect(() => { if (made !== 'failed' || tries) return; const t = setTimeout(() => setTries(1), 1500); return () => clearTimeout(t); }, [made, tries]);
   useEffect(() => {
-    if (!whole) return;
-    let off = false, url = '';
+    if (!ready) return;
+    let off = false;
     const room = mainPlace(view.photos)!, places = new Set(view.photos.map((p) => p.room)).size, n = final.roundsPlayed, date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    const first = final.standings.filter((s) => s.place === 1).map((s) => s.name);
     void import('./keepsake.ts').then(({ keepsake }) => keepsake(prints, {
-      title, room, place: placeOf(room).name, date, rounds: `${n} ${n === 1 ? 'round' : 'rounds'}${places > 1 ? ` in ${places} places` : ''}`,
+      title: first.length === 1 ? `${first[0]} wins!` : `It’s a tie: ${first.join(' and ')}`, room, place: placeOf(room).name, date, rounds: `${n} ${n === 1 ? 'round' : 'rounds'}${places > 1 ? ` in ${places} places` : ''}`,
       scores: final.standings.map((s) => { const p = view.players.find((x) => x.id === s.playerId); return { place: s.place, name: s.name, points: `${points(s.score)} points`, mascot: p?.mascot ?? 'ghost', wear: p?.wear ?? '' }; }),
-    })).then((blob) => { if (blob && !off) { url = URL.createObjectURL(blob); setMade({ blob, url }); } });
-    return () => { off = true; if (url) URL.revokeObjectURL(url); setMade(null); };
+    })).catch((e) => { console.warn(e); return null; }).then((blob) => { if (!off) setMade(blob ?? 'failed'); });
+    return () => { off = true; setMade(null); };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- scores no longer change once the game is over
-  }, [prints, whole, title]);
+  }, [prints, ready, tries]);
+  useEffect(() => { const again = () => setTries((n) => n + 1); addEventListener('again', again); return () => removeEventListener('again', again); }, []);
+  return null;
+}
+/** That picture, big enough to look at, and to keep. */
+export function GamePicture({ game }: { game: Game }) {
+  const made = useMade(), name = `${game === 'cards' ? 'last-card' : 'chits'}-game-${new Date().toLocaleDateString('sv')}.jpg`;
+  if (made === 'failed') return <figure className="keepsake"><span>The photos didn’t come together in one picture.</span><button className="main" onClick={() => dispatchEvent(new Event('again'))}>Try again</button></figure>;
   return (
     <figure className="keepsake">
       {made ? <img src={made.url} alt="Every photo from this game in one picture, with the final scores" /> : <span>Putting the photos together…</span>}
-      <button className="main" disabled={!made} onClick={() => made && save(made.blob, `chits-game-${new Date().toLocaleDateString('sv')}.jpg`)}>Download all in one picture</button>
+      <button className="main" disabled={!made} onClick={() => made && save(made.blob, name)}>Download all in one picture</button>
     </figure>
   );
 }
-export function Album({ onClose }: { onClose: () => void }) {
-  return <Dialog title="Our photos" onClose={onClose}><AllPhotos title="" /><button className="main" onClick={onClose}>Close</button></Dialog>;
+export function Album({ final, onClose }: { final?: FinalResult | null; onClose: () => void }) {
+  return <Dialog title="Our photos" onClose={onClose}>{final && <GamePicture game={final.game} />}<AllPhotos title="" /><button className="main" onClick={onClose}>Close</button></Dialog>;
 }
 
 /** What you can do while standing at the photo wall. */
-export function WallBar({ at }: { at: number | null }) {
-  const prints = usePrints(), camera = useCamera();
+export function WallBar({ at, final }: { at: number | null; final: FinalResult | null }) {
+  const prints = usePrints(), camera = useCamera(), [whole, setWhole] = useState(false);
   const hung = prints.slice(-9), i = hung.findIndex((p) => p.round === at), print = hung[i];
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (whole) return;
       if (e.key === 'Escape') camera?.visit(at === null ? false : null);
       if (e.key === 'ArrowRight' && hung.length) camera?.visit(hung[(i + 1) % hung.length].round);
       if (e.key === 'ArrowLeft' && hung.length) camera?.visit(hung[(i + hung.length - (i < 0 ? 0 : 1)) % hung.length].round);
@@ -129,7 +142,7 @@ export function WallBar({ at }: { at: number | null }) {
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   });
-  return (
+  return <>
     <div className="wallbar">
       {print ? <>
         <button aria-label="Previous photo" disabled={i === 0} onClick={() => camera?.visit(hung[i - 1].round)}>‹</button>
@@ -137,7 +150,9 @@ export function WallBar({ at }: { at: number | null }) {
         <button aria-label="Next photo" disabled={i === hung.length - 1} onClick={() => camera?.visit(hung[i + 1].round)}>›</button>
         <button onClick={() => camera?.visit(null)}>All photos</button>
       </> : <p>{hung.length ? 'Tap a photo to go closer.' : 'A group photo is taken after every round. They’ll hang here.'}</p>}
+      {final && hung.length > 0 && at === null && <button className="main" onClick={() => setWhole(true)}>All in one picture</button>}
       <button onClick={() => camera?.visit(false)}>Back to the table</button>
     </div>
-  );
+    {whole && final && <Dialog title="All in one picture" onClose={() => setWhole(false)}><GamePicture game={final.game} /><button className="link" onClick={() => setWhole(false)}>Close</button></Dialog>}
+  </>;
 }
