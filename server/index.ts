@@ -49,7 +49,7 @@ app.use((req, res) => {
   if (html) {
     const room = rooms.get(/^\/r\/(\w+)$/.exec(req.path)?.[1].toUpperCase() ?? '');
     const host = room?.players.find((p) => p.id === room.hostId);
-    const invite = room && host ? { host: host.name, place: ROOMS.find((r) => r.id === room.settings.room)!.name, people: room.players.length } : null;
+    const invite = room && host ? { host: host.name, place: ROOMS.find((r) => r.id === room.settings.room)!.name, people: room.players.length, cards: room.settings.game === 'cards' } : null;
     const site = siteOf(req.get('host'), req.get('x-forwarded-proto'), req.protocol);
     // The installed app looks for X-Chits to tell the game's own page from a "waking up" page of the host.
     res.set({ 'Cache-Control': 'no-cache', 'X-Chits': '1' }).type('html').send(withPreview(html, previewTags(site, invite ? req.path : '/', invite)));
@@ -182,6 +182,7 @@ io.on('connection', (socket) => {
   inRoom('pick', (r, d) => r.pick(me, d.index));
   inRoom('pass', (r, d) => r.pass(me, String(d.id)));
   inRoom('tap', (r, d) => r.tap(me, d));
+  inRoom('card', (r, d) => r.card(me, d));
   inRoom('react', (r, d) => r.react(me, String(d.emoji)));
   inRoom('treat', (r, d) => r.treat(me, d.kind));
 

@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
+import { worth } from '../../shared/cards.ts';
 import type { FinalResult, RoomView, RoundResult } from '../../shared/types.ts';
 import { Board, Face } from './Board.tsx';
 import { AllPhotos, GamePicture, NewPhoto } from './Photos.tsx';
 import { Dock, Line } from './Phone.tsx';
 import { NextPlace, PlaceDialog, placeOf } from './Places.tsx';
 import { Chit, Dialog, points } from './bits.tsx';
+import { CardPic } from './cardplay.tsx';
 import { Categories, chosenDecks } from './Decks.tsx';
 import { act } from './net.ts';
 import { usePrints } from './photo.ts';
@@ -16,15 +18,15 @@ const faceOf = (view: RoomView, id: string) => { const p = view.players.find((x)
 export function RoundEnd({ view, result }: { view: RoomView; result: RoundResult }) {
   const host = view.meId === view.hostId;
   const hostName = view.players.find((p) => p.id === view.hostId)?.name;
-  const [choosing, setChoosing] = useState<'words' | 'place' | null>(null), many = view.settings.mode === 'multi', kind = many ? 'categories' : 'category';
+  const [choosing, setChoosing] = useState<'words' | 'place' | null>(null), cards = result.game === 'cards', many = !cards && view.settings.mode === 'multi', kind = many ? 'categories' : 'category';
   if (usePhone()) return <PhoneRound view={view} result={result} />;
   return (
     <main className="split results">
       <div className="window" />
       <div className="sheet">
-      <h1>{result.winnerId === view.meId ? 'You' : result.winnerName} called bingo</h1>
-      <div className="fan">{result.cards.map((w, i) => <Chit key={i} word={w} seed={w + i} />)}</div>
-      <p className="lead">{many ? `${result.setName}, ` : ''}after {result.passes} {result.passes === 1 ? 'pass' : 'passes'}</p>
+      <h1>{result.winnerId === view.meId ? 'You' : result.winnerName} {DID[result.game]}</h1>
+      {cards ? <LastCard result={result} /> : <div className="fan">{result.cards.map((w, i) => <Chit key={i} word={w} seed={w + i} />)}</div>}
+      <p className="lead">{cards ? toWinner(result) : <>{many ? `${result.setName}, ` : ''}after {result.passes} {result.passes === 1 ? 'pass' : 'passes'}</>}</p>
       <div>
         <Times view={view} result={result} />
       </div>
@@ -34,7 +36,7 @@ export function RoundEnd({ view, result }: { view: RoomView; result: RoundResult
       <Reactions />
       <footer className={`startbar${result.isLast ? '' : ' upnext'}`}>
         {!result.isLast && <div className={`next${many ? ' many' : ''}`}>
-          <p>{many ? 'Next categories: ' : <small>Next category</small>}<b>{chosenDecks(view).map((d) => d.name).join(', ') || 'none chosen'}</b></p>
+          {!cards && <p>{many ? 'Next categories: ' : <small>Next category</small>}<b>{chosenDecks(view).map((d) => d.name).join(', ') || 'none chosen'}</b></p>}
           <NextPlace view={view} onChange={() => setChoosing('place')} />
         </div>}
         {host ? <>
@@ -42,7 +44,7 @@ export function RoundEnd({ view, result }: { view: RoomView; result: RoundResult
             <p>{view.startProblem}</p>
             <button onClick={() => act('addBot')}>Add a bot</button>
           </>}
-          {!result.isLast && <><button onClick={() => act('surprise')}>Surprise me</button><button onClick={() => setChoosing('words')}>Choose</button></>}
+          {!result.isLast && !cards && <><button onClick={() => act('surprise')}>Surprise me</button><button onClick={() => setChoosing('words')}>Choose</button></>}
           <button className="main" disabled={!!view.startProblem && !result.isLast} onClick={() => act('next')}>{result.isLast ? 'See who won' : 'Next round'}</button>
         </> : <p>Waiting for {hostName} to {result.isLast ? 'show who won' : 'start the next round'}</p>}
       </footer>
@@ -58,7 +60,29 @@ export function RoundEnd({ view, result }: { view: RoomView; result: RoundResult
   );
 }
 
+const DID = { chits: 'called bingo', cards: 'played the last card' };
+/** What the winner of a round of Last Card gets: everything the others are still holding. */
+const toWinner = ({ rows }: RoundResult) => `${rows[0].points} points from the others’ cards`;
+const LastCard = ({ result }: { result: RoundResult }) => <div className="fan lastcard">{result.lastCard && <CardPic card={result.lastCard} />}</div>;
+
 function Times({ view, result }: { view: RoomView; result: RoundResult }) {
+  if (result.game === 'cards') return (
+    <table className="lefts">
+      <thead><tr><th>Player</th><th>Still had</th><th>Total</th></tr></thead>
+      <tbody>
+        {result.rows.map((r) => {
+          const left = r.left ?? [], sum = left.reduce((a, c) => a + worth(c), 0);
+          return (
+            <tr key={r.playerId} className={r.playerId === view.meId ? 'me' : ''}>
+              <th scope="row"><Face {...faceOf(view, r.playerId)} />{r.name}</th>
+              <td>{r.playerId === result.winnerId ? <>+{r.points}</> : <span className="left" title={`${sum} points`}>{left.slice(0, 9).map((c) => <CardPic key={c.id} card={c} />)}<small>{left.length > 9 ? `and ${left.length - 9} more, ` : ''}{sum}</small></span>}</td>
+              <td><b>{points(r.score)}</b></td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
   return (
     <table>
       <thead><tr><th>Player</th><th>Tapped in</th><th>Points</th><th>Total</th></tr></thead>
@@ -130,7 +154,7 @@ export function Final({ view, final }: { view: RoomView; final: FinalResult }) {
 // ---- on a phone ----
 
 /** A name with what it got, as many as fit. Mine is always there. */
-function Scores({ view, list, spare }: { view: RoomView; list: { id: string; name: string; score: number; gained?: number; place?: number }[]; spare: number }) {
+function Scores({ view, list, spare }: { view: RoomView; list: { id: string; name: string; score: number; gained?: number; left?: number; place?: number }[]; spare: number }) {
   const fit = Math.max(innerHeight < 500 ? 3 : 4, Math.floor(spare / 36)), mine = list.findIndex((r) => r.id === view.meId);
   const shown = list.length <= fit ? list : mine < fit ? list.slice(0, fit) : [...list.slice(0, fit - 1), list[mine]];
   return (
@@ -139,7 +163,7 @@ function Scores({ view, list, spare }: { view: RoomView; list: { id: string; nam
         <li key={r.id} className={r.id === view.meId ? 'me' : ''}>
           {r.place !== undefined && <i>{r.place}</i>}
           <Face {...faceOf(view, r.id)} size={36} /><b>{r.id === view.meId ? 'You' : r.name}</b>
-          {r.gained !== undefined && <small>{r.gained < 0 ? points(r.gained) : `+${r.gained}`}</small>}
+          {r.left ? <small>{r.left} {r.left === 1 ? 'card' : 'cards'}</small> : r.gained !== undefined && <small>{r.gained < 0 ? points(r.gained) : `+${r.gained}`}</small>}
           <strong>{points(r.score)}</strong>
         </li>
       ))}
@@ -156,20 +180,20 @@ const COUNT = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
 
 /** Who won and what everyone has, straight away. The rest is one tap further. */
 function PhoneRound({ view, result }: { view: RoomView; result: RoundResult }) {
-  const host = view.meId === view.hostId, many = view.settings.mode === 'multi', { isLast } = result;
+  const host = view.meId === view.hostId, cards = result.game === 'cards', many = !cards && view.settings.mode === 'multi', { isLast } = result;
   const hostName = view.players.find((p) => p.id === view.hostId)?.name;
   const [open, setOpen] = useState<'all' | 'next' | 'words' | 'place' | null>(null), shut = () => setOpen(null);
-  const list = result.rows.map((r) => ({ id: r.playerId, name: r.name, score: r.score, gained: r.points - r.penalty })).sort((a, b) => b.score - a.score);
+  const list = result.rows.map((r) => ({ id: r.playerId, name: r.name, score: r.score, gained: r.points - r.penalty, left: r.left?.length })).sort((a, b) => b.score - a.score);
   const place = placeOf(view.settings.room), next = chosenDecks(view).map((d) => d.name), words = next.join(', ') || 'none chosen';
   const problem = !isLast && view.startProblem;
   return (
     <main className="split results">
       <Sheet>
-        <h1>{result.winnerId === view.meId ? 'You' : result.winnerName.replaceAll(' ', '\u00a0')} called bingo</h1>
-        <p className="with">with {COUNT[result.cards.length]} {many && 'from '}<b>{many ? result.setName : result.cards[0]}</b></p>
+        <h1>{result.winnerId === view.meId ? 'You' : result.winnerName.replaceAll(' ', '\u00a0')} {DID[result.game]}</h1>
+        {cards ? <p className="with">{toWinner(result)}</p> : <p className="with">with {COUNT[result.cards.length]} {many && 'from '}<b>{many ? result.setName : result.cards[0]}</b></p>}
         <Scores view={view} list={list} spare={innerHeight - 484} />
-        <More onClick={() => setOpen('all')}>{list.length > 4 ? 'Everyone’s points and the photo' : 'Tap times and the photo'}</More>
-        {!isLast && <div className="upnext"><p><small>Next round, at {place.name}</small><b>{many && next.length > 2 ? `${next.length} categories` : words}</b></p>{host && <button className="link" onClick={() => setOpen('next')}>Change</button>}</div>}
+        <More onClick={() => setOpen('all')}>{cards ? 'Everyone’s cards and the photo' : list.length > 4 ? 'Everyone’s points and the photo' : 'Tap times and the photo'}</More>
+        {!isLast && <div className="upnext"><p><small>Next round{!cards && `, at ${place.name}`}</small><b>{cards ? place.name : many && next.length > 2 ? `${next.length} categories` : words}</b></p>{host && <button className="link" onClick={() => setOpen(cards ? 'place' : 'next')}>Change</button>}</div>}
         {host && problem && <p className="note">{problem} <button className="link" onClick={() => act('addBot')}>Add a bot</button></p>}
         <Dock view={view}>{host
           ? <button className="main" disabled={!!problem} onClick={() => act('next')}>{isLast ? 'See who won' : 'Next round'}</button>
@@ -177,8 +201,8 @@ function PhoneRound({ view, result }: { view: RoomView; result: RoundResult }) {
       </Sheet>
       {open === 'all' && (
         <Dialog title={`Round ${view.round}`} onClose={shut}>
-          <div className="fan">{result.cards.map((w, i) => <Chit key={i} word={w} seed={w + i} />)}</div>
-          <p className="after">{many ? `${result.setName}, ` : ''}after {result.passes} {result.passes === 1 ? 'pass' : 'passes'}</p>
+          {cards ? <LastCard result={result} /> : <div className="fan">{result.cards.map((w, i) => <Chit key={i} word={w} seed={w + i} />)}</div>}
+          <p className="after">{cards ? `after ${result.passes} turns` : <>{many ? `${result.setName}, ` : ''}after {result.passes} {result.passes === 1 ? 'pass' : 'passes'}</>}</p>
           <Times view={view} result={result} />
           <NewPhoto round={view.round} onVisit={shut} />
         </Dialog>

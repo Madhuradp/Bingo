@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { RoomId } from '../../../shared/types.ts';
+import type { CardTable } from './cards.ts';
 import { REACH, rng, roundedBox, sideOf, type Side } from './kit.ts';
 import type { Person } from './people.ts';
 import type { BuiltRoom } from './rooms/common.ts';
@@ -23,6 +24,8 @@ export class Venue {
   readonly flash = new THREE.DirectionalLight('#fffaf0', 0);
   readonly chits: THREE.InstancedMesh;
   readonly people = new Map<string, Person>();
+  /** Put on the table when Last Card is played here. */
+  cards: CardTable | null = null;
   leaving: Person[] = [];
   frames: { round: number; object: THREE.Group }[] = [];
   private inside = new THREE.Group();
@@ -117,7 +120,7 @@ export class Venue {
     if (this.over) return;
     this.over = true;
     this.people.forEach((p) => p.dispose()); this.leaving.forEach((p) => p.dispose());
-    this.hang([]);
+    this.hang([]); this.cards?.dispose();
     this.inside.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose();

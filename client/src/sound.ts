@@ -62,6 +62,15 @@ export const sound = {
   win: () => say((b, t) => { [[60, 0], [64, 0.13], [67, 0.26], [72, 0.39], [67, 0.6], [72, 0.73], [76, 0.86], [79, 1.05]].forEach(([m, d]) => { b.play('kalimba', m + 12, t + d, 1.2); b.play('marimba', m, t + d, 1.1); }); [0.39, 0.86, 1.05].forEach((d) => b.snap(t + d, 1.4)); [60, 64, 67, 72].forEach((m) => b.play('keys', m, t + 1.05, 1.4)); }),
   count: (last = false) => say((b, t) => { b.wood(t, last ? 1050 : 700, 1.6); }),
   shutter: () => say((b, t) => { b.hiss(t, 0.35, 0.001, 0.03, 'bandpass', 3400, 1.2, 0.4); b.hiss(t + 0.075, 0.28, 0.001, 0.045, 'bandpass', 2200, 1.2, 0.4); b.play('box', 88, t + 0.1, 0.8); }),
+  // Last Card
+  card: () => say((b, t) => { b.hiss(t, 0.09, 0.004, 0.05, 'highpass', 3600, 0.7, 0.1); b.wood(t + 0.4, 430, 0.9); b.hiss(t + 0.4, 0.12, 0.002, 0.05, 'bandpass', 1500, 0.8, 0.2); }),
+  draw: (n = 1) => say((b, t) => { for (let i = 0; i < n; i++) { b.hiss(t + i * 0.13, 0.08, 0.02, 0.06, 'bandpass', 3400 + i * 120, 0.8, 0.15); b.wood(t + i * 0.13 + 0.05, 620 + i * 25, 0.25); } }),
+  deal: () => say((b, t) => { for (let i = 0; i < 20; i++) b.hiss(t + 0.25 + i * 0.13, 0.06, 0.004, 0.04, 'bandpass', 2700 + (i % 4) * 350, 0.9, 0.1, ((i % 5) - 2) * 0.25); }),
+  skip: () => say((b, t) => { b.wood(t + 0.4, 430, 0.9); b.drop(t + 0.42, 620, 240, 0.16, 0.16, 0.1, 0.2); }),
+  reverse: () => say((b, t) => { b.wood(t + 0.4, 430, 0.9); [76, 72, 69, 72, 76].forEach((m, i) => b.play('pluck', m, t + 0.42 + i * 0.07, 0.7)); }),
+  wild: () => say((b, t) => { b.wood(t + 0.4, 430, 0.9); [72, 76, 79, 84].forEach((m, i) => { b.play('kalimba', m, t + 0.42 + i * 0.07, 1); b.play('box', m + 12, t + 0.44 + i * 0.07, 0.6); }); }),
+  hit: (big = false) => say((b, t) => { b.wood(t + 0.4, 330, 1.2); b.kick(t + 0.42, big ? 1.4 : 0.9); (big ? [48, 55, 60, 63] : [55, 60]).forEach((m, i) => b.play('marimba', m, t + 0.42 + i * 0.05, 1.3)); if (big) b.snap(t + 0.62, 1.2); }),
+  call: () => say((b, t) => { [79, 84].forEach((m, i) => { b.play('marimba', m, t + i * 0.11, 1.4); b.play('kalimba', m, t + i * 0.11, 1.1); }); b.snap(t + 0.22, 1.1); }),
   react: () => say((b, t) => b.drop(t, 420, 760, 0.1, 0.09, 0.06, 0.4)),
   dress: () => say((b, t) => { b.hiss(t, 0.05, 0.03, 0.12, 'bandpass', 900, 0.6, 0.2); b.play('box', 79, t + 0.12, 0.7); b.play('box', 86, t + 0.21, 0.7); }),
   // These two keep time with the arms in scene/people.ts. Somebody else's are only just audible.

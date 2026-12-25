@@ -1,9 +1,12 @@
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomInt } from 'node:crypto';
+import { CARD_RULES, COLOURS, type CardRules, type Colour, type PlayCard } from '../shared/cards.ts';
 import { isFestive } from '../shared/festive.ts';
 import { MASCOTS, isMascot } from '../shared/mascots.ts';
+import { CardRound, type CardStats } from './cards.ts';
 import { BUILT_IN_DECKS } from './decks.ts';
+import { GameError, between, id, shuffle } from './util.ts';
 import {
-  BINGO_POINTS, FALSE_TAP_PENALTY, LIMITS, REACTIONS, ROOMS, SEATS, TAP_POINTS,
+  BINGO_POINTS, FALSE_TAP_PENALTY, GAME_NAMES, LIMITS, REACTIONS, ROOMS, SEATS, TAP_POINTS, ending, minPlayers,
   type Award, type Deck, type FinalResult, type Phase, type Photo, type RoomEvent, type RoomView, type RoundResult, type Settings,
 } from '../shared/types.ts';
 
@@ -18,6 +21,11 @@ export const TIMING = {
   falseTapCooldown: 1_500,
   getReady: 3_000,         // after a pause, a moment for everyone to look up
   treat: 2_000,            // nobody drinks faster than this
+  // Last Card
+  deal: 4_500,             // the cards fly to everyone, and you get a first look at yours
+  owed: 1_500,             // when you have to pick up and there is no way out, a moment to take it in
+  slip: 4_500,             // time to catch someone who didn't say "last card"
+  over: 1_600,             // the last card lands before the points come up
 };
 
 /** Something that will happen at a moment on the room's own clock. */
@@ -49,20 +57,13 @@ export interface Player {
   falseTaps: number;
   reactions: number[];
   treats: number;
+  wins: number;            // rounds of Last Card
+  cards: CardStats;
 }
+const noCards = (): CardStats => ({ drew: 0, hit: 0, caught: 0, spotted: 0 });
 
-export class GameError extends Error {}
+export { GameError };
 
-const id = () => randomBytes(8).toString('hex');
-const between = (lo: number, hi: number) => randomInt(lo, hi + 1);
-function shuffle<T>(list: readonly T[]): T[] {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 const clean = (s: unknown, max: number) =>
   [...String(s ?? '').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
 const whole = (v: unknown, lo: number, hi: number, fallback: number) =>
@@ -79,7 +80,7 @@ export class Room {
   hostId = '';
   customDecks: Deck[] = [];
   settings: Settings = {
-    room: 'cabin', freshPlaces: false, mode: 'single', deckId: 'fruits',
+    game: 'chits', cards: { ...CARD_RULES }, room: 'cabin', freshPlaces: false, mode: 'single', deckId: 'fruits',
     deckIds: ['fruits', 'colours', 'flowers', 'vehicles', 'languages'], freshDecks: true,
     cardsEach: 4, turnSeconds: 5, lookSeconds: 10, endBy: 'rounds', rounds: 5, targetScore: 2500,
     silent: false, showCategory: false,
@@ -101,6 +102,7 @@ export class Room {
   private restart: NodeJS.Timeout | undefined;
   private lost = 0;                        // time spent paused so far
   private claim: { byId: string; at: number; until: number; cards: Card[]; taps: Map<string, number> } | null = null;
+  private table: CardRound | null = null;  // a round of Last Card
   private result: RoundResult | null = null;
   private final: FinalResult | null = null;
   private photos: Photo[] = [];
@@ -126,7 +128,10 @@ export class Room {
     return job;
   }
   private run(job: Job) {
-    job.timer = setTimeout(() => { this.jobs.delete(job); job.fn(); }, job.due - this.now());
+    job.timer = setTimeout(() => {
+      this.jobs.delete(job);
+      try { job.fn(); } catch (e) { console.error(e); } // trouble in one room must never stop the others
+    }, job.due - this.now());
   }
   private cancel(job: Job | undefined) {
     if (!job) return;
@@ -179,6 +184,8 @@ export class Room {
   private get idle() { return this.phase === 'lobby' || this.phase === 'roundEnd' || this.phase === 'gameEnd'; }
   /** The computer is playing this seat: a bot, or someone who dropped out. */
   private auto(p: Player) { return p.isBot || !p.connected; }
+  /** Whose turn it is, in either game. */
+  private get turnId() { return this.table ? this.table.turnId : this.order[this.turnIdx]; }
   private requireHost(pid: string) {
     if (pid !== this.hostId) throw new GameError('Only the host can do that.');
   }
@@ -221,7 +228,7 @@ export class Room {
       mascot: isBot ? 'bot' + ([0, 1, 2, 3, 4, 5, 6, 7].find((n) => !this.isTaken('bot' + n)) ?? 0) : this.freeMascot(wish),
       wear: isFestive(wear) ? wear : '', lastTreat: 0, gained: null,
       hand: [], newCardId: null, rtt: 100, penalty: 0, lastFalseTap: 0,
-      bingos: 0, lasts: 0, falseTaps: 0, reactions: [], treats: 0,
+      bingos: 0, lasts: 0, falseTaps: 0, reactions: [], treats: 0, wins: 0, cards: noCards(),
     };
     this.players.push(p);
     if (this.phase === 'pick' || this.phase === 'roundEnd' || this.phase === 'gameEnd') this.addCategories();
@@ -333,7 +340,7 @@ export class Room {
     if (!this.humans.length) this.emptySince = Date.now();
     // Hand their seat to the computer straight away.
     if (this.phase === 'pick') this.botPicks(p);
-    if (this.phase === 'play' && this.order[this.turnIdx] === p.id) this.beginTurn();
+    if (this.phase === 'play' && this.turnId === p.id) this.beginTurn();
     if (this.claim && !this.claim.taps.has(p.id) && this.order.includes(p.id)) this.botTap(p);
     this.changed();
   }
@@ -355,7 +362,17 @@ export class Room {
     // The rest of the settings stay as they are until the game is over.
     if (this.phase === 'roundEnd') p = { room: p.room, freshPlaces: p.freshPlaces, deckId: p.deckId, deckIds: p.deckIds, freshDecks: p.freshDecks };
     const known = new Set(this.decks.map((d) => d.id));
+    const c = (p.cards && typeof p.cards === 'object' ? p.cards : {}) as Partial<CardRules>, flag = (v: unknown, old: boolean) => (typeof v === 'boolean' ? v : old);
     this.settings = {
+      game: p.game === 'chits' || p.game === 'cards' ? p.game : s.game,
+      cards: {
+        startCards: whole(c.startCards, 5, 10, s.cards.startCards),
+        turnSeconds: whole(c.turnSeconds, 5, 60, s.cards.turnSeconds),
+        endBy: c.endBy === 'rounds' || c.endBy === 'points' ? c.endBy : s.cards.endBy,
+        rounds: whole(c.rounds, 1, 30, s.cards.rounds),
+        targetScore: whole(c.targetScore, 100, 2000, s.cards.targetScore),
+        stack: flag(c.stack, s.cards.stack), drawUntil: flag(c.drawUntil, s.cards.drawUntil), jumpIn: flag(c.jumpIn, s.cards.jumpIn), swap: flag(c.swap, s.cards.swap),
+      },
       room: ROOMS.find((r) => r.id === p.room)?.id ?? s.room,
       freshPlaces: typeof p.freshPlaces === 'boolean' ? p.freshPlaces : s.freshPlaces,
       mode: p.mode === 'single' || p.mode === 'multi' ? p.mode : s.mode,
@@ -447,15 +464,16 @@ export class Room {
   }
   /** Most players the chosen words can serve. */
   private capacity() {
+    if (this.settings.game === 'cards') return LIMITS.maxPlayers;
     return this.settings.mode === 'single'
       ? this.decks.find((d) => d.id === this.settings.deckId)!.words.length
       : this.usableDecks().length;
   }
 
   startProblem(): string | null {
-    const n = this.players.length;
-    if (n < LIMITS.minPlayers) {
-      const need = LIMITS.minPlayers - n;
+    const n = this.players.length, least = minPlayers(this.settings.game);
+    if (n < least) {
+      const need = least - n;
       return `${need} more ${need === 1 ? 'player' : 'players'} needed. Share the invite or add a bot.`;
     }
     const cap = this.capacity();
@@ -477,7 +495,7 @@ export class Room {
     this.round = 0;
     this.final = null;
     this.photos = [];
-    for (const p of this.players) Object.assign(p, { score: 0, bingos: 0, lasts: 0, falseTaps: 0, reactions: [], treats: 0, gained: null });
+    for (const p of this.players) Object.assign(p, { score: 0, bingos: 0, lasts: 0, falseTaps: 0, reactions: [], treats: 0, gained: null, wins: 0, cards: noCards() });
     this.startRound();
   }
 
@@ -541,8 +559,9 @@ export class Room {
     this.round++;
     this.order = this.bySeat(this.players.slice(0, this.capacity()).map((p) => p.id));
     for (const p of this.players) Object.assign(p, { hand: [], newCardId: null, penalty: 0, lastFalseTap: 0 });
-    this.claim = null; this.result = null; this.passes = 0; this.waiting = false;
+    this.claim = null; this.result = null; this.passes = 0; this.waiting = false; this.table = null;
     this.taken.clear();
+    if (this.settings.game === 'cards') return this.dealCards();
     this.deal = this.makeCards(this.order.length);
     this.phase = 'pick';
     this.deadline = this.now() + TIMING.pick;
@@ -608,6 +627,7 @@ export class Room {
     if (this.phase !== 'play') return;
     this.cancel(this.main);
     if (!this.humans.length) { this.waiting = true; return; }
+    if (this.table) return this.cardTurn(this.table);
     const p = this.find(this.order[this.turnIdx]);
     const total = this.settings.turnSeconds * 1000;
     this.deadline = this.now() + total;
@@ -646,7 +666,7 @@ export class Room {
   }
 
   pass(pid: string, cardId: string) {
-    if (this.phase !== 'play' || this.stoppedAt !== null || this.order[this.turnIdx] !== pid || this.claim?.taps.has(pid)) return;
+    if (this.phase !== 'play' || this.table || this.stoppedAt !== null || this.order[this.turnIdx] !== pid || this.claim?.taps.has(pid)) return;
     const p = this.find(pid);
     const card = p.hand.find((c) => c.id === cardId);
     if (card) this.move(p, card);
@@ -676,7 +696,7 @@ export class Room {
    * connection costs nothing. It is checked against what the server saw.
    */
   tap(pid: string, info: { seen?: unknown; reactionMs?: unknown }) {
-    if ((this.phase !== 'play' && this.phase !== 'bingo') || this.stoppedAt !== null || !this.order.includes(pid)) return;
+    if ((this.phase !== 'play' && this.phase !== 'bingo') || this.table || this.stoppedAt !== null || !this.order.includes(pid)) return;
     if (this.claim?.taps.has(pid)) return;
     const p = this.find(pid);
     const now = this.now();
@@ -735,22 +755,22 @@ export class Room {
       const p = this.find(pid);
       return { playerId: pid, name: p.name, points: points.get(pid) ?? 0, penalty: p.penalty, timeMs: taps.get(pid) ?? null, score: p.score };
     });
-    this.players.forEach((p) => { const row = rows.find((r) => r.playerId === p.id); p.gained = row ? row.points - row.penalty : null; });
+    this.claim = null;
+    this.showResult({ winnerId: byId, setName: cards[0].groupName, cards: cards.map((c) => c.word), passes: this.passes, rows });
+  }
+  /** The end of a round, in either game: the points, the photo and what comes next. */
+  private showResult(r: Pick<RoundResult, 'winnerId' | 'setName' | 'cards' | 'passes' | 'rows' | 'lastCard'>) {
+    const s = this.settings, end = ending(s), { game } = s, winner = this.find(r.winnerId);
+    this.players.forEach((p) => { const row = r.rows.find((x) => x.playerId === p.id); p.gained = row ? row.points - row.penalty : null; });
     // Everyone in the room is in the picture, also those who only watched. Mascots at the time are kept.
     this.photos.push({
-      round: this.round, room: this.settings.room, winner: this.find(byId).name, setName: cards[0].groupName,
-      people: this.players.filter((p) => !p.left).sort((a, b) => a.seat - b.seat).map((p) => ({ name: p.name, mascot: p.mascot, wear: this.wearOf(p), won: p.id === byId })),
+      round: this.round, game, room: s.room, winner: winner.name, setName: r.setName,
+      people: this.players.filter((p) => !p.left).sort((a, b) => a.seat - b.seat).map((p) => ({ name: p.name, mascot: p.mascot, wear: this.wearOf(p), won: p === winner })),
     });
-    const s = this.settings;
-    this.result = {
-      winnerId: byId, winnerName: this.find(byId).name, setName: cards[0].groupName,
-      cards: cards.map((c) => c.word), passes: this.passes, rows,
-      isLast: s.endBy === 'rounds' ? this.round >= s.rounds : rows.some((r) => r.score >= s.targetScore),
-    };
-    this.claim = null;
+    this.result = { ...r, game, winnerName: winner.name, isLast: end.endBy === 'rounds' ? this.round >= end.rounds : r.rows.some((x) => x.score >= end.targetScore) };
     this.phase = 'roundEnd';
     this.players.filter((p) => p.left).forEach((p) => this.drop(p));
-    if (s.freshDecks && !this.result.isLast) this.chooseFresh();
+    if (game === 'chits' && s.freshDecks && !this.result.isLast) this.chooseFresh();
     if (s.freshPlaces && !this.result.isLast) this.goElsewhere();
     this.changed();
   }
@@ -758,7 +778,7 @@ export class Room {
   private finishGame() {
     this.clearTimers();
     this.startClock();
-    this.claim = null; this.waiting = false;
+    this.claim = null; this.waiting = false; this.table = null;
     this.players.filter((p) => p.left).forEach((p) => this.drop(p));
     const sorted = [...this.players].sort((a, b) => b.score - a.score);
     const most = (title: string, value: (p: Player) => number, detail: (v: number) => string): Award[] => {
@@ -774,18 +794,141 @@ export class Room {
       standings: sorted.map((p) => ({
         playerId: p.id, name: p.name, score: p.score, place: 1 + sorted.filter((q) => q.score > p.score).length,
       })),
+      game: this.settings.game,
       awards: [
-        ...most('Set collector', (p) => p.bingos, (v) => `Called bingo ${times(v)}`),
-        ...(quick ? [{ title: 'Fastest hand', name: quick.p.name, detail: `${(quick.avg / 1000).toFixed(2)}s average tap` }] : []),
-        ...most('Always last', (p) => p.lasts, (v) => `Last to tap ${times(v)}`),
-        ...most('Too excited', (p) => p.falseTaps, (v) => `Tapped too early ${times(v)}`),
+        ...(this.settings.game === 'cards' ? [
+          ...most('Out in a flash', (p) => p.wins, (v) => `Played the last card ${times(v)}`),
+          ...most('Merciless', (p) => p.cards.hit, (v) => `Made others pick up ${v}`),
+          ...most('Card collector', (p) => p.cards.drew, (v) => `Picked up ${v} cards`),
+          ...most('Eagle eye', (p) => p.cards.spotted, (v) => `Caught someone ${times(v)}`),
+          ...most('Lost for words', (p) => p.cards.caught, (v) => `Forgot to say last card ${times(v)}`),
+        ] : [
+          ...most('Set collector', (p) => p.bingos, (v) => `Called bingo ${times(v)}`),
+          ...(quick ? [{ title: 'Fastest hand', name: quick.p.name, detail: `${(quick.avg / 1000).toFixed(2)}s average tap` }] : []),
+          ...most('Always last', (p) => p.lasts, (v) => `Last to tap ${times(v)}`),
+          ...most('Too excited', (p) => p.falseTaps, (v) => `Tapped too early ${times(v)}`),
+        ]),
         ...most('Here for the snacks', (p) => (p.isBot || p.treats < 3 ? 0 : p.treats), (v) => `${v} sips and bites`),
       ],
       roundsPlayed: this.phase === 'roundEnd' ? this.round : this.round - 1,
     };
     this.phase = 'gameEnd';
-    if (this.settings.freshDecks) this.chooseFresh(); // for another game
+    if (this.settings.game === 'chits' && this.settings.freshDecks) this.chooseFresh(); // for another game
     this.changed();
+  }
+
+  // ---- Last Card ----
+
+  private dealCards() {
+    this.categories = [];
+    // A new person starts each round.
+    const table = this.table = new CardRound(this.order, (this.round - 1) % this.order.length, this.settings.cards, (e) => this.emit(e));
+    this.phase = 'open';
+    this.deadline = this.now() + TIMING.deal;
+    this.main = this.later(TIMING.deal, () => { this.phase = 'play'; this.beginTurn(); this.changed(); });
+    this.order.forEach((pid) => { this.find(pid).hand = []; });
+    this.watched = null;
+    if (table.winnerId) this.cardsOver(table); // can't happen, but then the round is simply over
+    this.changed();
+  }
+  private watched: Job | null = null;       // someone may be caught until this runs out
+
+  /** Starts the clock for whoever's turn it is, and lets the computer play for bots and people who dropped out. */
+  private cardTurn(table: CardRound) {
+    if (table.winnerId) return this.cardsOver(table);
+    const p = this.find(table.turnId), total = this.settings.cards.turnSeconds * 1000, wayOut = table.owed && (table.owed.canDoubt || table.playable(p.id).length > 0);
+    this.deadline = this.now() + total;
+    if (table.owed && !wayOut) this.main = this.later(TIMING.owed, () => this.moveCard(() => table.take(p.id)));
+    else if (this.auto(p)) this.main = this.later(table.drawnId ? between(500, 1000) : between(1100, 2600), () => this.botCard(table, p));
+    else this.main = this.later(total + TIMING.turnGrace, () => this.moveCard(() => {
+      // Out of time: pick up, or draw one and keep it.
+      if (!table.drawnId) table.draw(p.id);
+      if (table.turnId === p.id && table.drawnId) table.keep(p.id);
+    }));
+  }
+
+  /** Something a player does with the cards. */
+  card(pid: string, d: { do?: unknown; id?: unknown; colour?: unknown; withId?: unknown }) {
+    const { table } = this;
+    if (!table || this.phase !== 'play' || this.stoppedAt !== null || !this.order.includes(pid) || table.winnerId) return;
+    const colour = COLOURS.find((c) => c === d.colour);
+    if (d.do === 'call') { table.call(pid); return this.changed(); }
+    if (d.do === 'catch') { table.catchOut(pid); return this.changed(); }
+    this.moveCard(() => {
+      if (d.do === 'play') table.play(pid, String(d.id), { colour, withId: String(d.withId ?? '') });
+      if (d.do === 'draw') table.draw(pid);
+      if (d.do === 'keep') table.keep(pid);
+      if (d.do === 'take') table.take(pid);
+      if (d.do === 'doubt') table.doubt(pid);
+    });
+  }
+  /** After any move: the next turn, or the end of the round. */
+  private moveCard(act: () => void) {
+    const table = this.table!, before = table.moves, silent = table.silentId;
+    act();
+    if (table.moves === before) return;
+    this.passes = table.moves;
+    if (table.winnerId) { this.cardsOver(table); return this.changed(); }
+    if (table.silentId && table.silentId !== silent) this.watch(table, table.silentId);
+    this.beginTurn();
+    this.botTreat();
+    // House rule: a bot with exactly this card may beat everyone to it.
+    for (const pid of this.settings.cards.jumpIn ? this.order.filter((x) => this.auto(this.find(x))) : []) {
+      const mine = () => (this.table === table && table.turnId !== pid && this.auto(this.find(pid)) ? table.playable(pid)[0] : undefined);
+      if (mine() && randomInt(100) < 40) this.later(between(700, 1500), () => { const c = mine(); if (c) this.botPlays(table, pid, c); });
+    }
+    this.changed();
+  }
+  /** Someone put down their second last card without a word. For a moment, anyone can catch them. */
+  private watch(table: CardRound, pid: string) {
+    this.cancel(this.watched ?? undefined);
+    const still = () => this.table === table && table.silentId === pid;
+    this.watched = this.later(TIMING.slip, () => { if (still()) { table.silentId = null; this.changed(); } });
+    if (this.auto(this.find(pid)) && randomInt(100) < 55) this.later(between(1300, 3400), () => { if (still()) { table.call(pid); this.changed(); } });
+    const bots = this.order.filter((x) => x !== pid && this.auto(this.find(x)));
+    if (bots.length && randomInt(100) < 50) this.later(between(2400, 4200), () => { if (still()) { table.catchOut(bots[randomInt(bots.length)]); this.changed(); } });
+  }
+
+  private botCard(table: CardRound, p: Player) {
+    if (this.table !== table || table.turnId !== p.id || !this.auto(p)) return;
+    const hand = table.hand(p.id), can = table.playable(p.id), next = table.nextId;
+    if (table.owed && !can.length) return this.moveCard(() => (table.owed!.canDoubt && randomInt(100) < 24 ? table.doubt(p.id) : table.take(p.id)));
+    if (!can.length) return this.moveCard(() => (table.drawnId ? table.keep(p.id) : table.draw(p.id)));
+    const many = (c: Colour | null) => hand.filter((x) => x.colour === c).length, nasty = table.hand(next).length <= 2;
+    const honest = !hand.some((c) => c.colour === table.colour);
+    const like = (c: PlayCard) => (c.kind === 'wild4' ? (table.owed || honest ? (nasty ? 60 : 4) : randomInt(100) < 6 ? 70 : -50)
+      : c.kind === 'wild' ? 6 : 20 + many(c.colour) * 3 + (/^\d$/.test(c.kind) ? 0 : nasty ? 40 : 4)) + randomInt(6);
+    const best = can.map((c) => ({ c, v: like(c) })).sort((a, b) => b.v - a.v)[0];
+    if (best.v < 0) return this.moveCard(() => (table.drawnId ? table.keep(p.id) : table.draw(p.id)));
+    if (table.canCall(p.id) && randomInt(100) < 72) table.call(p.id);
+    this.botPlays(table, p.id, best.c);
+  }
+  /** Down it goes. The colour it asks for is the one it has most of, and it swaps with whoever has the fewest cards. */
+  private botPlays(table: CardRound, pid: string, card: PlayCard) {
+    const count = (c: Colour) => table.hand(pid).filter((x) => x !== card && x.colour === c).length;
+    const colour = shuffle(COLOURS).sort((a, b) => count(b) - count(a))[0];
+    const withId = this.order.filter((x) => x !== pid).sort((a, b) => table.hand(a).length - table.hand(b).length)[0];
+    this.moveCard(() => table.play(pid, card.id, { colour, withId }));
+  }
+
+  private cardsOver(table: CardRound) {
+    this.clearTimers();
+    this.main = this.later(TIMING.over, () => this.finishCards(table));
+  }
+  /** Whoever went out gets what the others are still holding. */
+  private finishCards(table: CardRound) {
+    this.clearTimers();
+    const winner = this.find(table.winnerId!), rest = table.order.filter((pid) => pid !== winner.id).sort((a, b) => table.held(a) - table.held(b));
+    const total = rest.reduce((sum, pid) => sum + table.held(pid), 0);
+    winner.score += total; winner.wins++;
+    for (const [pid, s] of table.stats) { const mine = this.find(pid).cards; mine.drew += s.drew; mine.hit += s.hit; mine.caught += s.caught; mine.spotted += s.spotted; }
+    const rows = [winner.id, ...rest].map((pid) => {
+      const p = this.find(pid);
+      return { playerId: pid, name: p.name, points: pid === winner.id ? total : 0, penalty: 0, timeMs: null, score: p.score, left: table.hand(pid) };
+    });
+    const { top } = table;
+    this.table = null;
+    this.showResult({ winnerId: winner.id, setName: GAME_NAMES.cards, cards: [], passes: table.moves, rows, lastCard: top });
   }
 
   react(pid: string, emoji: string) {
@@ -797,7 +940,7 @@ export class Room {
     const p = this.find(pid), now = Date.now();
     if (kind !== 'sip' && kind !== 'bite') return;
     if (this.stoppedAt !== null || this.phase === 'pick' || this.phase === 'bingo' || now - p.lastTreat < TIMING.treat) return;
-    if (this.phase === 'play' && this.order[this.turnIdx] === pid && !this.claim?.taps.has(pid)) return;
+    if (this.phase === 'play' && this.turnId === pid && !this.claim?.taps.has(pid)) return;
     p.lastTreat = now;
     p.treats++;
     this.emit({ type: 'treat', playerId: pid, kind });
@@ -826,11 +969,11 @@ export class Room {
       players: this.players.map((p) => ({
         id: p.id, name: p.name, isBot: p.isBot, connected: p.connected, left: p.left, score: p.score, seat: p.seat, mascot: p.mascot, wear: this.wearOf(p), gained: p.gained,
         inRound: this.order.includes(p.id),
-        cardCount: this.phase === 'pick' ? this.picksOf(p.id) : p.hand.length,
+        cardCount: this.phase === 'pick' ? this.picksOf(p.id) : this.table ? this.table.hand(p.id).length : p.hand.length,
       })),
       settings: s, customDecks: this.customDecks, startProblem: this.idle ? this.startProblem() : null,
       round: this.round, order: this.order, categories: this.categories, passes: this.passes,
-      turn: this.phase === 'play' ? {
+      turn: this.phase === 'play' && this.table ? (this.table.winnerId ? null : { playerId: this.table.turnId, nextId: this.table.nextId, msLeft: left, totalMs: s.cards.turnSeconds * 1000 }) : this.phase === 'play' ? {
         playerId: this.order[this.turnIdx], nextId: this.order[(this.turnIdx + 1) % this.order.length],
         msLeft: left, totalMs: s.turnSeconds * 1000,
       } : null,
@@ -838,6 +981,7 @@ export class Room {
         id: c.id, word: c.word, ...(s.mode === 'multi' && s.showCategory ? { category: c.groupName } : {}),
       })),
       newCardId: me.newCardId,
+      cards: this.table && this.table.view(pid),
       pick: this.phase === 'pick'
         ? { total: this.deal.length, taken: [...this.taken].map(([i, by]) => ({ i, by })), mine: this.picksOf(pid), msLeft: left } : null,
       photos: this.photos,

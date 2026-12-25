@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  For 3 to 8 players, on a phone or a laptop. Free, with no sign-up: make a room and send the link.
+  For 3 to 8 players, on a phone or a laptop, or just two of you if you <a href="#or-play-cards">play cards</a>. Free, with no sign-up: make a room and send the link.
 </p>
 
 <p align="center">
@@ -67,6 +67,25 @@
 </table>
 
 **Two ways to play.** *One category:* collect four of the same word. *Many categories:* collect a set of different words that belong together, like four rivers. There are 83 ready-made categories, from street food to space, and you can write your own. Every round brings a new one, and the host can always choose what comes next.
+
+## Or play cards
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/cards-turn.jpg" alt="Your turn, under a cherry blossom tree: a red 7 is on the table, and in your hand the red cards, the other 7s and a wild card stand up because they fit.">
+      <h3>Last Card</h3>
+      Match the top card by colour, number or sign, and be the first with an empty hand. Skip someone, turn the whole table round, or make your best friend pick up four. Cards that fit stand up by themselves.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/cards-catch.jpg" alt="A frog says Last card! A strawberry has one card left and forgot to say so, and a big button says Catch Sana!">
+      <h3>Say it, or get caught</h3>
+      One card left? Press "Last card!" before anyone notices. If you see someone forget, catch them, and they pick up two. Think that +4 was a bluff? Say so, and find out.
+    </td>
+  </tr>
+</table>
+
+If you've played UNO, you know how this goes. The places, mascots, snacks and group photos are the same as in the chits game, and the host switches between the two in the lobby. Two people are enough for a game, and four house rules are there for anyone who argues about them: passing on +2 and +4, drawing until something fits, jumping in, and swapping hands with a 7 or a 0.
 
 ## Little things to do
 
@@ -129,7 +148,7 @@ Play in the browser, or install it like an app. Open the game and choose **Insta
 ## The full rules
 
 <details>
-<summary>Dealing, passing, points and what happens when someone leaves</summary>
+<summary>Pass the Chits: dealing, passing, points and what happens when someone leaves</summary>
 
 <br>
 
@@ -146,6 +165,26 @@ Play in the browser, or install it like an app. Open the game and choose **Insta
 - If the host leaves, the next person who joined becomes the host.
 - The host can pause at any time in a round, except in the few seconds when everyone is racing to tap. Chits lie face down until the host presses Resume. Then there's a 3-2-1, and whoever's turn it was gets their full time again.
 - Stalemates are not handled yet. The host can use "End game" if a round gets stuck. The number of passes is shown, so you can see how long rounds really take.
+
+</details>
+
+<details>
+<summary>Last Card: the pack, special cards, points and house rules</summary>
+
+<br>
+
+- 108 cards in red, yellow, green and blue: one 0 and two of each number from 1 to 9 per colour, two each of Skip, Reverse and +2 per colour, four wild cards and four wild +4s. Everyone starts with 7, or any number from 5 to 10 if the host likes.
+- On your turn, play a card with the same colour, number or sign as the top one, or a wild card. If you can't or don't want to, draw one. If that one fits, you may play it straight away.
+- You have 15 seconds a turn. When they run out, a card is drawn for you.
+- **Skip:** the next player misses a turn. **Reverse:** the turns go the other way. With two players it works like a skip. **+2:** the next player picks up two and misses a turn.
+- **Wild:** you choose the colour. **Wild +4:** you choose the colour, and the next player picks up four and misses a turn. You may only play it when you have no card of the colour on the table. If the next player doesn't believe you and is right, you pick up the four. If they're wrong, they pick up six.
+- The first card on the table counts too. A +2 is for the first player, a skip skips them, and a wild card lets them choose anything. A +4 goes back into the pack.
+- Say "Last card!" when you have two cards and are about to play one, or right after. Until you do, anyone can catch you for a few seconds, and then you pick up two.
+- Whoever plays their last card gets points for what the others still hold: number cards are worth their number, Skip, Reverse and +2 are 20, and wild cards 50. A game lasts 3 rounds, or until someone reaches the points the host picked.
+- House rules, all off unless the host turns them on. *Pass on +2 and +4:* answer a +2 with a +2, or either with a +4, and the cards add up. *Draw until it fits. Jump in:* play the very same card even when it isn't your turn. *Swapping 7s and 0s:* a 7 swaps your hand with someone else's, and a 0 passes all the hands along.
+- If someone's internet goes, the computer plays for them until they return.
+
+Last Card is its own game with its own cards. It has nothing to do with Mattel, who make UNO.
 
 </details>
 
@@ -205,7 +244,10 @@ There are no 3D model files and no sound files in this repository. Every chair, 
 
 | What | Where |
 |---|---|
-| All game rules | `server/room.ts` |
+| Rooms, turns, bots and the chits rules | `server/room.ts` |
+| The rules of Last Card | `server/cards.ts`. The pack, points and house rules are in `shared/cards.ts` |
+| The names of the two games | `GAME_NAMES` in `shared/types.ts`, and the words on the buttons in `client/src/cardplay.tsx` |
+| How the cards look | `client/src/cardface.ts` draws them, `client/src/scene/cards.ts` puts them on the table |
 | Timers (grabbing, tap window, reconnecting) | `TIMING` at the top of `server/room.ts` |
 | Ready-made decks, by topic | `shared/decks.ts` |
 | Points, player and chit limits, reactions | `shared/types.ts` |

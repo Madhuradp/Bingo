@@ -566,7 +566,7 @@ test('between rounds the host can take everyone to another place, and each photo
 });
 
 test('the final picture is set where most rounds were played, or in the first of those that are level', () => {
-  const after = (...rooms: RoomId[]) => mainPlace(rooms.map((room, i): Photo => ({ round: i + 1, room, winner: '', setName: '', people: [] })));
+  const after = (...rooms: RoomId[]) => mainPlace(rooms.map((room, i): Photo => ({ round: i + 1, game: 'chits' as const, room, winner: '', setName: '', people: [] })));
   assert.equal(after('cabin', 'cabin', 'cabin'), 'cabin');
   assert.equal(after('cabin', 'beach', 'beach'), 'beach');
   assert.equal(after('rooftop', 'beach', 'attic', 'cabin'), 'rooftop', 'all different: the first one');

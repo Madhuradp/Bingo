@@ -11,7 +11,7 @@ function useInvite(view: RoomView) {
     if (!isLocal) return;
     fetch('/info').then((r) => r.json()).then(({ lan }) => { if (lan) setBase(`http://${lan}:${location.port}`); }).catch(() => {});
   }, [isLocal]);
-  const link = `${base}/r/${view.code}`, text = `Join my Chits game! Room ${view.code}`;
+  const link = `${base}/r/${view.code}`, text = `${view.settings.game === 'cards' ? 'Let’s play Last Card!' : 'Join my Chits game!'} Room ${view.code}`;
 
   async function copy() {
     try { await navigator.clipboard.writeText(link); }

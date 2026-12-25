@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { RoomView } from '../../shared/types.ts';
 import { Board } from './Board.tsx';
 import { Hand } from './Hand.tsx';
 import { Countdown, points, wobble } from './bits.tsx';
 import { act, onEvent, tap } from './net.ts';
 import { Paused } from './Paused.tsx';
-import { Dock, goal } from './Phone.tsx';
+import { CardGame } from './cardplay.tsx';
+import { Dock, Say, goal } from './Phone.tsx';
 import { Reactions, Treats, useShouts } from './Treats.tsx';
 import { sound } from './sound.ts';
 import { usePhone } from './ui.ts';
@@ -21,6 +22,9 @@ function seating(view: RoomView) {
 }
 
 export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
+  return view.cards ? <CardGame view={view} simple={simple} /> : <ChitTable view={view} simple={simple} />;
+}
+function ChitTable({ view, simple }: { view: RoomView; simple: boolean }) {
   const seats = seating(view), phone = usePhone();
   const me = view.order.includes(view.meId);
   const name = (id?: string) => (id === view.meId ? 'you' : view.players.find((p) => p.id === id)?.name ?? '');
@@ -91,10 +95,6 @@ export function Table({ view, simple }: { view: RoomView; simple: boolean }) {
   );
 }
 
-/** On a phone: one line saying what to do, over the place itself, and the time left as a thin line along the very top. */
-function Say({ time, loud = false, small, children }: { time?: ReactNode; loud?: boolean; small?: ReactNode; children: ReactNode }) {
-  return <>{time}<div className={`say${loud ? ' loud' : ''}`} aria-live="polite"><p>{children}</p>{small && <small>{small}</small>}</div></>;
-}
 function PhoneStatus({ view, me, myTurn, name, waiting, paused }: { view: RoomView; me: boolean; myTurn: boolean; name: (id?: string) => string; waiting: string[]; paused: boolean }) {
   const { turn, claim } = view, iTapped = !!claim?.tapped.includes(view.meId), silent = view.settings.silent;
   if (!me && view.phase === 'open') return <Say small="You’ll get chits in the next round.">You’ve got a seat</Say>;

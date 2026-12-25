@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import type { PlayCard } from '../../../shared/cards.ts';
 import type { Photo, RoomId, Treat } from '../../../shared/types.ts';
 import { PHOTO_H, PHOTO_W, framePhoto, lineUp } from '../photo.ts';
+import { CardTable, type CardState } from './cards.ts';
 import { Person, extra } from './people.ts';
 import { loadRoom } from './rooms/index.ts';
 import { SEAT_R, seatSpot } from './rooms/common.ts';
@@ -20,6 +22,8 @@ export interface SceneState {
   people: { id: string; seat: number; mascot: string; wear: string; cards: number; tapped: number; cheer: boolean }[];
   activeId: string | null;
   floor: { total: number; seed: string; taken: { i: number; by: string }[] } | null;
+  /** Last Card. `deal`: the cards are just being handed out. */
+  cards: (CardState & { deal: boolean }) | null;
 }
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -58,6 +62,8 @@ export class Stage {
   /** Looking around from my chair: `mix` slides from the table view (0) to my own eyes (1). */
   private look = { on: false, mix: 0, yaw: 0, pitch: -0.25, toYaw: 0, toPitch: -0.25, zoom: 1, toZoom: 1 };
   onLook: ((on: boolean) => void) | undefined;
+  /** Someone tapped the pack. */
+  onPack: (() => void) | undefined;
   /** Visiting the photos: `at` is which one, or null for the whole wall. */
   private visit = { on: false, at: null as number | null, mix: 0, pos: new THREE.Vector3(), turn: new THREE.Quaternion(), fov: 60, ready: false };
   onVisit: ((at: number | null | false) => void) | undefined;
@@ -146,9 +152,10 @@ export class Stage {
   private zoom(by: number) { this.look.toZoom = Math.max(1, Math.min(2.8, this.look.toZoom * by)); }
   /** Tapping a photo goes to it. */
   private tapAt(x: number, y: number) {
-    if (!this.here?.frames.length || !this.canVisit || !(this.visit.on || this.look.mix > 0.5)) return;
-    const ray = new THREE.Raycaster();
+    const ray = new THREE.Raycaster(), { here } = this;
     ray.setFromCamera(new THREE.Vector2((x / this.size.w) * 2 - 1, 1 - (y / this.size.h) * 2), this.camera);
+    if (here?.cards && this.state?.cards && !this.visit.on && ray.intersectObject(here.cards.deck).length) return this.onPack?.();
+    if (!here?.frames.length || !this.canVisit || !(this.visit.on || this.look.mix > 0.5)) return;
     const hit = ray.intersectObjects(this.frames.map((f) => f.object), true)[0];
     const frame = hit && this.frames.find((f) => f.object === hit.object.parent);
     if (frame) this.goToPhoto(frame.round); else if (this.visit.on && this.visit.at !== null) this.goToPhoto(null);
@@ -265,7 +272,8 @@ export class Stage {
   private take(venue: Venue, photo: Photo): HTMLCanvasElement {
     const { people, front } = lineUp(photo), back = people.length - front, cast = this.pose(venue, photo), { flash } = venue;
     const live = [...venue.people.values(), ...venue.leaving];
-    live.forEach((p) => { p.root.visible = false; }); venue.chits.visible = false;
+    const { cards } = venue, table = !!this.state?.cards;
+    live.forEach((p) => { p.root.visible = false; }); venue.chits.visible = false; cards?.show(false);
     const wide = Math.max(2.5, (Math.max(front, back) - 1) * 0.72 + 1.3), cam = new THREE.PerspectiveCamera(34, PHOTO_W / PHOTO_H, 0.1, 160);
     const hats = Math.max(0, ...people.map((p) => extra(p.wear))), d = Math.max(wide / 2 / (Math.tan(0.2967) * cam.aspect), back ? 3.7 : 3.2) + hats * 2;
     cam.position.set(0.25, 1.45, 3.2 + d); cam.lookAt(0, (back ? 1.04 : 0.8) + hats * 0.55, 3.0); cam.updateMatrixWorld();
@@ -279,7 +287,7 @@ export class Stage {
     const print = framePhoto(this.canvas, photo);
     flash.intensity = 0;
     cast.forEach((p) => p.dispose());
-    live.forEach((p) => { p.root.visible = true; }); venue.chits.visible = true;
+    live.forEach((p) => { p.root.visible = true; }); venue.chits.visible = true; if (table) this.lay(venue);
     this.renderer.toneMappingExposure = this.here!.exposure;
     this.renderer.shadowMap.needsUpdate = true;
     this.resize(this.size.w, this.size.h);
@@ -352,7 +360,18 @@ export class Stage {
     }
     const active = s.activeId ? people.get(s.activeId) : null;
     for (const [id, who] of people) who.lookAt = active && id !== s.activeId ? active.headTop(new THREE.Vector3()) : null;
+    this.lay(venue);
   }
+  /** The cards on the table, when that's what is played. */
+  private lay(venue: Venue) {
+    const s = this.state!;
+    if (!s.cards) return venue.cards?.show(false);
+    venue.cards ??= new CardTable(venue.scene, venue.room.tableHeight, (n) => this.place(n), this.calm);
+    venue.cards.update(s.cards, s.meId, s.mySeat ?? 0, s.people, s.cards.deal);
+  }
+  playCard(id: string, card: PlayCard) { const who = this.here?.people.get(id); who?.push(); this.here?.cards?.play(id, card); if (card.kind === 'wild4') this.thump(); this.stir(2200); }
+  drawCards(id: string, count: number) { this.here?.cards?.draw(id, count); this.stir(2200); }
+  swapCards(a: string, b: string | null) { this.here?.cards?.swap(a, b); this.stir(2200); }
 
   /** A chit slides across the table. */
   pass(from: string, to: string) {
@@ -375,37 +394,39 @@ export class Stage {
   private points(): THREE.Vector3[] {
     const s = this.state!, y = this.room.tableHeight, out: THREE.Vector3[] = [];
     if (s.shot === 'floor') { for (let i = 0; i < 12; i++) out.push(new THREE.Vector3(Math.sin(i * 0.524) * 1.07, y, Math.cos(i * 0.524) * 1.07)); return out; }
-    const everyone = s.shot === 'wide';
+    const everyone = s.shot === 'wide', cards = !everyone && !!s.cards; // cards have to be read, so a little closer
     for (let i = 0; i < 8; i++) {
       const p = this.place(i);
       const who = s.people.find((q) => q.seat === i), taken = !!who, hat = who ? extra(who.wear) : 0;
       if (!everyone && (!taken || i === s.mySeat)) continue; // my own back can slip off the bottom
-      const wide = i === 0 ? 1 : 1.14;
+      const wide = i === 0 ? 1 : cards ? 1.02 : 1.14;
       out.push(p.clone().multiplyScalar(wide).setY(this.room.seatHeight + (everyone ? 1.25 : 1.42) + hat), p.clone().multiplyScalar(wide).setY(0.3));
     }
-    for (let i = 0; i < 8; i++) out.push(new THREE.Vector3(Math.sin(i * 0.785) * 1.32, y, Math.cos(i * 0.785) * 1.32));
+    const edge = cards ? 1.1 : 1.32;
+    for (let i = 0; i < 8; i++) out.push(new THREE.Vector3(Math.sin(i * 0.785) * edge, y, Math.cos(i * 0.785) * edge));
     return out;
   }
 
   /** Find the closest camera position where everything that matters fits in the free part of the screen. */
   private aim() {
     const s = this.state!, tall = this.size.h > this.size.w;
-    const e = s.shot === 'floor' ? 1.18 : s.shot === 'wide' ? (tall ? 0.42 : 0.38) : tall ? 0.6 : 0.53;
+    const e = s.shot === 'floor' ? 1.18 : s.shot === 'wide' ? (tall ? 0.42 : 0.38) : s.cards ? (tall ? 0.78 : 0.64) : tall ? 0.6 : 0.53;
     const fov = tall ? 58 : 48, f = this.size.h / 2 / Math.tan((fov * Math.PI) / 360);
     const az = -((s.mySeat ?? 0) * Math.PI) / 4;
     const target = new THREE.Vector3(0, s.shot === 'floor' ? this.room.tableHeight : 0.6, 0);
     const back = new THREE.Vector3(0, Math.sin(e), Math.cos(e)), up = new THREE.Vector3(0, Math.cos(e), -Math.sin(e)), Y = new THREE.Vector3(0, 1, 0);
     const pts = this.points().map((p) => p.applyAxisAngle(Y, -az).sub(target));
     if (s.shot === 'wide' && !this.close) pts.push(...[[0, 3.3, -4.3], [-3.4, 1, -3.6], [3.4, 1, -3.6]].map(([x, y, z]) => new THREE.Vector3(x, y, z).sub(target)));
+    const rect = s.cards && this.close ? { ...this.rect, y: this.rect.y + 24, h: this.rect.h - 24 } : this.rect; // room for the names above the heads
     const box = (d: number) => {
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (const p of pts) { const z = d - p.dot(back); if (z < 0.3) return null; const x = (p.x / z) * f, y = (p.dot(up) / z) * f; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       return { x0, x1, y0, y1 };
     };
     let lo = 2, hi = 40;
-    for (let i = 0; i < 22; i++) { const d = (lo + hi) / 2, b = box(d); if (b && b.x1 - b.x0 < this.rect.w && b.y1 - b.y0 < this.rect.h) hi = d; else lo = d; }
+    for (let i = 0; i < 22; i++) { const d = (lo + hi) / 2, b = box(d); if (b && b.x1 - b.x0 < rect.w && b.y1 - b.y0 < rect.h) hi = d; else lo = d; }
     const b = box(hi)!;
-    return { d: hi, e, az, fov, ox: this.rect.x + this.rect.w / 2 - this.size.w / 2 - (b.x0 + b.x1) / 2, oy: this.size.h / 2 - (this.rect.y + this.rect.h / 2) - (b.y0 + b.y1) / 2, ty: target.y };
+    return { d: hi, e, az, fov, ox: rect.x + rect.w / 2 - this.size.w / 2 - (b.x0 + b.x1) / 2, oy: this.size.h / 2 - (rect.y + rect.h / 2) - (b.y0 + b.y1) / 2, ty: target.y };
   }
 
   private moveCamera(dt: number) {
@@ -481,7 +502,7 @@ export class Stage {
         }
       }
     }
-    for (const p of s.people) for (let i = 0; i < p.cards; i++) { const who = this.people.get(p.id); if (who?.settled) put(this.pile(p.seat, i), Math.atan2(this.place(p.seat).x, this.place(p.seat).z) + (i - 1.5) * 0.17); }
+    if (!s.cards) for (const p of s.people) for (let i = 0; i < p.cards; i++) { const who = this.people.get(p.id); if (who?.settled) put(this.pile(p.seat, i), Math.atan2(this.place(p.seat).x, this.place(p.seat).z) + (i - 1.5) * 0.17); }
     this.flights = this.flights.filter((f) => {
       f.t += dt * 2.4; if (f.t >= 1) return false;
       const e = f.t * f.t * (3 - 2 * f.t), p = f.from.clone().lerp(f.to, e); p.y += Math.sin(e * Math.PI) * 0.28; put(p, e * 7, Math.sin(e * Math.PI) * 0.7, 1.35); return true;
@@ -540,6 +561,7 @@ export class Stage {
     if (this.flashT > 0) { this.flashT = Math.max(0, this.flashT - dt * 2.6); here.flash.intensity = this.flashT ** 2 * 7; }
     if (busy || this.look.on || this.visit.on || this.flashT > 0) this.stir(900);
     this.drawChits(dt);
+    if (here.cards) { here.cards.step(dt, this.clock, (id) => !!this.people.get(id)?.settled); busy ||= here.cards.busy; }
     this.moveCamera(dt);
     this.moveLabels(dt);
     if (busy || this.drawn < 5 || this.drawn % 12 === 0) this.renderer.shadowMap.needsUpdate = true;

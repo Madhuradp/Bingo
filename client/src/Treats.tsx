@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { DRAWS } from '../../shared/cards.ts';
 import { TREATS } from '../../shared/treats.ts';
-import { REACTIONS, ROOMS, type RoomId, type RoomView, type Treat } from '../../shared/types.ts';
+import { REACTIONS, ROOMS, type RoomEvent, type RoomId, type RoomView, type Treat } from '../../shared/types.ts';
 import { act, onEvent } from './net.ts';
 
 const KINDS: Treat[] = ['sip', 'bite'];
@@ -39,16 +40,34 @@ export function Treats({ view, named = false }: { view: RoomView; named?: boolea
   );
 }
 
+/** What an event puts above people's heads. */
+function overhead(e: RoomEvent, room: RoomId): { id: string; what: ReactNode; small?: boolean }[] {
+  const say = (id: string, text: string) => ({ id, what: <q>{text}</q> });
+  switch (e.type) {
+    case 'treat': return [{ id: e.playerId, what: <TreatPic room={room} kind={e.kind} />, small: true }];
+    case 'reaction': return [{ id: e.playerId, what: e.emoji }];
+    case 'falseTap': return [{ id: e.playerId, what: '−50' }];
+    case 'called': return [say(e.playerId, 'Last card!')];
+    case 'caught': return [say(e.byId, 'Got you!')];
+    case 'doubted': return [say(e.byId, 'I don’t believe it!'), say(e.playerId, e.bluff ? 'Oops…' : 'Told you!')];
+    case 'drew': return e.why === 'turn' && e.count < 3 ? [] : [{ id: e.playerId, what: `+${e.count}` }];
+    case 'swapped': return [say(e.playerId, e.withId ? 'Swap!' : 'Pass them on!')];
+    case 'played': return [...(e.jumped ? [say(e.playerId, 'Jump in!')] : e.colour && DRAWS[e.card.kind] ? [] : e.colour ? [say(e.playerId, `${e.colour[0].toUpperCase()}${e.colour.slice(1)}!`)] : []), ...(e.skipped ? [{ id: e.skipped, what: <b className="stop">Skipped</b> }] : [])];
+    default: return [];
+  }
+}
+
 /** What people are showing above their heads just now: an emoji, a penalty, or what they are having. */
 export function useShouts(room: RoomId) {
   const [shouts, setShouts] = useState<{ key: number; id: string; what: ReactNode; small: boolean }[]>([]);
   useEffect(() => {
     let key = 0;
     return onEvent((e) => {
-      if (e.type === 'passed') return;
-      const k = ++key, small = e.type === 'treat', what = e.type === 'treat' ? <TreatPic room={room} kind={e.kind} /> : e.type === 'reaction' ? e.emoji : '−50';
-      setShouts((s) => [...s.filter((x) => x.id !== e.playerId), { key: k, id: e.playerId, what, small }]);
-      setTimeout(() => setShouts((s) => s.filter((x) => x.key !== k)), 1900);
+      for (const { id, what, small = false } of overhead(e, room)) {
+        const k = ++key;
+        setShouts((s) => [...s.filter((x) => x.id !== id), { key: k, id, what, small }]);
+        setTimeout(() => setShouts((s) => s.filter((x) => x.key !== k)), 1900);
+      }
     });
   }, [room]);
   return (id: string) => { const s = shouts.find((x) => x.id === id); return s && <span key={s.key} className={`shout${s.small ? ' small' : ''}`}>{s.what}</span>; };

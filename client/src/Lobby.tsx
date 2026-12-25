@@ -1,9 +1,10 @@
 import { useState, type CSSProperties } from 'react';
-import { LIMITS, type RoomView, type Settings } from '../../shared/types.ts';
+import { LIMITS, ending, minPlayers, type RoomView, type Settings } from '../../shared/types.ts';
 import { Dialog } from './bits.tsx';
 import { Face } from './Board.tsx';
 import { Categories, chosenDecks } from './Decks.tsx';
 import { Wardrobe, wear } from './Festive.tsx';
+import { CardRulesForm, GamePick } from './GamePick.tsx';
 import { Invite, InviteButton } from './Invite.tsx';
 import { MascotDialog } from './MascotPicker.tsx';
 import { Line } from './Phone.tsx';
@@ -30,6 +31,11 @@ export function Lobby({ view }: { view: RoomView }) {
       <Invite view={view} />
 
       <section>
+        <h2>What are we playing?</h2>
+        <GamePick view={view} />
+      </section>
+
+      <section>
         <h2>Players <small>{n} of {LIMITS.maxPlayers}</small></h2>
         <People view={view} />
         <button className="link change" onClick={() => setChoosing(true)}>Change your mascot</button>
@@ -46,12 +52,14 @@ export function Lobby({ view }: { view: RoomView }) {
         <h2>Game settings</h2>
         {!host && <p>{hostName} is the host and can change these.</p>}
 
-        <Modes view={view} />
+        {s.game === 'cards' ? <CardRulesForm view={view} /> : <>
+          <Modes view={view} />
 
-        <h3>{s.mode === 'single' ? 'Category' : 'Categories'}</h3>
-        <Categories view={view} />
+          <h3>{s.mode === 'single' ? 'Category' : 'Categories'}</h3>
+          <Categories view={view} />
 
-        <Rules view={view} />
+          <Rules view={view} />
+        </>}
       </section>
 
       <footer className="startbar">
@@ -146,7 +154,7 @@ function ModeCard({ on, host, onClick, title, text, sample }: { on: boolean; hos
 
 /** The lobby on one phone screen: who's here, what we'll play, and Start. Each line opens a page of its own. */
 function PhoneLobby({ view }: { view: RoomView }) {
-  const { settings: s, players, startProblem } = view, host = view.meId === view.hostId, few = players.length < LIMITS.minPlayers, { simple } = useUi();
+  const { settings: s, players, startProblem } = view, host = view.meId === view.hostId, least = minPlayers(s.game), few = players.length < least, { simple } = useUi(), cards = s.game === 'cards', end = ending(s);
   const [open, setOpen] = useState<'people' | 'mascot' | 'place' | 'words' | 'rules' | null>(null), shut = () => setOpen(null);
   const hostName = players.find((p) => p.id === view.hostId)?.name, only = !host && <p className="words">{hostName} is the host and can change these.</p>;
   const words = chosenDecks(view).map((d) => d.name).join(', ') || 'None chosen yet';
@@ -159,12 +167,13 @@ function PhoneLobby({ view }: { view: RoomView }) {
           {players.map((p) => <span key={p.id} className={p.connected ? '' : 'away'}><Face id={p.mascot} wear={p.wear} size={48} /></span>)}
           {players.length < LIMITS.maxPlayers && <i className="more">+</i>}
         </button>
+        <GamePick view={view} short />
         <div className="setup">
           <Line icon={<img src={`/rooms/${place.id}.webp`} alt="" width="480" height="300" />} label="Place" value={place.name + (s.freshPlaces ? ', new one every round' : '')} onClick={host ? () => setOpen('place') : undefined} />
-          <Line icon="Aa" label={s.mode === 'single' ? 'Words from one category' : 'Words from many categories'} value={words + (s.freshDecks ? ', new every round' : '')} onClick={() => setOpen('words')} />
-          <Line icon={s.endBy === 'rounds' ? s.rounds : <Flag />} label="Rules" value={`${s.endBy === 'rounds' ? `${s.rounds} ${s.rounds === 1 ? 'round' : 'rounds'}` : `First to ${s.targetScore}`}, ${s.cardsEach} chits, ${s.turnSeconds}s a pass`} onClick={() => setOpen('rules')} />
+          {!cards && <Line icon="Aa" label={s.mode === 'single' ? 'Words from one category' : 'Words from many categories'} value={words + (s.freshDecks ? ', new every round' : '')} onClick={() => setOpen('words')} />}
+          <Line icon={end.endBy === 'rounds' ? end.rounds : <Flag />} label="Rules" value={`${end.endBy === 'rounds' ? `${end.rounds} ${end.rounds === 1 ? 'round' : 'rounds'}` : `First to ${end.targetScore}`}, ${cards ? `${s.cards.startCards} cards, ${s.cards.turnSeconds}s a turn` : `${s.cardsEach} chits, ${s.turnSeconds}s a pass`}`} onClick={() => setOpen('rules')} />
         </div>
-        {host ? startProblem && <p className="note">{few ? `${LIMITS.minPlayers - players.length} more ${LIMITS.minPlayers - players.length === 1 ? 'player' : 'players'} needed` : startProblem}</p> : <p className="note">Waiting for {hostName} to start the game</p>}
+        {host ? startProblem && <p className="note">{few ? `${least - players.length} more ${least - players.length === 1 ? 'player' : 'players'} needed` : startProblem}</p> : <p className="note">Waiting for {hostName} to start the game</p>}
         <div className="go">
           {host && few && <button onClick={() => act('addBot')}>Add a bot</button>}
           <InviteButton view={view} className={few || !host ? 'main' : ''}>{few || !host ? 'Invite friends' : 'Invite'}</InviteButton>
@@ -182,7 +191,7 @@ function PhoneLobby({ view }: { view: RoomView }) {
       {open === 'mascot' && <MascotDialog view={view} onClose={shut} />}
       {open === 'place' && <PlaceDialog view={view} onClose={shut} />}
       {open === 'words' && <Dialog title="Words" onClose={shut}>{only}<Modes view={view} /><Categories view={view} /></Dialog>}
-      {open === 'rules' && <Dialog title="Rules" onClose={shut}>{only}<Rules view={view} /></Dialog>}
+      {open === 'rules' && <Dialog title="Rules" onClose={shut}>{only}{cards ? <CardRulesForm view={view} /> : <Rules view={view} />}</Dialog>}
     </main>
   );
 }

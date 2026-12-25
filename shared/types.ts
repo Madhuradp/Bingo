@@ -1,5 +1,9 @@
 // Shapes shared by the server and the screens.
+import { CARD_RULES, type CardEvent, type CardRules, type CardsView, type PlayCard } from './cards.ts';
 
+/** chits: pass the chits and call bingo. cards: Last Card, in shared/cards.ts. */
+export type Game = 'chits' | 'cards';
+export const GAME_NAMES: Record<Game, string> = { chits: 'Pass the Chits', cards: 'Last Card' };
 export type Mode = 'single' | 'multi';
 export type Phase = 'lobby' | 'pick' | 'open' | 'play' | 'bingo' | 'roundEnd' | 'gameEnd';
 
@@ -29,6 +33,9 @@ export type RoomId = (typeof ROOMS)[number]['id'];
 export const SEATS = 8;
 
 export interface Settings {
+  game: Game;
+  /** Everything about Last Card. The rest of the settings below the place are about the chits. */
+  cards: CardRules;
   room: RoomId;
   /** After each round everyone moves to a place they haven't been to in this game. The host can still choose another. */
   freshPlaces: boolean;
@@ -84,9 +91,14 @@ export interface RoundRow {
   /** null = did not tap in time */
   timeMs: number | null;
   score: number;
+  /** Last Card: what they were still holding. */
+  left?: PlayCard[];
 }
 
 export interface RoundResult {
+  game: Game;
+  /** Last Card: the one that ended it. */
+  lastCard?: PlayCard;
   winnerId: string;
   winnerName: string;
   setName: string;
@@ -101,6 +113,7 @@ export interface Award { title: string; name: string; detail: string }
 /** What a group photo shows. Each device draws the picture from this, so no pictures are ever sent or stored. */
 export interface Photo {
   round: number;
+  game: Game;
   /** Where everyone was sitting. It stays so when they move on. */
   room: RoomId;
   winner: string;
@@ -118,6 +131,7 @@ export interface FinalResult {
   standings: { playerId: string; name: string; score: number; place: number }[];
   awards: Award[];
   roundsPlayed: number;
+  game: Game;
 }
 
 export interface RoomView {
@@ -138,6 +152,8 @@ export interface RoomView {
   turn: { playerId: string; nextId: string; msLeft: number; totalMs: number } | null;
   hand: CardView[];
   newCardId: string | null;
+  /** Only in a round of Last Card. */
+  cards: CardsView | null;
   pick: { total: number; taken: { i: number; by: string }[]; mine: number; msLeft: number } | null;
   openMsLeft: number | null;
   /** Set while the host has paused the game. msLeft: they pressed Resume, and it goes on in this long. */
@@ -155,13 +171,20 @@ export type RoomEvent =
   | { type: 'passed'; from: string; to: string }
   | { type: 'reaction'; playerId: string; emoji: string }
   | { type: 'treat'; playerId: string; kind: Treat }
-  | { type: 'falseTap'; playerId: string };
+  | { type: 'falseTap'; playerId: string }
+  | CardEvent;
 
 export const LIMITS = {
   minPlayers: 3, maxPlayers: 8,
   minCards: 3, maxCards: 6,
   minWords: 3, maxWords: 40, maxWordLength: 24, maxCustomDecks: 20,
 };
+
+/** Passing chits takes three to be any fun. */
+export const minPlayers = (game: Game) => (game === 'cards' ? 2 : LIMITS.minPlayers);
+/** How this game ends, whichever one it is. */
+export const ending = (s: Settings): Pick<CardRules, 'endBy' | 'rounds' | 'targetScore'> => (s.game === 'cards' ? s.cards : s);
+export { CARD_RULES };
 
 // ---- points ----
 

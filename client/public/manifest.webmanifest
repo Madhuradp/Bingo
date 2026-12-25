@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Chits",
   "short_name": "Chits",
-  "description": "Pull up a chair, pass the chits, collect a full set and call bingo. For 3 to 8 friends.",
+  "description": "Pull up a chair, pass the chits and call bingo, or be the first to play your last card. For up to 8 friends.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

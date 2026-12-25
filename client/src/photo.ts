@@ -50,7 +50,7 @@ export function framePhoto(picture: CanvasImageSource, photo: Photo): HTMLCanvas
   c.fillStyle = edge; c.fillRect(40, 40, PHOTO_W, PHOTO_H); c.restore();
   c.fillStyle = '#1e2f8c'; c.textAlign = 'center';
   const fit = (text: string, size: number, y: number, weight = 700) => { c.font = `${weight} ${size}px Kalam, cursive`; while (c.measureText(text).width > 1080 && size > 14) c.font = `${weight} ${--size}px Kalam, cursive`; c.fillText(text, 600, y); };
-  fit(`Round ${photo.round}: ${photo.winner} called bingo!`, 62, 922);
+  fit(`Round ${photo.round}: ${photo.winner} ${photo.game === 'cards' ? 'played the last card' : 'called bingo'}!`, 62, 922);
   c.fillStyle = '#55608f'; fit(photo.people.map((p) => p.name).join(', '), 34, 980, 700);
   return canvas;
 }

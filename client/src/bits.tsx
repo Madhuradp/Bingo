@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
-import { BINGO_POINTS, FALSE_TAP_PENALTY, TAP_POINTS, type RoomView } from '../../shared/types.ts';
+import { BINGO_POINTS, FALSE_TAP_PENALTY, GAME_NAMES, TAP_POINTS, type Game, type RoomView } from '../../shared/types.ts';
 import { usePhone } from './ui.ts';
 
 /** Steady pseudo-random number for a position, so chits don't jump about between updates. */
@@ -103,10 +103,42 @@ function useSwipe(box: RefObject<HTMLDialogElement | null>, body: RefObject<HTML
   }, [box, body, on]);
 }
 
-export function HowToPlay({ onClose }: { onClose: () => void }) {
-  const phone = usePhone();
+/** `game`: the one being played here. The other one is a tap away. */
+export function HowToPlay({ game = 'chits', onClose }: { game?: Game; onClose: () => void }) {
+  const phone = usePhone(), [about, setAbout] = useState(game);
   return (
     <Dialog title="How to play" onClose={onClose}>
+      <span className="choice" role="group" aria-label="Which game">{(['chits', 'cards'] as const).map((g) => <button key={g} aria-pressed={g === about} onClick={() => setAbout(g)}>{GAME_NAMES[g]}</button>)}</span>
+      {about === 'cards' ? <CardsHelp phone={phone} /> : <ChitsHelp phone={phone} />}
+      <button className="main" onClick={onClose}>Got it</button>
+    </Dialog>
+  );
+}
+function CardsHelp({ phone }: { phone: boolean }) {
+  return <>
+    <ol className="steps">
+      <li>Everyone gets seven cards. On your turn, play one that matches the top card: the same colour, the same number or the same sign.</li>
+      <li>Nothing fits? Draw a card. If that one fits, you can play it straight away. You can also draw when you’d rather not play.</li>
+      <li>Down to your last two cards? Press “Last card!” before you play the first of them, or right after. If someone notices first and presses Catch, you pick up two.</li>
+      <li>Whoever plays their last card wins the round and gets points for every card the others still have.</li>
+    </ol>
+    <h3>Special cards</h3>
+    <ul className="signs">
+      <li><b>Skip</b> The next player misses a turn.</li>
+      <li><b>Reverse</b> Now it goes round the other way. With two players it works like a skip.</li>
+      <li><b>+2</b> The next player picks up two cards and misses a turn.</li>
+      <li><b>Wild</b> Fits on anything, and you choose the colour.</li>
+      <li><b>Wild +4</b> You choose the colour, and the next player picks up four. You may only play it when you have no card of the colour on the table. You can bluff, but if the next player doesn’t believe you and is right, you pick up the four yourself. If they’re wrong, they pick up six.</li>
+    </ul>
+    <h3>Points</h3>
+    <p>Number cards are worth their number, Skip, Reverse and +2 are worth 20, and wild cards 50.</p>
+    <h3>House rules</h3>
+    <p>The host can turn on passing on +2 and +4, drawing until something fits, jumping in with the same card, and swapping hands with a 7 or a 0. You’ll find them {phone ? 'under Rules' : 'in the game settings'} before the game.</p>
+    <p>The arrows round the cards show which way the turns go, and their colour is the colour that counts.</p>
+  </>;
+}
+function ChitsHelp({ phone }: { phone: boolean }) {
+  return <>
       <ol className="steps">
         <li>Folded chits are tossed on the floor. Grab yours, then everyone opens them together.</li>
         <li>Players take turns passing one chit to the next person. Run out of time and a random one goes.</li>
@@ -121,9 +153,7 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
       <p>The host can choose what the next round is about, and take everyone to another place. The final picture is set in the place where you played the most rounds.</p>
       <h3>While you wait</h3>
       <p>{phone ? 'Sip your drink or have a snack with the button on the right of Bingo, or send an emoji with the one on the left.' : 'Sip your drink or have a snack with the two buttons beside the emojis.'} It changes nothing in the game. If someone has to step away, the host can press Pause {phone ? 'in the menu' : 'at the top'}.</p>
-      <button className="main" onClick={onClose}>Got it</button>
-    </Dialog>
-  );
+  </>;
 }
 
 export function AppleInstall({ onClose }: { onClose: () => void }) {

@@ -47,6 +47,16 @@
 .phone .paused .page::before { display: none; }
 .phone .round { inset: 26px 0 20px; }
 
+/* Last Card */
+.phone .cardhand { margin-top: 12px; } .cardhand + .dock { margin-top: 16px; }
+.phone .cardbuttons { gap: 8px; } .phone .cardbuttons button { flex: 1 1 0; min-width: 0; min-height: 56px; padding: 4px 6px 2px; border-radius: 28px; font-size: clamp(15px, 4.6vw, 18px); line-height: 1.05; } .phone .cardbuttons .quiet { flex: 0 1 38%; padding-top: 5px; } .phone .cardbuttons .quiet + .quiet { flex: 1 1 0; } .phone .cardbuttons .main:not(.catch) { flex: 1 1 0; }
+.phone .cardbuttons .bingo { font-size: clamp(17px, 5.4vw, 22px); }
+.phone .cardpick { bottom: calc(100% + 18px); } .phone .cardpick .who { width: 76px; }
+.phone .say .sign { margin-bottom: -.18em; } .phone .slip .count { text-shadow: none; }
+.games.short { grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; } .games.short:has(> :only-child) { grid-template-columns: 1fr; } .games.short .game { grid-template-columns: 46px minmax(0, 1fr); align-items: center; align-content: center; gap: 6px; min-height: 52px; padding: 4px 8px 4px 4px; border-radius: 12px; } .games.short strong { font-size: clamp(14px, 4.300vw, 17px); line-height: 1.1; }
+.games.short .gamepic { width: 46px; height: 38px; margin: 0; } .games.short .gamepic > * { left: 13px; top: 3px; width: 21px; } .games.short .gamepic i { height: 29px; font-size: 0; }
+.phone .left .card { width: 25px; } .phone dialog .lastcard .card { width: 74px; }
+
 /* ---- lobby, results, first screen: the place on top, one short sheet below ---- */
 .phone .split { height: 100dvh; flex: none; }
 .phone .split .window { flex: 1 1 0; height: auto; min-height: 0; margin-top: calc(60px + var(--top)); }
@@ -65,7 +75,7 @@
 .phone .results .sheet { padding-bottom: calc(16px + var(--low)); justify-items: stretch; } .phone .lobby .sheet { padding-bottom: calc(16px + var(--low)); }
 .phone .results .window { margin-top: calc(42px + var(--top)); }
 .phone .results h1 { font-size: clamp(27px, 8.4vw, 34px); line-height: 1; }
-.with { color: var(--ink-soft); line-height: 1.2; margin-top: 4px; } .with b { font: 700 21px/1.1 Kalam, cursive; color: var(--ink); }
+.with { text-wrap: balance; color: var(--ink-soft); line-height: 1.2; margin-top: 4px; } .with b { font: 700 21px/1.1 Kalam, cursive; color: var(--ink); }
 .scores { margin-top: 8px; } .scores li { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px 0 8px; border-radius: 10px; text-align: left; font-variant-numeric: tabular-nums; } .scores .me { background: #fff3cf; }
 .scores i { width: 16px; font-style: normal; font-weight: 700; color: var(--ink-soft); text-align: center; } .scores b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .scores small { color: var(--ink-soft); font-size: 15px; } .scores strong { min-width: 50px; text-align: right; font-size: 18px; }
 .more:not(i) { justify-self: center; min-height: 48px; margin-top: 3px; padding: 0 8px; border: 0; gap: 12px; font-size: clamp(14.5px, 4.4vw, 16px); font-weight: 500; } .more span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; } .more img { width: 42px; height: auto; rotate: -5deg; box-shadow: 0 1px 5px rgb(20 26 63 / .5); animation: print .6s both; }
@@ -113,6 +123,7 @@
   .phone .cheese { inset: 0 min(400px, 52vw) 0 0; height: auto; padding: 0; }
   .phone .table { padding-top: calc(72px + var(--top)); padding-bottom: calc(12px + var(--low)); } .say { inset: calc(14px + var(--top)) 150px auto; } .say.loud p { font-size: 24px; } .phone .toasts { inset-block-start: 58px; }
   .phone .mine { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 760px; }
+  .phone .mine .cardhand { margin: 0 212px 0 72px; } .phone .mine .cardhand + .dock { position: absolute; inset: auto 0 0; margin: 0; pointer-events: none; } .phone .cardhand + .dock .cardbuttons { flex-direction: column; align-items: flex-end; } .phone .cardhand + .dock .cardbuttons button { flex: none !important; width: 128px; min-height: 48px; }
   .phone .mine .hand { margin: 0 200px 0 72px; } .phone .mine .hand + .dock { position: absolute; inset: auto 0 0; margin: 0; pointer-events: none; grid-template-columns: 54px minmax(0, 1fr) 54px; } .phone .mine .hand + .dock .big { text-align: right; } .phone .mine .hand + .dock .bingo { width: 116px; min-height: 56px; font-size: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .phone dialog.page[open], .phone dialog::backdrop, .pop { animation-duration: .01s; } .dock .treatpic, .more img { animation: none !important; } }

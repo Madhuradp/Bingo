@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SEATS, type RoomId, type RoomView } from '../../shared/types.ts';
+import { lettersReady } from './cardface.ts';
 import { isFree, points } from './bits.tsx';
 import { WallBar } from './Photos.tsx';
+import { CardCount, drawOne } from './cardplay.tsx';
 import { act, local, onEvent, saved, toast } from './net.ts';
 import { useShouts } from './Treats.tsx';
 import { setCamera, usePrints } from './photo.ts';
@@ -15,7 +17,7 @@ export interface Look { mascot: string; wear: string }
 
 function sceneState(view: RoomView | null, room: RoomId, preview: Look, cheer: boolean): SceneState {
   // Before joining, the mascot you're choosing is already sitting across the table.
-  if (!view) return { room, shot: 'wide', mySeat: null, meId: '', canVisit: false, people: [{ id: 'preview', seat: 4, ...preview, cards: 0, tapped: -1, cheer }], activeId: null, floor: null };
+  if (!view) return { room, shot: 'wide', mySeat: null, meId: '', canVisit: false, people: [{ id: 'preview', seat: 4, ...preview, cards: 0, tapped: -1, cheer }], activeId: null, floor: null, cards: null };
   const me = view.players.find((p) => p.id === view.meId);
   const cardsOut = ['open', 'play', 'bingo', 'roundEnd'].includes(view.phase);
   const winners = view.result ? [view.result.winnerId] : view.final && view.final.roundsPlayed ? view.final.standings.filter((s) => s.place === 1).map((s) => s.playerId) : [];
@@ -28,6 +30,7 @@ function sceneState(view: RoomView | null, room: RoomId, preview: Look, cheer: b
     })),
     activeId: view.turn?.playerId ?? null,
     floor: view.pick && { total: view.pick.total, seed: `${view.code}-${view.round}`, taken: view.pick.taken },
+    cards: view.cards && { top: view.cards.top, colour: view.cards.colour, direction: view.cards.direction, deckLeft: view.cards.deckLeft, deal: view.phase === 'open' },
   };
 }
 
@@ -51,13 +54,14 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
   useEffect(() => {
     let made: Stage | null = null, off = false;
     // The sign on the photo wall is written in the game's own handwriting, so that has to be here first.
-    Promise.all([import('./scene/stage.ts'), document.fonts.load('700 40px Kalam').catch(() => null)]).then(([{ Stage }]) => {
+    Promise.all([import('./scene/stage.ts'), document.fonts.load('700 40px Kalam').catch(() => null), lettersReady]).then(([{ Stage }]) => {
       if (off) return;
       made = new Stage(canvas.current!, tuned());
       made.onReady = () => setShown(true);
       made.onTuned = (t) => saved.set(local, 'tuning', JSON.stringify({ ...t, at: Date.now() }));
       made.onLook = setLooking;
       made.onVisit = setVisiting;
+      made.onPack = () => { void drawOne(); };
       setStage(made);
     }).catch(() => setSimple(true, false)); // no 3D on this device: use the simple view
     return () => { off = true; setCamera(null); made?.dispose(); };
@@ -98,6 +102,9 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
   useEffect(() => onEvent((e) => {
     if (e.type === 'passed') stage?.pass(e.from, e.to);
     if (e.type === 'treat') stage?.treat(e.playerId, e.kind);
+    if (e.type === 'played') stage?.playCard(e.playerId, e.card);
+    if (e.type === 'drew') stage?.drawCards(e.playerId, e.count);
+    if (e.type === 'swapped') stage?.swapCards(e.playerId, e.withId);
   }), [stage]);
 
   // While looking around, the arrow keys turn my head too.
@@ -117,11 +124,11 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
   // Between rounds, or while only watching, any empty chair is yours to take.
   const canMove = !!view && isFree(view);
   const canGrab = !!pick && !!view && !view.pause && view.order.includes(view.meId) && pick.mine < view.settings.cardsEach;
-  const scored = view && view.phase !== 'lobby';
+  const cards = view?.cards, scored = view && view.phase !== 'lobby' && !cards;
   // Nobody needs names over a pile of chits, nor on a phone that has them all on the list right below.
   const named = !pick && !(phone && !looking && (view?.phase === 'roundEnd' || view?.phase === 'gameEnd'));
   // A phone lights up the one name that its line at the top mentions: who you pass to, or who is passing.
-  const turn = view?.turn, lit = phone && turn?.playerId === view?.meId && !view?.claim?.tapped.includes(view.meId) ? turn?.nextId : turn?.playerId;
+  const turn = view?.turn, lit = phone && !cards && turn?.playerId === view?.meId && !view?.claim?.tapped.includes(view.meId) ? turn?.nextId : turn?.playerId;
   return (
     <div className="scene">
       {!shown && <img className="still" src={`/rooms/${room}.webp`} alt="" />}
@@ -129,9 +136,10 @@ export function RoomScene({ view, room, preview }: { view: RoomView | null; room
       {stage && shown && view && view.players.map((p) => (
         <div key={p.id} className={`nametag${lit === p.id ? ' active' : ''}`} ref={(el) => stage.anchor('p:' + p.id, el)}>
           {shout(p.id)}
-          {named && <span className="slip">
+          {named && !(cards && !looking && p.id === view.meId) && <span className="slip">
             {p.id === view.meId ? 'You' : p.name}
             {scored && <small>{points(p.score)}</small>}
+            {cards && p.inRound && <CardCount n={p.cardCount} />}
             {!p.connected && <small>away</small>}
             {!scored && p.id === view.hostId && <small>host</small>}
             {view.claim?.tapped.includes(p.id) && <em aria-label="hand down">✋</em>}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ROOMS, type RoomId, type RoomView } from '../../shared/types.ts';
+import { ROOMS, ending, type RoomId, type RoomView } from '../../shared/types.ts';
 import { AppleInstall, HowToPlay, isFree } from './bits.tsx';
 import { savedWear } from './Festive.tsx';
 import { Home } from './Home.tsx';
@@ -63,11 +63,11 @@ export function App() {
 
 function TopBar() {
   const view = useStore().view!;
-  const running = view.phase !== 'lobby' && view.phase !== 'gameEnd';
+  const running = view.phase !== 'lobby' && view.phase !== 'gameEnd', end = ending(view.settings);
   return (
     <header className="bar">
-      <strong>{running ? `Round ${view.round}${view.settings.endBy === 'rounds' ? ` of ${view.settings.rounds}` : ''}` : placeOf(view.settings.room).name}</strong>
-      <span>{running && view.settings.endBy === 'points' ? `First to ${view.settings.targetScore}` : <><i>Room </i>{view.code}</>}</span>
+      <strong>{running ? `Round ${view.round}${end.endBy === 'rounds' ? ` of ${end.rounds}` : ''}` : placeOf(view.settings.room).name}</strong>
+      <span>{running && end.endBy === 'points' ? `First to ${end.targetScore}` : <><i>Room </i>{view.code}</>}</span>
       <PauseButton />
       <PhotosButton />
       <SoundPanel />
@@ -125,7 +125,7 @@ function Menu({ view }: { view: RoomView }) {
         <div>{items.map(([name, run]) => <button key={name} onClick={() => { box.current!.open = false; run(); }}>{name}</button>)}</div>
       </details>
       {dialog === 'mascot' && <MascotDialog view={view} onClose={() => setDialog(null)} />}
-      {dialog === 'help' && <HowToPlay onClose={() => setDialog(null)} />}
+      {dialog === 'help' && <HowToPlay game={view.settings.game} onClose={() => setDialog(null)} />}
       {dialog === 'apple' && <AppleInstall onClose={() => setDialog(null)} />}
     </>
   );

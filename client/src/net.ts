@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { io } from 'socket.io-client';
+import { cardName } from '../../shared/cards.ts';
 import type { Ack, RoomEvent, RoomView } from '../../shared/types.ts';
 import { sound } from './sound.ts';
 
@@ -16,6 +17,9 @@ let store: Store = { online: false, view: null, notice: '', toast: null };
 const watchers = new Set<() => void>();
 const set = (patch: Partial<Store>) => { store = { ...store, ...patch }; watchers.forEach((w) => w()); };
 export const useStore = () => useSyncExternalStore((w) => { watchers.add(w); return () => watchers.delete(w); }, () => store);
+
+/** The room as it is this moment, for things that happen outside a component. */
+export const seen = () => store.view;
 
 const listeners = new Set<(e: RoomEvent) => void>();
 export const onEvent = (fn: (e: RoomEvent) => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
@@ -107,6 +111,8 @@ socket.on('state', (view: RoomView) => {
     else if (mine(view) && !view.pause && (!mine(before) || before.pause) && !view.claim?.tapped.includes(view.meId)) { sound.turn(); buzz(40); }
     if (view.phase === 'pick' && before.phase !== 'pick') sound.toss();
     if (view.phase === 'open' && before.phase === 'pick') sound.pass();
+    if (view.phase === 'open' && before.phase !== 'open' && view.cards) sound.deal();
+    if (view.cards?.silentId === view.meId && before.cards?.silentId !== view.meId) buzz(30);
     if (view.phase === 'gameEnd' && before.phase !== 'gameEnd') sound.win();
     if (view.pause?.msLeft === null && before.pause?.msLeft !== null) sound.move();
     if (view.hostId === view.meId && !view.pause && ['pick', 'open', 'play'].includes(view.phase)) {
@@ -121,8 +127,25 @@ socket.on('event', (e: RoomEvent) => {
   if (e.type === 'reaction') sound.react();
   if (e.type === 'treat') sound[e.kind](e.playerId === store.view?.meId);
   if (e.type === 'falseTap' && e.playerId === store.view?.meId) { sound.wrong(); toast('Too early! You don’t have a full set. −50'); }
+  cardSounds(e);
   listeners.forEach((l) => l(e));
 });
+/** Last Card: what you hear, and a line about whoever was doubted or caught. */
+function cardSounds(e: RoomEvent) {
+  const me = store.view?.meId, who = (id: string) => (id === me ? 'You' : store.view?.players.find((p) => p.id === id)?.name ?? 'Someone');
+  if (e.type === 'played') {
+    if (e.card.kind === 'draw2' || e.card.kind === 'wild4') sound.hit(e.card.kind === 'wild4'); else if (e.card.kind === 'wild') sound.wild(); else if (e.card.kind === 'reverse') sound.reverse(); else if (e.skipped) sound.skip(); else sound.card();
+    if (e.skipped === me) buzz(30);
+  }
+  if (e.type === 'drew') { sound.draw(Math.min(e.count, 8)); if (e.playerId === me && e.why !== 'turn') buzz(120); }
+  if (e.type === 'called') sound.call();
+  if (e.type === 'swapped') sound.toss();
+  if (e.type === 'caught') { sound.wrong(); if (e.playerId === me) toast(`${who(e.byId)} caught you not saying “Last card!” You pick up 2.`); }
+  if (e.type === 'doubted') {
+    sound[e.bluff ? 'wrong' : 'tapped']();
+    toast(e.bluff ? `${who(e.playerId)} ${e.playerId === me ? 'were' : 'was'} bluffing${e.proof ? ` and still had a ${cardName(e.proof)}` : ''}!` : `${who(e.playerId)} really had nothing else. ${who(e.byId)} ${e.byId === me ? 'pick' : 'picks'} up two more.`);
+  }
+}
 export const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
 
 export function tap() {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { REACTIONS, type Phase, type RoomView } from '../../shared/types.ts';
+import { REACTIONS, ending, type Phase, type RoomView } from '../../shared/types.ts';
 import { AppleInstall, Dialog, HowToPlay, isFree } from './bits.tsx';
 import { Board } from './Board.tsx';
 import { InviteButton, InviteDialog } from './Invite.tsx';
@@ -15,9 +15,9 @@ import { useUi } from './ui.ts';
 // What only a phone shows. The place fills its whole screen, so everything here is small, near the thumb, or behind a tap.
 
 const running = (phase: Phase) => phase !== 'lobby' && phase !== 'gameEnd';
-const roundName = ({ round, settings: s }: RoomView) => `Round ${round}${s.endBy === 'rounds' ? ` of ${s.rounds}` : ''}`;
+const roundName = ({ round, settings }: RoomView) => { const e = ending(settings); return `Round ${round}${e.endBy === 'rounds' ? ` of ${e.rounds}` : ''}`; };
 /** What a set is in this round. */
-export const goal = ({ settings: s, categories }: RoomView) => (s.mode === 'multi' ? `Collect ${s.cardsEach} from one category` : `Collect ${s.cardsEach} of the same, from ${categories[0]}`);
+export const goal = ({ settings: s, categories }: RoomView) => (s.game === 'cards' ? 'Get rid of your cards: match the colour, the number or the sign. Say “Last card!” when you have one left' : s.mode === 'multi' ? `Collect ${s.cardsEach} from one category` : `Collect ${s.cardsEach} of the same, from ${categories[0]}`);
 
 /** Steps aside when the game needs you: your turn comes, or something new begins. */
 function useStepAside(view: RoomView, close: () => void) {
@@ -47,7 +47,7 @@ export function PhoneBar() {
       {open === 'sound' && <Dialog title="Sound" onClose={shut}><div className="volume"><Sliders /></div></Dialog>}
       {open === 'photos' && <Album onClose={shut} />}
       {open === 'mascot' && <MascotDialog view={view} onClose={shut} />}
-      {open === 'help' && <HowToPlay onClose={shut} />}
+      {open === 'help' && <HowToPlay game={view.settings.game} onClose={shut} />}
       {open === 'apple' && <AppleInstall onClose={shut} />}
     </header>
   );
@@ -74,14 +74,19 @@ function MenuPanel({ view, go, onClose }: { view: RoomView; go: (p: Panel) => vo
 
 /** What this round is about, who is ahead, and the code for anyone who still wants to come. */
 function RoundPanel({ view, onClose }: { view: RoomView; onClose: () => void }) {
-  const s = view.settings;
+  const s = view.settings, end = ending(s);
   return (
     <Dialog title={roundName(view)} onClose={onClose}>
-      <p>{goal(view)}{s.mode === 'multi' && `: ${view.categories.join(', ')}`}.{s.endBy === 'points' && ` The game ends when someone gets ${s.targetScore} points.`}</p>
+      <p>{goal(view)}{s.game === 'chits' && s.mode === 'multi' && `: ${view.categories.join(', ')}`}.{end.endBy === 'points' && ` The game ends when someone gets ${end.targetScore} points.`}</p>
       <Board view={view} inline />
       <div className="codeline"><p><small>Room code</small><b>{view.code}</b></p><InviteButton view={view}>Invite friends</InviteButton></div>
     </Dialog>
   );
+}
+
+/** On a phone: one line saying what to do, over the place itself, and the time left as a thin line along the very top. */
+export function Say({ time, loud = false, small, children }: { time?: ReactNode; loud?: boolean; small?: ReactNode; children: ReactNode }) {
+  return <>{time}<div className={`say${loud ? ' loud' : ''}`} aria-live="polite"><p>{children}</p>{small && <small>{small}</small>}</div></>;
 }
 
 /** The bottom row: emojis under the left thumb, something to eat or drink under the right one, and the big button in the middle. */

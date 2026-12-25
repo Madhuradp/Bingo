@@ -49,7 +49,7 @@ export function Home({ room: scene, onRoom, look, onMascot, onWear }: { room: Ro
   };
 
   const taken = room?.taken?.includes(mascot) && 'Someone in the room is already this one. Pick another, or you’ll get one that’s free.';
-  const title = <><h1>Chits</h1><p className="lead">Pull up a chair, pass the chits, collect a full set and call bingo.</p></>;
+  const title = <><h1>Chits</h1><p className="lead">Pull up a chair. Pass the chits and call bingo, or be the first to play your last card.</p></>;
   const yourName = (
     <label>Your name
       <input value={name} maxLength={14} autoComplete="nickname" onChange={(e) => setName(e.target.value)} />
