@@ -631,9 +631,9 @@ for (const cards of [false, true]) {
     if (!cards) { tick(TIMING.pick + room.settings.lookSeconds * 1000); giveSet(room, winner); room.tap(winner, {}); tick(TIMING.bingoWindow); }
     else {
       tick(TIMING.deal);
-      const t = (room as any).table, top = t.pile.at(-1), hand = t.hands.get(winner);
+      const t = (room as any).table, hand = t.hands.get(winner);
       t.at = t.order.indexOf(winner); t.owed = null; t.drawnId = null; t.colour = 'red';
-      t.pack.unshift(...hand.splice(0)); const i = t.pack.findIndex((c: any) => c.colour === 'red' && c.kind === '5' && c !== top); hand.push(...t.pack.splice(i, 1));
+      t.pack.unshift(...hand.splice(0)); const i = t.pack.findIndex((c: any) => c.colour === 'red' && /^\d$/.test(c.kind)); assert.ok(i >= 0); hand.push(...t.pack.splice(i, 1));
       room.card(winner, { do: 'play', id: hand[0].id }); tick(TIMING.over);
     }
     assert.equal(room.phase, 'roundEnd');

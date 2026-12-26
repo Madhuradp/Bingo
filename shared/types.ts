@@ -199,4 +199,4 @@ export const FALSE_TAP_PENALTY = 50;
 
 /** Something to do while the chits are with the others. It changes nothing in the game. */
 export type Treat = 'sip' | 'bite';
-export const REACTIONS = ['😂', '😱', '😤', '👏', '🙈', '🔥'];
+export const REACTIONS = ['😂', '😱', '👀', '👏', '😭', '🔥'];
