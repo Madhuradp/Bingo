@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
+import { DOOR, GAME, roomLink } from '../../shared/links.ts';
 import type { RoomView } from '../../shared/types.ts';
 import { Dialog } from './bits.tsx';
 import { toast } from './net.ts';
 
+/** Whether the page that never sleeps is there to lead people to the game. If not, links go straight to the game. */
+let door = false;
+const knock = () => (door || location.origin !== GAME ? Promise.resolve(door) : fetch(DOOR + 'share.jpg', { method: 'HEAD' }).then((r) => (door = r.ok), () => false));
+
 function useInvite(view: RoomView) {
+  const [open, setOpen] = useState(door);
   const [base, setBase] = useState(location.origin);
   const [copied, setCopied] = useState(false);
   const isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
@@ -11,7 +17,8 @@ function useInvite(view: RoomView) {
     if (!isLocal) return;
     fetch('/info').then((r) => r.json()).then(({ lan }) => { if (lan) setBase(`http://${lan}:${location.port}`); }).catch(() => {});
   }, [isLocal]);
-  const link = `${base}/r/${view.code}`, text = `${view.settings.game === 'cards' ? 'Let’s play Last Card!' : 'Join my Chits game!'} Room ${view.code}`;
+  useEffect(() => { void knock().then(setOpen); }, []);
+  const link = roomLink(base, view.code, open), text = `${view.settings.game === 'cards' ? 'Let’s play Last Card!' : 'Join my Chits game!'} Room ${view.code}`;
 
   async function copy() {
     try { await navigator.clipboard.writeText(link); }

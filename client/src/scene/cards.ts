@@ -149,7 +149,7 @@ export class CardTable {
   }
 
   /** `hideMine`: my own hand is at the bottom of my screen. When I look around, I see it in front of me. */
-  step(dt: number, clock: number, ready: (id: string) => boolean) {
+  step(dt: number, real: number, clock: number, ready: (id: string) => boolean) {
     const { state: s } = this;
     if (!s) return;
     this.stand.updateMatrixWorld();
@@ -167,8 +167,8 @@ export class CardTable {
     const put = (m: THREE.Matrix4) => { if (n < HOLD) this.backs.setMatrixAt(n++, m); }, m = new THREE.Matrix4(), p0 = new V(), p1 = new V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), s0 = new V(), s1 = new V();
     const coming = new Map<string, number>();
     this.flights = this.flights.filter((f) => {
-      if ((f.wait -= dt) > 0) { if (f.to3 && f.to3 !== 'pile') coming.set(f.to3, (coming.get(f.to3) ?? 0) + 1); return true; }
-      f.t += dt / f.time;
+      if ((f.wait -= real) > 0) { if (f.to3 && f.to3 !== 'pile') coming.set(f.to3, (coming.get(f.to3) ?? 0) + 1); return true; }
+      f.t += real / f.time;
       if (f.t >= 1) { f.mesh?.removeFromParent(); if (f.card) this.land(f.card); return false; }
       if (f.to3 && f.to3 !== 'pile') coming.set(f.to3, (coming.get(f.to3) ?? 0) + 1);
       const e = f.t * f.t * (3 - 2 * f.t);

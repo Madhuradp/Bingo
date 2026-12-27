@@ -50,6 +50,9 @@ export function CardGame({ view, simple }: { view: RoomView; simple: boolean }) 
     return () => removeEventListener('keydown', key);
   }, []);
 
+  // It has left my hand. If the same card comes back from the pack later on, I have to see it.
+  useEffect(() => { if (gone && !c.hand.some((x) => x.id === gone)) setGone(''); }, [gone, c.hand]);
+
   const words = status(view), time = <Clock view={view} />;
   const hand = me && <CardHand cards={sorted(c.hand).filter((x) => x.id !== gone)} playable={paused ? [] : c.playable} live={myTurn && !paused && !(c.owed && !c.owed.canAnswer)} hidden={paused} newId={c.drawnId} picked={asked?.id} phone={phone} onTap={tap} />;
   const pick = asked && (asked.colour ? <PickHand view={view} onPick={(withId) => void play(asked, { withId })} onClose={() => setAsk(null)} /> : <PickColour hand={c.hand} onPick={(colour) => void play(asked, { colour })} onClose={() => setAsk(null)} />);

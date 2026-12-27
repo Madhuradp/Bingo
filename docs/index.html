@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- The page behind the links people send. It is on GitHub Pages, so it never sleeps: chat apps always find the picture,
+     and friends have something nice to look at while the game wakes up. Then it takes them to the game, or to their room. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chits: your seat is saved</title>
+  <meta name="description" content="Two games around a cozy 3D table: pass the chits and call bingo, or be the first to play your last card. Pick a mascot and join in, right in the browser." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Chits" />
+  <meta property="og:title" content="Come and play! Your seat is saved" />
+  <meta property="og:description" content="Two games around a cozy 3D table: pass the chits and call bingo, or be the first to play your last card. Pick a mascot and join in, right in the browser." />
+  <meta property="og:image" content="https://madhuradp.github.io/Bingo/share.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="A frog, a tiger, a unicorn, a panda and a samosa hold up paper chits that spell BINGO, under a cherry blossom tree." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://madhuradp.github.io/Bingo/share.jpg" />
+  <meta name="theme-color" content="#0c6b5c" />
+  <style>
+    @font-face { font-family: Baloo; src: url(baloo.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+    * { box-sizing: border-box; margin: 0; }
+    body { min-height: 100vh; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 20px; background: linear-gradient(#0c6b5c 55%, #0a2b36); color: #fff; font: 700 18px/1.4 Baloo, system-ui, sans-serif; text-align: center; }
+    img { display: block; width: min(640px, 100%); height: auto; border-radius: 14px; box-shadow: 0 10px 34px rgb(0 0 0 / .4); }
+    h1 { font-size: clamp(26px, 6vw, 36px); line-height: 1.1; }
+    p { max-width: 34ch; text-wrap: balance; }
+    /* Usually the game is awake and this page is gone in a moment, so its words wait a little. */
+    main, a { animation: show .4s 1.2s both; } @keyframes show { from { opacity: 0; } }
+    .chits { display: flex; justify-content: center; gap: 9px; margin: 0 0 14px; } .chits i { width: 25px; height: 17px; border-radius: 2px; background: #fdfeff; box-shadow: 0 2px 4px rgb(0 0 0 / .3); animation: hop 1.2s ease-in-out infinite; } .chits i:nth-child(2) { animation-delay: .15s; } .chits i:nth-child(3) { animation-delay: .3s; } @keyframes hop { 30% { transform: translateY(-11px) rotate(-9deg); } 60% { transform: none; } }
+    a { display: inline-block; padding: 11px 26px 8px; border-radius: 10px; background: #ffc02e; color: #1c1a10; font-size: 20px; text-decoration: none; } a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    @media (max-height: 480px) { body { grid-template-columns: auto auto; align-items: center; gap: 12px 24px; } img { width: min(46vw, 420px); grid-row: span 2; } }
+    @media (prefers-reduced-motion: reduce) { .chits i { animation: none; } }
+  </style>
+</head>
+<body>
+  <img src="share.jpg" width="1200" height="630" alt="A frog, a tiger, a unicorn, a panda and a samosa hold up paper chits that spell BINGO, under a cherry blossom tree." />
+  <main>
+    <div class="chits" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h1>Setting up the table</h1>
+    <p role="status">If nobody has played for a while, this can take a minute. You’ll go in by yourself.</p>
+  </main>
+  <a href="https://bingo-gds2.onrender.com/">Go to the game</a>
+  <script>
+    var game = 'https://bingo-gds2.onrender.com', start = Date.now();
+    var room = (/[?&]room=([a-z]{5})(?![a-z])/i.exec(location.search) || [])[1];
+    var there = game + (room ? '/r/' + room.toUpperCase() : '/');
+    document.querySelector('a').href = there;
+    function enter() { location.replace(there); }
+    // Only the game itself answers this question. While it wakes up, its host answers with a page of its own, or not at all.
+    function knock() {
+      var stop = new AbortController(), patience = setTimeout(function () { stop.abort(); }, 20000);
+      fetch(game + '/info', { signal: stop.signal, cache: 'no-store' }).then(function (r) { return r.json(); }).then(enter, function () {
+        clearTimeout(patience);
+        if (Date.now() - start > 90000) return enter(); // something else is wrong, and there the visitor can see what
+        setTimeout(knock, 2500);
+      });
+    }
+    knock();
+    // Back from the game with the Back button: the browser may show this page as it was.
+    addEventListener('pageshow', function (e) { if (e.persisted) { start = Date.now(); knock(); } });
+  </script>
+</body>
+</html>

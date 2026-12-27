@@ -25,6 +25,7 @@ function lanAddress() {
 }
 app.get('/info', (req, res) => {
   const local = req.hostname === 'localhost' || req.hostname === '127.0.0.1';
+  if (!local) res.set('Access-Control-Allow-Origin', '*'); // docs/index.html asks this from another address, to see if the game is awake
   res.json({ lan: local ? lanAddress() : null });
 });
 // The build leaves a Brotli copy beside each script and style sheet, about a quarter of the size to download.

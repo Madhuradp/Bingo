@@ -77,7 +77,8 @@ export function Hand({ view, live, hidden = false, phone = false }: { view: Room
   }, [phone]);
   useEffect(() => { remembered = ids ? ids.split(',') : []; setOrder((o) => (o.join() === ids ? o : remembered)); }, [ids]);
   useEffect(() => { if (hidden) { press.current = null; setDrag(null); } }, [hidden]);
-  useEffect(() => { if (drag && !view.hand.some((c) => c.id === drag.id)) { press.current = null; setDrag(null); } }, [view.hand, drag]);
+  // The clock can pass on the very chit that my finger is on. Then there is nothing left to hold.
+  useEffect(() => { if (press.current && !view.hand.some((c) => c.id === press.current!.id)) { press.current = null; setDrag(null); } }, [view.hand]);
 
   const move = (id: string, to: number) => {
     const list = cards.map((c) => c.id), from = list.indexOf(id);
@@ -109,12 +110,13 @@ export function Hand({ view, live, hidden = false, phone = false }: { view: Room
   });
 
   const down = (id: string) => (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.button || press.current) return;
+    // A new first finger means that the old one is gone, even if the phone never said so.
+    if (e.button || (press.current && !e.isPrimary)) return;
     const all = [...box.current!.querySelectorAll<HTMLElement>('[data-id]')], at = box.current!.getBoundingClientRect(), mine = all.find((el) => el.dataset.id === id)!;
     press.current = { id, pointer: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - at.left - mine.offsetLeft, dy: e.clientY - at.top - mine.offsetTop, slots: all.map((el) => el.getBoundingClientRect()), moved: false };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* let go already */ }
   };
-  const go = (e: PointerEvent) => {
+  const go = (e: globalThis.PointerEvent) => {
     const p = press.current;
     if (!p || p.pointer !== e.pointerId) return;
     if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 9) return;
@@ -123,12 +125,21 @@ export function Hand({ view, live, hidden = false, phone = false }: { view: Room
     if (cards.findIndex((c) => c.id === p.id) !== near) move(p.id, near);
     setDrag({ id: p.id, x: e.clientX - p.dx, y: e.clientY - p.dy });
   };
-  const up = (e: PointerEvent) => {
+  const up = (e: globalThis.PointerEvent) => {
     const p = press.current;
     if (!p || p.pointer !== e.pointerId) return;
     if (p.moved) dropped.current = e.timeStamp;
     press.current = null; setDrag(null);
   };
+  // Listened for on the whole page: while chits change places, a phone can lose track of the one the finger started on,
+  // and then the end of the drag would never arrive and the chit would hang in the air.
+  const now = useRef({ go, up }); now.current = { go, up };
+  useEffect(() => {
+    const onGo = (e: globalThis.PointerEvent) => now.current.go(e), onUp = (e: globalThis.PointerEvent) => now.current.up(e);
+    const lost = () => { if (press.current) { press.current = null; setDrag(null); } }; // a call comes in, or I switch to another app
+    addEventListener('pointermove', onGo); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp); addEventListener('blur', lost); document.addEventListener('visibilitychange', lost);
+    return () => { removeEventListener('pointermove', onGo); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp); removeEventListener('blur', lost); document.removeEventListener('visibilitychange', lost); };
+  }, []);
   const key = (id: string, i: number) => (e: KeyboardEvent) => {
     const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
     if (by) { e.preventDefault(); e.stopPropagation(); move(id, i + by); }
@@ -141,7 +152,7 @@ export function Hand({ view, live, hidden = false, phone = false }: { view: Room
         <button key={c.id} data-id={c.id} className={`${c.id === view.newCardId ? 'new' : ''}${drag?.id === c.id ? ' held' : ''}`}
           aria-label={live ? `Pass ${c.word}` : c.word}
           style={row ? { width: row.widths[i] } : undefined}
-          onPointerDown={down(c.id)} onPointerMove={go} onPointerUp={up} onPointerCancel={up} onKeyDown={key(c.id, i)}
+          onPointerDown={down(c.id)} onKeyDown={key(c.id, i)}
           onClick={(e) => { if (live && e.timeStamp - dropped.current > 350) void act('pass', { id: c.id }); }}>
           <Chit word={hidden ? '' : c.word} category={hidden ? undefined : c.category} seed={c.id} size={row?.size} />
         </button>

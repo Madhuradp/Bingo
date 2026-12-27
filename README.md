@@ -229,6 +229,8 @@ Put the game on a host that runs Node.js and supports WebSockets. For [Render](h
 
 The game reads its port from the `PORT` setting, which most hosts fill in for you.
 
+A free host may put the game to sleep when nobody plays, and then chat apps can't show a picture with your links. The page in `docs` solves that: on GitHub, open **Settings**, **Pages**, and publish the `/docs` folder of the main branch. Put your own two addresses in `shared/links.ts` and `docs/index.html`.
+
 Installing it as an app needs an `https://` address. Browsers don't offer it on a plain Wi-Fi address like `http://192.168.x.x`, but `http://localhost:3000` works on the computer running the game. The app opens without internet, but playing always needs a connection.
 
 </details>
@@ -253,6 +255,7 @@ There are no 3D model files and no sound files in this repository. Every chair, 
 | Timers (grabbing, tap window, reconnecting) | `TIMING` at the top of `server/room.ts` |
 | Ready-made decks, by topic | `shared/decks.ts` |
 | Points, player and chit limits, reactions | `shared/types.ts` |
+| Links to rooms, and the page they open | `shared/links.ts` and `docs/index.html`. That page is on GitHub Pages, so chat apps always find its picture, even when the game's server is asleep |
 | Screens | `client/src` |
 | Places | `client/src/scene/rooms`, one file each. Their names are in `shared/types.ts`, their pictures in `client/public/rooms` |
 | Props and photo walls | `client/src/scene/rooms/extras.ts` |

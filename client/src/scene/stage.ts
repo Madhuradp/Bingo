@@ -74,7 +74,7 @@ export class Stage {
   private anchors = new Map<string, HTMLElement>();
   /** How far each name is lifted to stay clear of another. */
   private lifts = new Map<string, number>();
-  private clock = 0; private last = 0; private frame = 0; private slow = 0; private drawn = 0;
+  private clock = 0; private last = 0; private frame = 0; private slow = 0; private since = 0; private drawn = 0;
   private touch = matchMedia('(pointer: coarse)').matches;
   private quality = Math.min(devicePixelRatio || 1, this.touch ? 1.5 : 2);
   /** Until this moment, draw as smoothly as possible. After it, a phone may draw half as often to stay cool. */
@@ -219,7 +219,7 @@ export class Stage {
       old.dispose();
     }
     this.renderer.toneMappingExposure = venue.exposure;
-    this.drawn = 0; this.slow = 0; this.ready = true; this.stir();
+    this.drawn = 0; this.slow = 0; this.since = 0; this.ready = true; this.stir();
     this.onReady?.();
   }
   /** What the old place looked like, laid over the new one. It fades by itself, so one place turns into the other. */
@@ -369,14 +369,14 @@ export class Stage {
     venue.cards ??= new CardTable(venue.scene, venue.room.tableHeight, (n) => this.place(n), this.calm);
     venue.cards.update(s.cards, s.meId, s.mySeat ?? 0, s.people, s.cards.deal);
   }
-  playCard(id: string, card: PlayCard) { const who = this.here?.people.get(id); who?.push(); this.here?.cards?.play(id, card); if (card.kind === 'wild4') this.thump(); this.stir(2200); }
-  drawCards(id: string, count: number) { this.here?.cards?.draw(id, count); this.stir(2200); }
-  swapCards(a: string, b: string | null) { this.here?.cards?.swap(a, b); this.stir(2200); }
+  playCard(id: string, card: PlayCard) { const who = this.here?.people.get(id); who?.push(); if (!document.hidden) this.here?.cards?.play(id, card); if (card.kind === 'wild4') this.thump(); this.stir(2200); }
+  drawCards(id: string, count: number) { if (!document.hidden) this.here?.cards?.draw(id, count); this.stir(2200); }
+  swapCards(a: string, b: string | null) { if (!document.hidden) this.here?.cards?.swap(a, b); this.stir(2200); }
 
   /** A chit slides across the table. */
   pass(from: string, to: string) {
     const a = this.here?.people.get(from), b = this.here?.people.get(to);
-    if (!a || !b) return;
+    if (!a || !b || document.hidden) return;
     a.push();
     this.flights.push({ from: this.pile(a.seat, 0), to: this.pile(b.seat, 0), t: 0 });
   }
@@ -544,8 +544,8 @@ export class Stage {
     }
   }
 
-  /** Advance and draw one frame. */
-  step(dt: number) {
+  /** Advance and draw one frame. `real`: the time that truly went by. What flies keeps to it, so on a slow phone it skips ahead and never hangs in the air. */
+  step(dt: number, real = dt) {
     const { here } = this;
     if (!this.state || !here || this.size.w < 2) return;
     this.clock += dt;
@@ -560,8 +560,8 @@ export class Stage {
     here.leaving = here.leaving.filter((p) => { busy = p.update(this.clock, dt, this.calm) || busy; p.showLegs(); if (p.gone) { p.dispose(); return false; } return true; });
     if (this.flashT > 0) { this.flashT = Math.max(0, this.flashT - dt * 2.6); here.flash.intensity = this.flashT ** 2 * 7; }
     if (busy || this.look.on || this.visit.on || this.flashT > 0) this.stir(900);
-    this.drawChits(dt);
-    if (here.cards) { here.cards.step(dt, this.clock, (id) => !!this.people.get(id)?.settled); busy ||= here.cards.busy; }
+    this.drawChits(real);
+    if (here.cards) { here.cards.step(dt, real, this.clock, (id) => !!this.people.get(id)?.settled); busy ||= here.cards.busy; }
     this.moveCamera(dt);
     this.moveLabels(dt);
     if (busy || this.drawn < 5 || this.drawn % 12 === 0) this.renderer.shadowMap.needsUpdate = true;
@@ -575,11 +575,13 @@ export class Stage {
     const gap = now - this.last, pace = this.touch && now > this.awake ? 30 : 14;
     if (gap < pace) return;
     this.last = now;
-    this.step(Math.min(0.05, gap / 1000));
+    this.step(Math.min(0.1, gap / 1000), Math.min(1, gap / 1000));
     // On a slow device, draw fewer pixels, then drop shadows.
-    this.slow = this.slow * 0.96 + (gap > pace + 20 ? 1 : 0) * 0.04;
-    if (this.drawn > 60 && this.slow > 0.6) {
-      this.slow = 0; this.drawn = 6;
+    // The slower it is, the sooner: a second or two, not a certain number of pictures.
+    const share = Math.min(0.2, (gap / 1000) * 1.2);
+    this.slow += ((gap > pace + 20 ? 1 : 0) - this.slow) * share; this.since += Math.min(gap, 250);
+    if (this.since > 2000 && this.drawn > 12 && this.slow > 0.6) {
+      this.slow = 0; this.since = 0; this.drawn = 6;
       if (this.quality > 0.8) { this.quality = Math.max(0.75, this.quality * 0.75); this.resize(this.size.w, this.size.h); }
       else if (this.shadows) { this.shadows = false; for (const v of [this.here, this.next]) if (v) v.light.castShadow = false; }
       this.onTuned?.({ quality: this.quality, shadows: this.shadows });
