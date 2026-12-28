@@ -169,6 +169,7 @@ export class Kit {
         const mesh = new THREE.Mesh(mergeGeometries(part)!, make());
         mesh.castShadow = mesh.receiveShadow = lit;
         mesh.userData.side = side;
+        if (side.startsWith('post')) { mesh.geometry.computeBoundingBox(); mesh.userData.box = mesh.geometry.boundingBox; mesh.userData.centre = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3()); }
         this.group.add(mesh);
       }
       list.forEach((g) => g.dispose());
@@ -179,8 +180,12 @@ export class Kit {
   }
 }
 
-/** Which side of the room something stands on. Sides between you and the table are hidden, like a doll's house. */
-export type Side = 'mid' | 'n' | 'e' | 's' | 'w' | 'top' | 'over' | 'far';
+/**
+ * Which side of the room something stands on. Sides between you and the table are hidden, like a doll's house.
+ * `post-…`: a thing that stands or hangs by itself near the table, hidden for whoever has it on their side of the table,
+ * or right beside their view. `post-top…`: also hidden from high up.
+ */
+export type Side = 'mid' | 'n' | 'e' | 's' | 'w' | 'top' | 'over' | 'far' | `post-${string}`;
 export const REACH = { n: 4.6, e: 6.2, s: 6.2, w: 6.2 };
 export function sideOf(b: THREE.Box3): Side {
   const x = (b.min.x + b.max.x) / 2, y = (b.min.y + b.max.y) / 2, z = (b.min.z + b.max.z) / 2;

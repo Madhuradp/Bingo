@@ -5,6 +5,8 @@ export const TABLE_R = 1.3;
 export const SEAT_R = 1.8;
 
 export interface BuiltRoom {
+  /** How far the sides lean in per metre of height, in a place under a sloping roof. */
+  roof?: number;
   tableHeight: number;
   seatHeight: number;
   /** People sit cross-legged instead of on chairs. */

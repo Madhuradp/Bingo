@@ -93,7 +93,17 @@ export class Venue {
       else if (side === 'over') { // leaves overhead: hide only the ones between the camera and the table
         const c = object.userData.centre as THREE.Vector3, far = Math.hypot(p.x, p.z) || 1, r = (c.x * p.x + c.z * p.z) / far;
         object.visible = c.y - 1.15 > 0.9 + (p.y - 0.9) * (r / far);
-      } else object.visible = side === 'top' ? p.y < 3.4 : out[side] < REACH[side] - 1.5;
+      } else if (side.startsWith('post')) { // the camera sways, so there is some room between going and coming back
+        const c = object.userData.centre as THREE.Vector3;
+        const box = object.userData.box as THREE.Box3 | undefined;
+        object.visible = (c.x * p.x + c.z * p.z) / (Math.hypot(p.x, p.z) || 1) < (object.visible ? 2.1 : 1.3)
+          && !(box && box.distanceToPoint(p) < (object.visible ? 0.8 : 1.2)) && !(side.startsWith('post-top') && p.y >= 3.4);
+      } else {
+        const s = side as 'n' | 'e' | 's' | 'w' | 'top', { roof } = this.room;
+        // under a sloping roof there is less room the higher you are
+        const reach = s === 'top' ? 0 : roof && (s === 'e' || s === 'w') ? Math.min(REACH[s] - 1.5, REACH[s] - 1 - Math.max(0, p.y - 1.1) * roof) : REACH[s] - 1.5;
+        object.visible = s === 'top' ? p.y < 3.4 : out[s] < reach;
+      }
     }
   }
 

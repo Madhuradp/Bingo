@@ -98,6 +98,7 @@ export const attic: BuildRoom = (g) => {
   extras.attic(g, k);
   k.finish();
   return {
+    roof: 1 / Math.tan(roof),
     tableHeight: 0.5015, seatHeight: 0.38, floor: true, background: '#1f1730', door: [[0, 5.5], [0, 3.2]], bounce: 1.0,
     key: { color: '#ffd9ae', power: 34, from: [0.3, 4.4, 0.6] }, sky: ['#c7b4ee', '#4a2f45', 1.0],
     tick(t) { cozy(t); twinkles.forEach((s, i) => { s.material.opacity = 0.65 + Math.sin(t * 1.6 + i * 1.9) * 0.35; }); },

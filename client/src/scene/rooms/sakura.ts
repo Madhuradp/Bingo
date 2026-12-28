@@ -32,13 +32,13 @@ export const sakura: BuildRoom = (g) => {
 
   // the old tree: trunk to the north-east, branches reaching over the table
   const bark = '#5a4038', tips: { p: [number, number, number]; r: number }[] = [];
-  k.side = 'n';
+  k.side = 'post-trunk';
   k.limb([[2.7, -0.1, -4.1], [2.5, 0.9, -4.0], [2.75, 1.9, -3.8], [2.4, 2.8, -3.5]], 0.5, 0.31, bark, 13); for (let i = 0; i < 6; i++) { const a = i * 1.05; k.limb([[2.7, 0.35, -4.1], [2.7 + Math.sin(a) * 0.55, 0.1, -4.1 + Math.cos(a) * 0.55], [2.7 + Math.sin(a) * 1.0, -0.08, -4.1 + Math.cos(a) * 1.0]], 0.2, 0.05, bark, 7); }
   k.side = null;
   const reach: [number, number, number][][] = [
     [[2.4, 2.75, -3.5], [1.2, 3.6, -2.4], [-0.4, 4.15, -1.2], [-2.2, 4.3, -0.4]], [[2.4, 2.75, -3.5], [3.0, 3.8, -2.0], [3.2, 4.4, 0.0], [2.8, 4.6, 1.9]], [[1.2, 3.6, -2.4], [0.8, 4.4, -0.6], [0.9, 4.75, 1.4]], [[2.4, 2.8, -3.5], [1.0, 3.9, -4.4], [-1.2, 4.3, -4.8], [-3.2, 4.2, -4.4]], [[2.6, 2.8, -3.6], [4.0, 3.8, -4.2], [5.6, 4.3, -4.0]], [[2.5, 2.8, -3.5], [2.6, 4.2, -3.6], [2.2, 5.6, -3.0]], [[3.0, 3.8, -2.0], [4.4, 4.3, -0.8], [5.5, 4.3, 0.9]],
   ];
-  reach.forEach((pts, i) => { k.side = i === 3 || i === 5 ? 'n' : i === 4 || i === 6 ? 'e' : 'top'; k.limb(pts, i === 2 ? 0.12 : 0.23, 0.045, bark, 8); pts.slice(1).forEach((p, j) => { for (let n = 0; n < 2; n++) tips.push({ p: [p[0] + (rnd() - 0.5) * 1.5, p[1] + 0.2 + rnd() * 0.6, p[2] + (rnd() - 0.5) * 1.5], r: 0.72 + rnd() * 0.36 + (j === 0 ? 0 : 0.12) }); }); });
+  reach.forEach((pts, i) => { k.side = i === 4 || i === 6 ? 'e' : i < 3 ? `post-top-${i}` : `post-${i}`; k.limb(pts, i === 2 ? 0.12 : 0.23, 0.045, bark, 8); pts.slice(1).forEach((p, j) => { for (let n = 0; n < 2; n++) tips.push({ p: [p[0] + (rnd() - 0.5) * 1.5, p[1] + 0.2 + rnd() * 0.6, p[2] + (rnd() - 0.5) * 1.5], r: 0.72 + rnd() * 0.36 + (j === 0 ? 0 : 0.12) }); }); });
   k.side = null;
   const petals = blossom();
   foliage(g, tips, { map: petals, n: 105, size: 0.4, light: '#fff6f8', dark: '#eba6bd', sun: [-0.5, 0.8, 0.45], shadow: true });
@@ -53,9 +53,10 @@ export const sakura: BuildRoom = (g) => {
   k.at({ p: [5.2, 0, 3.0], r: [0, -2.1, 0] }, () => { for (const x of [-0.42, 0.42]) { k.ring(0.36, 0.028, '#26262a', { p: [x * 1.45, 0.38, 0] }); for (let i = 0; i < 6; i++) k.cyl(0.004, 0.004, 0.7, '#d9d9d2', { p: [x * 1.45, 0.38, 0], r: [0, 0, i * 0.52] }, 4); } for (const p of [[[-0.61, 0.38], [-0.14, 0.38]], [[-0.61, 0.38], [-0.2, 0.84]], [[-0.14, 0.38], [-0.24, 0.98]], [[-0.14, 0.38], [0.42, 0.82]], [[0.61, 0.38], [0.4, 1.05]]]) k.line(p.map(([x, y]) => [x, y, 0] as [number, number, number]), 0.02, '#7fb0a8', 3); k.soft(0.26, 0.07, 0.15, 0.03, '#8d6239', { p: [-0.25, 1.01, 0] }); k.line([[0.38, 1.05, -0.25], [0.32, 1.09, 0], [0.38, 1.05, 0.25]], 0.014, '#26262a', 6); k.soft(0.36, 0.25, 0.32, 0.03, '#c79a5c', { p: [0.68, 0.98, 0] }); for (let i = 0; i < 6; i++) k.ball(0.06, ['#f7c9d6', '#fff'][i % 2], { p: [0.58 + (i % 3) * 0.1, 1.15, -0.06 + Math.floor(i / 3) * 0.12] }, 7); });
   const hung: THREE.Group[] = [];
   for (const [side, pts] of [['w', [[-3.2, 4.2, -4.4], [-4.9, 3.15, -1.5], [-5.6, 3.5, 1.8]]], ['n', [[-3.2, 4.2, -4.4], [-0.6, 3.25, -4.7], [2.2, 3.6, -4.0]]], ['e', [[5.6, 4.3, -4.0], [5.7, 3.2, -1.2], [5.5, 4.3, 0.9]]]] as [Side, [number, number, number][]][]) {
-    k.side = side; k.line(pts, 0.008, '#4a3a34', 24); k.side = null;
+    const string: Side = `post-${side}`, centre = new THREE.Vector3((pts[0][0] + pts[1][0] + pts[2][0]) / 3, 3.5, (pts[0][2] + pts[1][2] + pts[2][2]) / 3); // the string and its lanterns come and go together
+    k.side = string; k.line(pts, 0.008, '#4a3a34', 24); k.side = null;
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
-    for (let i = 1; i < 7; i++) { const p = curve.getPointAt(i / 7), l = new THREE.Group(); l.position.copy(p); l.userData.side = side; const q = new Kit(l, i, false); q.cyl(0.004, 0.004, 0.12, '#4a3a34', { p: [0, -0.06, 0] }, 4); q.glow(new THREE.SphereGeometry(0.15, 14, 10), i % 2 ? '#ffd9d9' : '#ffeec4', { p: [0, -0.29, 0], s: [1, 1.12, 1] }); for (const y of [-0.13, -0.45]) q.cyl(0.08, 0.08, 0.03, '#a5452f', { p: [0, y, 0] }, 12); q.finish(); g.add(l); hung.push(l); }
+    for (let i = 1; i < 7; i++) { const p = curve.getPointAt(i / 7), l = new THREE.Group(); l.position.copy(p); l.userData = { side: string, centre }; const q = new Kit(l, i, false); q.cyl(0.004, 0.004, 0.12, '#4a3a34', { p: [0, -0.06, 0] }, 4); q.glow(new THREE.SphereGeometry(0.15, 14, 10), i % 2 ? '#ffd9d9' : '#ffeec4', { p: [0, -0.29, 0], s: [1, 1.12, 1] }); for (const y of [-0.13, -0.45]) q.cyl(0.08, 0.08, 0.03, '#a5452f', { p: [0, y, 0] }, 12); q.finish(); g.add(l); hung.push(l); }
   }
   if (tips.length) k.side = null;
   k.limb([[-5.7, 0, 1.9], [-5.65, 1.8, 1.85], [-5.6, 3.55, 1.8]], 0.06, 0.05, '#8d6239', 7);
