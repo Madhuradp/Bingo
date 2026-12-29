@@ -13,6 +13,8 @@ const FILES: Record<RoomId, () => Promise<BuildRoom>> = {
   playground: () => import('./playground.ts').then((m) => m.playground),
   beach: () => import('./beach.ts').then((m) => m.beach),
   rooftop: () => import('./rooftop.ts').then((m) => m.rooftop),
+  grandparents: () => import('./grandparents.ts').then((m) => m.grandparents),
+  camp: () => import('./camp.ts').then((m) => m.camp),
 };
 /** The places that have arrived. */
 export const BUILDERS = new Map<RoomId, BuildRoom>();

@@ -12,4 +12,6 @@ export const TREATS: Record<RoomId, Record<Treat, string>> = {
   playground: { sip: 'lemonade', bite: 'a cupcake' },
   beach: { sip: 'coconut water', bite: 'some corn' },
   rooftop: { sip: 'kulhad chai', bite: 'a samosa' },
+  grandparents: { sip: 'badam milk', bite: 'a nankhatai' },
+  camp: { sip: 'campfire tea', bite: 'a toasted marshmallow' },
 };

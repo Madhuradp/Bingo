@@ -352,3 +352,31 @@ function robot(n: number): Mascot {
   };
 }
 export const design = (id: string): Mascot => DESIGNS[id] ?? robot(Number(id.replace('bot', '')) || 0);
+
+/** The two who live in the grandparents' house. Nobody plays as them. */
+export const ELDERS: Record<'grandma' | 'grandpa', Mascot> = {
+  grandma: { top: '#b0334a', stuff: 'cloth', sleeve: '#2f7a68', paw: '#c98d63', legs: '#b0334a', shoes: '#8a5636',
+    head(k) {
+      const F = { of: 'fur' as const }, h = '#dcdce2'; human(k, '#c98d63', '#a8a8b2', { iris: '#6a4028', size: 0.042 }); smile(k, -0.094, undefined, 0.032);
+      k.add(new THREE.SphereGeometry(0.258, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), h, { r: [-0.5, 0, 0], s: [1.1, 1.05, 1.06], ...F });
+      for (const s of [-1, 1]) { k.ball(0.105, h, { p: [s * 0.082, 0.158, k.face(0.082, 0.14) - 0.012], s: [1.05, 0.6, 0.55], r: [-0.5, s * 0.35, s * -0.42], ...F }, 14); k.pill(0.026, 0.06, h, { p: [s * 0.238, 0.05, 0.08], ...F }); k.ball(0.016, '#e8b23c', { p: [s * 0.268, -0.08, 0.005], of: 'metal' }, 10); }
+      k.ball(0.115, h, { p: [0, 0.12, -0.26], ...F }, 18); for (let i = 0; i < 9; i++) k.ball(0.024, i % 3 ? '#fffaf0' : '#ffa93a', { p: [Math.cos(i * 0.4 - 0.1) * 0.125, 0.12 + Math.sin(i * 0.4 - 0.1) * 0.125, -0.235], ...F }, 8);
+      k.ball(0.013, '#a3202f', { p: [0, 0.085, k.face(0, 0.085) + 0.003], s: [1, 1, 0.4], of: 'plain' }, 10);
+      for (const x of [-0.1, 0.1]) k.ring(0.068, 0.0065, '#c9973a', { p: [x, -0.016, 0.243], r: [0, x * 1.4, 0], of: 'metal' }); k.box(0.04, 0.008, 0.009, '#c9973a', { p: [0, -0.006, 0.252], of: 'metal' });
+    },
+    body(k) { // the end of the sari over her shoulder, with its gold border
+      k.limb([[-0.19, 0.05, 0.16], [-0.03, 0.25, 0.185], [0.11, 0.42, 0.11], [0.15, 0.46, -0.03], [0.13, 0.3, -0.17], [0.1, 0.02, -0.2]], 0.075, 0.075, '#c23d54', 12, 'cloth'); k.limb([[-0.16, 0.0, 0.2], [0.02, 0.21, 0.215], [0.17, 0.4, 0.125], [0.205, 0.45, -0.02], [0.18, 0.28, -0.17]], 0.02, 0.02, '#e8b23c', 8, 'cloth');
+      for (let i = 0; i < 9; i++) { const a = -1 + i * 0.25; k.ball(0.013, '#e8b23c', { p: [Math.sin(a) * 0.1, 0.44 - Math.cos(a) * 0.05, 0.05 + Math.cos(a) * 0.1], of: 'metal' }, 8); }
+    } },
+  grandpa: { top: '#a9c3d6', stuff: 'cloth', paw: '#bf835a', legs: '#fbf7ee', shoes: '#7a4a2c', wide: 1.06,
+    head(k) {
+      const F = { of: 'fur' as const }, h = '#f1f1f4'; human(k, '#bf835a', '#e4e4ea', { iris: '#6a4028', size: 0.042 });
+      k.add(new THREE.SphereGeometry(0.254, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), h, { p: [0, -0.012, -0.03], r: [-1.05, 0, 0], s: [1.09, 1.02, 1.04], ...F });
+      for (const s of [-1, 1]) { k.ball(0.07, h, { p: [s * 0.225, 0.045, -0.03], s: [0.75, 1.25, 1.2], ...F }, 14); k.ball(0.05, h, { p: [s * 0.046, -0.082, k.face(0.046, -0.082) + 0.012], s: [1.25, 0.55, 0.6], r: [0, s * 0.2, s * -0.32], ...F }, 14); k.ball(0.024, h, { p: [s * 0.1, 0.075, k.face(0.1, 0.075) + 0.002], s: [1.6, 0.6, 0.5], r: [0, s * 0.3, s * -0.15], ...F }, 10); }
+      smile(k, -0.122, undefined, 0.024);
+      for (const x of [-0.1, 0.1]) k.ring(0.066, 0.0075, '#4a3226', { p: [x, -0.02, 0.243], r: [0, x * 1.4, 0], of: 'plain' }); k.box(0.04, 0.009, 0.01, '#4a3226', { p: [0, -0.01, 0.252], of: 'plain' });
+    },
+    body(k) { // a knitted waistcoat over his kurta. Guess who made it.
+      k.turned([[0.2, -0.03], [0.24, 0.07], [0.237, 0.17], [0.207, 0.28], [0.172, 0.365]], '#7d5a3c', { s: [1.03, 1, 0.89], of: 'cloth' }, 28); k.soft(0.085, 0.38, 0.05, 0.02, '#a9c3d6', { p: [0, 0.19, 0.2], r: [-0.12, 0, 0], of: 'cloth' }); for (const y of [0.08, 0.17, 0.26]) k.ball(0.013, '#c9973a', { p: [0, y, 0.232 - Math.max(0, y - 0.1) * 0.16], of: 'metal' }, 8);
+    } },
+};

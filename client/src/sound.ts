@@ -148,6 +148,13 @@ function start() {
   if (room === 'playground') { hiss('lowpass', 480, 0.05, 0.12); often(1200, 4200, () => chirp(3000)); often(3900, 4200, () => { tone(620, 0.32, 0.007, 'triangle'); tone(540, 0.3, 0.007, 'triangle', 1.9); }); often(9000, 26000, () => { tone(880, 0.12, 0.012, 'triangle'); tone(1175, 0.2, 0.012, 'triangle', 0.14); }); }
   if (room === 'beach') { hiss('lowpass', 620, 0.13, 0.11); hiss('highpass', 2400, 0.012, 0.11); often(90, 620, () => tone(900 + Math.random() * 2400, 0.03, 0.03 * Math.random(), 'triangle')); }
   if (room === 'rooftop') { hiss('lowpass', 420, 0.06, 0.1); often(2400, 8000, () => chirp(2300)); often(14000, 38000, () => { tone(392, 0.35, 0.007, 'triangle'); tone(392, 0.25, 0.007, 'triangle', 0.5); }); }
+  if (room === 'grandparents') { // the wall clock, the clink of knitting needles, birds in the garden
+    hiss('lowpass', 260, 0.035, 0.07); let tick = 0;
+    often(1000, 1000, () => tone(tick++ % 2 ? 1250 : 1050, 0.03, 0.013, 'triangle')); often(5000, 14000, () => { for (let i = 0; i < 4; i++) tone(3300 + (i % 2) * 260, 0.03, 0.005, 'triangle', i * 0.24); }); often(4000, 12000, () => chirp(2500));
+  }
+  if (room === 'camp') { // fire, wind on the pass, and the first birds
+    hiss('lowpass', 340, 0.08, 0.09); hiss('highpass', 2600, 0.006, 0.06); often(70, 480, () => tone(900 + Math.random() * 2600, 0.03 + Math.random() * 0.03, 0.045 * Math.random(), 'triangle')); often(9000, 24000, () => chirp(2800));
+  }
 
   playing = { room, music, stop: () => {
     timers.forEach(clearTimeout); clearInterval(conductor);

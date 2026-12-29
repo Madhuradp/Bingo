@@ -21,6 +21,8 @@ const LOOKS: Record<RoomId, { paper: string; ink: string; tape: [string, string]
   playground: { paper: '#fff8e0', ink: '#1f4fa0', tape: [['#e0503f', '#ffe3dc'], ['#3f8fd0', '#e0f0fb']], bit: 'leaf', bits: ['#7fb85a', '#f2b84b', '#e0733f'] },
   beach: { paper: '#fcf2dc', ink: '#1d5570', tape: [['#2f9aa8', '#dff3f4'], ['#f08a5a', '#ffe9db']], bit: 'star', bits: ['#f4a36a', '#ffd9b0', '#e8785a'] },
   rooftop: { paper: '#fff1de', ink: '#7a2a5c', tape: [['#e0507a', '#ffe1ea'], ['#f3b83a', '#fff2cf']], bit: 'kite', bits: ['#d3423a', '#3f7fc0', '#58a55c', '#f3b83a'] },
+  grandparents: { paper: '#fdf3dc', ink: '#8a2f2a', tape: [['#3f7f6a', '#e6f1ea'], ['#d98a4a', '#ffeed8']], bit: 'flower', bits: ['#e8785a', '#f3c04a', '#8fb58a'] },
+  camp: { paper: '#eef2fa', ink: '#27407a', tape: [['#e8934a', '#ffeeda'], ['#4f73a8', '#e3ebf7']], bit: 'star', bits: ['#ffd27a', '#ffffff', '#a9c0ea'] },
 };
 
 const W = 2000, TOP = 480, FOOT = 440;

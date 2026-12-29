@@ -28,6 +28,8 @@ export const ROOMS = [
   { id: 'playground', name: 'Playground', about: 'Swings, a slide and a golden evening', outside: true },
   { id: 'beach', name: 'Beach bonfire', about: 'Palms, waves and a sky full of stars', outside: true },
   { id: 'rooftop', name: 'Kite rooftop', about: 'Kites over the old city at sunset', outside: true },
+  { id: 'grandparents', name: 'Grandparents’ house', about: 'Grandma knits, Grandpa reads, you play', outside: false },
+  { id: 'camp', name: 'Mountain camp', about: 'A bonfire and tents, just before sunrise', outside: true },
 ] as const;
 export type RoomId = (typeof ROOMS)[number]['id'];
 export const SEATS = 8;

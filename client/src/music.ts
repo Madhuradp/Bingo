@@ -17,6 +17,8 @@ const STYLES: Record<RoomId, Style> = {
   playground: { bpm: 98, root: 48, scale: MAJOR, lead: 'marimba', answer: 'pluck', comp: 'pluck', beat: 'shaker', swing: 0.58 },
   beach: { bpm: 90, root: 53, scale: MAJOR, lead: 'marimba', answer: 'kalimba', comp: 'pluck', beat: 'shaker', swing: 0.57 },
   rooftop: { bpm: 88, root: 50, scale: MAJOR, lead: 'pluck', answer: 'marimba', comp: 'keys', beat: 'tabla', swing: 0.56 },
+  grandparents: { bpm: 76, root: 53, scale: MAJOR, lead: 'box', answer: 'pluck', comp: 'keys', beat: 'soft', swing: 0.58 },
+  camp: { bpm: 72, root: 50, scale: MAJOR, lead: 'pluck', answer: 'kalimba', comp: 'pluck', beat: 'soft', swing: 0.58 },
 };
 /** [root, notes above it] for each bar. */
 const CHORDS: [number, number[]][][] = [

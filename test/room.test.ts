@@ -577,13 +577,13 @@ test('the final picture is set where most rounds were played, or in the first of
 });
 
 test('new place every round: nowhere twice while there are places left, and the host can still choose', () => {
-  const { room, ps, host } = game(3, { rounds: 14, freshPlaces: true });
-  for (let i = 0; i < 10; i++) playRound(room, host);
-  assert.equal(new Set(room.view(host).photos.map((p) => p.room)).size, 10, 'ten rounds in ten places');
+  const { room, ps, host } = game(3, { rounds: 16, freshPlaces: true });
+  for (let i = 0; i < 12; i++) playRound(room, host);
+  assert.equal(new Set(room.view(host).photos.map((p) => p.room)).size, 12, 'twelve rounds in twelve places');
   assert.equal(room.settings.room, 'cabin', 'after all of them, the one they left longest ago');
   room.changeSettings(host, { room: 'rooftop' });
   playRound(room, host);
-  assert.equal(room.view(host).photos[10].room, 'rooftop', 'the host chose this one');
+  assert.equal(room.view(host).photos[12].room, 'rooftop', 'the host chose this one');
   assert.notEqual(room.settings.room, 'rooftop');
   room.changeSettings(host, { freshPlaces: false, room: 'attic' });
   playRound(room, host);
@@ -595,7 +595,7 @@ test('new place every round: nowhere twice while there are places left, and the 
   assert.equal(room.settings.room, next, 'they have only just been taken there, so there is no need to move again');
   playRound(room, host); playRound(room, host);
   assert.equal(room.view(host).result!.isLast, true);
-  assert.equal(room.settings.room, room.view(host).photos[13].room, 'nobody moves after the last round');
+  assert.equal(room.settings.room, room.view(host).photos[15].room, 'nobody moves after the last round');
   assert.throws(() => room.surprise(ps[1].id, 'place'), /Only the host/);
 });
 

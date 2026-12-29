@@ -40,7 +40,7 @@ button:disabled { cursor: default; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .app { min-height: 100dvh; display: flex; flex-direction: column; }
-.room-cabin { --back: #2a1a12; } .room-baithak { --back: #4a1c14; } .room-balcony { --back: #22303f; } .room-attic { --back: #1f1730; } .room-tatami { --back: #6b5a3d; } .room-hostel { --back: #3c4a48; } .room-sakura { --back: #c99aa2; } .room-playground { --back: #a87c58; } .room-beach { --back: #1f2650; } .room-rooftop { --back: #8c5a5c; }
+.room-cabin { --back: #2a1a12; } .room-baithak { --back: #4a1c14; } .room-balcony { --back: #22303f; } .room-attic { --back: #1f1730; } .room-tatami { --back: #6b5a3d; } .room-hostel { --back: #3c4a48; } .room-sakura { --back: #c99aa2; } .room-playground { --back: #a87c58; } .room-beach { --back: #1f2650; } .room-rooftop { --back: #8c5a5c; } .room-grandparents { --back: #6b3b2a; } .room-camp { --back: #26305a; }
 .app::before { content: ''; position: fixed; inset: 0; z-index: -2; background: var(--back); }
 .simple { --back: #0b6b5d; }
 
@@ -273,7 +273,7 @@ dialog h3 { font-size: 18px; margin-bottom: -10px; }
 .watching { display: grid; justify-items: center; } .watching p { background: var(--paper); color: var(--ink); padding: 12px 18px; border-radius: 2px; text-align: center; max-width: 440px; }
 .reactions { display: flex; justify-content: center; gap: 2px; }
 .reactions button { border: 0; font-size: 23px; width: 48px; min-height: 44px; padding: 0; }
-.treatpic { display: block; width: 34px; height: 34px; flex: none; background: url(/icons/treats.webp) 0 0 / 1000% 200%; }
+.treatpic { display: block; width: 34px; height: 34px; flex: none; background: url(/icons/treats.webp) 0 0 / 1200% 200%; }
 .treats { display: flex; gap: 4px; }
 .treats button { width: 48px; min-height: 44px; padding: 0; border: 0; border-radius: 14px; background: rgb(253 254 255 / .16); transition: opacity .2s; }
 .treats button:active { scale: .92; } .treats button:disabled { opacity: .45; } .treats button.sip, .treats button.bite { opacity: 1; }

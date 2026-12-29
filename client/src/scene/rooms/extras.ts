@@ -18,11 +18,13 @@ export const PHOTO_SPOTS: Record<RoomId, PhotoSpot> = {
   playground: { p: [3.7, 1.75, 5.7], turn: Math.PI + 0.3, line: true, side: 's' },
   beach: { p: [-3.5, 1.75, 5.7], turn: Math.PI - 0.3, line: true, side: 's' },
   rooftop: { p: [4.6, 1.75, -2.5], turn: -Math.PI / 2, line: true, side: 'e' },
+  grandparents: { p: [-3.95, 2.3, 6.08], turn: Math.PI, side: 's' },
+  camp: { p: [5.5, 1.75, 1.7], turn: -Math.PI / 2 - 0.2, line: true, side: 'e' },
 };
 
 // ---- things to fill a place with. All stand or hang at 0,0,0 facing +z. ----
 
-function hangingPlant(k: Kit, p: V3, drop: number, pot: string, green: string, size = 1) {
+export function hangingPlant(k: Kit, p: V3, drop: number, pot: string, green: string, size = 1) {
   k.at({ p }, () => {
     for (let i = 0; i < 3; i++) { const a = i * 2.09; k.line([[0, 0, 0], [Math.sin(a) * 0.14 * size, -drop, Math.cos(a) * 0.14 * size]], 0.006, '#d9c7a3', 2); }
     k.turned([[0, -0.17], [0.1, -0.15], [0.16, 0], [0.15, 0.02], [0, 0.01]], pot, { p: [0, -drop, 0], s: size });
@@ -34,7 +36,7 @@ function hangingPlant(k: Kit, p: V3, drop: number, pot: string, green: string, s
     for (let i = 0; i < 8; i++) k.leaf(0.22 * size, 0.11 * size, green, { p: [0, -drop + 0.02, 0], r: [-0.5, i * 0.8, 0], vary: 0.14 });
   });
 }
-function jars(k: Kit, w: number, colors: string[]) { // along x, standing on y = 0
+export function jars(k: Kit, w: number, colors: string[]) { // along x, standing on y = 0
   for (let x = -w / 2 + 0.1, i = 0; x < w / 2 - 0.05; i++) {
     const r = 0.055 + k.random() * 0.045, h = 0.09 + k.random() * 0.12, c = colors[Math.floor(k.random() * colors.length)];
     if (i % 3 === 2) k.cyl(r * 1.9, r * 1.9, 0.02, c, { p: [x + r, r * 1.95, -0.06], r: [Math.PI / 2 - 0.16, 0, 0], of: 'glaze' }, 24);
@@ -42,24 +44,24 @@ function jars(k: Kit, w: number, colors: string[]) { // along x, standing on y =
     x += r * (i % 3 === 2 ? 3.9 : 2.5) + 0.03;
   }
 }
-function shelf(k: Kit, p: V3, w: number, wood: string, fill: 'jars' | 'books', colors?: string[]) {
+export function shelf(k: Kit, p: V3, w: number, wood: string, fill: 'jars' | 'books', colors?: string[]) {
   k.at({ p }, () => {
     k.soft(w, 0.05, 0.26, 0.012, wood, { p: [0, 0, 0.13], of: 'wood' });
     for (const x of [-w / 2 + 0.16, w / 2 - 0.16]) k.soft(0.04, 0.16, 0.2, 0.012, wood, { p: [x, -0.1, 0.1], of: 'wood' });
     k.at({ p: [0, 0.025, 0.14] }, () => fill === 'jars' ? jars(k, w - 0.1, colors!) : k.books([-w / 2 + 0.08, 0, 0], w - 0.2));
   });
 }
-function clock(k: Kit, p: V3, r: number, rim: string) {
+export function clock(k: Kit, p: V3, r: number, rim: string) {
   k.at({ p }, () => { k.cyl(r, r, 0.05, rim, { r: [Math.PI / 2, 0, 0], of: 'glaze' }, 32); k.cyl(r * 0.87, r * 0.87, 0.01, '#fbf6ea', { p: [0, 0, 0.028], r: [Math.PI / 2, 0, 0], of: 'plain' }, 32); for (let i = 0; i < 12; i++) { const a = i * 0.5236; k.box(0.012, i % 3 ? 0.03 : 0.055, 0.006, '#2d2320', { p: [Math.sin(a) * r * 0.74, Math.cos(a) * r * 0.74, 0.035], r: [0, 0, -a], of: 'plain' }); } k.box(0.018, r * 0.5, 0.008, '#2d2320', { p: [r * 0.18, r * 0.12, 0.038], r: [0, 0, -0.95], of: 'plain' }); k.box(0.012, r * 0.68, 0.008, '#2d2320', { p: [-0.02, r * 0.28, 0.04], r: [0, 0, 0.1], of: 'plain' }); k.ball(0.018, '#c43a31', { p: [0, 0, 0.042], of: 'plain' }, 8); });
 }
 function sconce(wall: THREE.Group, k: Kit, p: V3, metal: string, light: string) {
   k.at({ p }, () => { k.cyl(0.07, 0.07, 0.03, metal, { p: [0, 0, 0.015], r: [Math.PI / 2, 0, 0], of: 'metal' }, 18); k.limb([[0, 0, 0.02], [0, -0.04, 0.12], [0, 0.03, 0.18]], 0.014, 0.012, metal, 8); k.turned([[0, 0], [0.05, 0.01], [0.075, 0.07], [0.07, 0.07], [0.045, 0.02], [0, 0.02]], metal, { p: [0, 0.03, 0.18] }); k.glow(new THREE.SphereGeometry(0.052, 14, 10), light, { p: [0, 0.12, 0.18], s: [1, 1.3, 1] }); });
   halo(wall, light, 1.5, [p[0], p[1] + 0.12, p[2] + 0.2], 0.5);
 }
-function basket(k: Kit, p: V3, r: number, h: number, color: string, fill: string[]) {
+export function basket(k: Kit, p: V3, r: number, h: number, color: string, fill: string[]) {
   k.at({ p }, () => { k.cyl(r, r * 0.82, h, color, { p: [0, h / 2, 0], of: 'cloth' }, 22); for (const y of [0.25, 0.6, 1]) k.ring(r * (0.84 + y * 0.17), 0.016, color, { p: [0, h * y, 0], r: [Math.PI / 2, 0, 0], of: 'cloth' }); fill.forEach((c, i) => k.ball(r * 0.52, c, { p: [Math.sin(i * 2.2) * r * 0.42, h + r * 0.06, Math.cos(i * 2.2) * r * 0.42], s: [1, 0.72, 1], of: 'cloth' }, 14)); });
 }
-function trims(k: Kit, sides: ('w' | 'e' | 's')[], g: THREE.Group, foot: string | null, top: string | null, out = 0.03) {
+export function trims(k: Kit, sides: ('w' | 'e' | 's')[], g: THREE.Group, foot: string | null, top: string | null, out = 0.03) {
   for (const s of sides) against(g, k, s, () => {
     const w = s === 's' ? 12.4 : 10.8;
     if (foot) { k.box(w, 0.2, 0.06, foot, { p: [0, 0.1, out], of: 'wood' }); k.box(w, 0.035, 0.09, foot, { p: [0, 0.215, out], of: 'wood' }); }
@@ -71,7 +73,8 @@ function lampPost(g: THREE.Group, k: Kit, p: V3, h: number, metal: string, light
 function bird(k: Kit, p: V3, turn: number, c: string, breast: string) { k.at({ p, r: [0, turn, 0] }, () => { k.ball(0.075, c, { p: [0, 0.09, 0], s: [0.9, 0.9, 1.35], of: 'fur' }, 14); k.ball(0.06, breast, { p: [0, 0.075, 0.04], of: 'fur' }, 12); k.ball(0.048, c, { p: [0, 0.175, 0.07], of: 'fur' }, 12); k.add(new THREE.ConeGeometry(0.014, 0.04, 6), '#e8a23c', { p: [0, 0.17, 0.13], r: [1.57, 0, 0] }); k.soft(0.05, 0.012, 0.12, 0.005, c, { p: [0, 0.1, -0.13], r: [0.2, 0, 0], of: 'fur' }); for (const s of [-1, 1]) { k.ball(0.008, '#1b1210', { p: [s * 0.03, 0.19, 0.105] }, 6); k.cyl(0.005, 0.005, 0.05, '#c9803c', { p: [s * 0.025, 0.02, 0], of: 'plain' }, 4); } }); }
 function flowers(k: Kit, p: V3, w: number, d: number, colors: string[], n: number) { k.at({ p }, () => { for (let i = 0; i < n; i++) { const x = (k.random() - 0.5) * w, z = (k.random() - 0.5) * d, h = 0.16 + k.random() * 0.16, c = colors[i % colors.length]; k.cyl(0.005, 0.006, h, '#4f8a43', { p: [x, h / 2, z], of: 'plain' }, 4); for (const q of [0, 2.1, 4.2]) k.leaf(0.13, 0.055, '#5b9a4a', { p: [x, 0.01, z], r: [-0.6, i + q, 0], vary: 0.1 }); for (let j = 0; j < 5; j++) k.ball(0.033, c, { p: [x + Math.sin(j * 1.257) * 0.036, h, z + Math.cos(j * 1.257) * 0.036], s: [1, 0.5, 1], of: 'fur' }, 7); k.ball(0.02, '#ffd35c', { p: [x, h + 0.014, z] }, 7); } }); }
 
-export const extras: Record<RoomId, (g: THREE.Group, k: Kit) => void> = {
+/** The last two places have everything in their own files. */
+export const extras: Record<Exclude<RoomId, 'grandparents' | 'camp'>, (g: THREE.Group, k: Kit) => void> = {
   cabin(g, k) {
     const crockery = ['#b5463b', '#3d6a66', '#e7dcc6', '#d99b4a', '#55748c'];
     against(g, k, 'w', (wall) => { shelf(k, [-0.6, 3.52, 0.2], 6.4, '#7a4f2e', 'jars', crockery); k.at({ p: [-4.25, 0, 0.6] }, () => { basket(k, [0, 0, 0], 0.34, 0.5, '#b58a55', ['#a63f36', '#e4d6bc', '#36594f', '#d99b4a']); }); sconce(wall, k, [-3.6, 2.35, 0.2], '#d9a441', '#ffdf9e'); for (const s of [-1, 1]) k.at({ p: [-4.4 + s * 0.17, 2.2, 0.24], r: [0, 0, s * 0.2] }, () => { k.ring(0.17, 0.016, '#8a5a34', { s: [0.85, 1.9, 1] }); for (let i = -2; i <= 2; i++) k.box(0.27 - Math.abs(i) * 0.04, 0.01, 0.01, '#d9c7a3', { p: [0, i * 0.11, 0] }); }); });

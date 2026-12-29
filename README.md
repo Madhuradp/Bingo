@@ -99,16 +99,16 @@ If you've played UNO, you know how this goes. The places, mascots, snacks and gr
     <td width="50%" valign="top">
       <img src="docs/treats.jpg" alt="Four mascots enjoying themselves: a bear with a mug of cocoa, a robot with a slice of pizza, a cat with dango and an astronaut with lemonade.">
       <h3>Have a sip while you wait</h3>
-      Every place serves its own drink and snack: kulhad chai and samosas on the rooftop, coconut water and corn on the beach. When the chits are with the others, help yourself. It changes nothing in the game.
+      Every place serves its own drink and snack: kulhad chai and samosas on the rooftop, coconut water and corn on the beach, badam milk and nankhatai at the grandparents’ house. When the chits are with the others, help yourself. It changes nothing in the game.
     </td>
   </tr>
 </table>
 
-## Ten places to sit
+## Twelve places to sit
 
 Every place is a full 3D scene with its own music and background sound. Drag to look around it through your mascot's eyes, or tap an empty chair to move there. Between rounds the host can take everyone somewhere else, or let the game pick a new place every round, so one evening can go from the cabin to the beach to a rooftop.
 
-<p><img src="docs/places.jpg" width="100%" alt="All ten places with mascots at the table: Snowed-in cabin, Haveli baithak, Student bedroom, Attic hideout, Winter tatami room, Monsoon balcony, Cherry blossom tree, Playground, Beach bonfire and Kite rooftop."></p>
+<p><img src="docs/places.jpg" width="100%" alt="All twelve places with mascots at the table: Snowed-in cabin, Haveli baithak, Student bedroom, Attic hideout, Winter tatami room, Monsoon balcony, Cherry blossom tree, Playground, Beach bonfire, Kite rooftop, Grandparents’ house and Mountain camp."></p>
 
 ## Fifty mascots
 

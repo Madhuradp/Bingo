@@ -78,6 +78,9 @@ const samosa = (k: Kit, fine = true) => {
   if (fine) for (const [x, y] of [[-0.014, 0.004], [0.015, -0.012], [0.002, 0.026]] as const) k.ball(0.0032, '#bd7c30', { p: [x, y, 0.0245], of: 'plain' }, 5);
 };
 
+const nankhatai = (k: Kit, n = 18) => { k.at({ r: [Math.PI / 2, 0, 0] }, () => k.turned([[0, -0.013], [0.043, -0.013], [0.053, -0.004], [0.049, 0.008], [0.028, 0.018], [0, 0.02]], '#e6b878', { of: 'fur', vary: 0.04 }, n)); for (const r of [0, Math.PI / 2]) k.box(0.05, 0.0035, 0.003, '#bf8646', { p: [0, 0, 0.0195], r: [0, 0, r + 0.4], of: 'plain' }); k.ball(0.011, '#7fa050', { p: [0, 0, 0.02], s: [1.2, 0.8, 0.6], of: 'plain' }, 7); };
+const marshmallow = (k: Kit, n = 16) => { k.cyl(0.0045, 0.0045, 0.2, '#a5764a', { p: [0, -0.07, 0], of: 'plain' }, 6); for (const y of [0.034, -0.026]) { k.turned([[0, -0.027], [0.026, -0.027], [0.033, -0.018], [0.034, 0.016], [0.027, 0.027], [0, 0.028]], '#fff4e2', { p: [0, y, 0], of: 'fur' }, n); k.turned([[0.0343, -0.004], [0.0352, 0.013], [0.028, 0.0275], [0, 0.029]], '#efc894', { p: [0, y, 0], of: 'fur' }, n); for (let i = 0; i < 5; i++) k.ball(0.011, i % 2 ? '#c98a4c' : '#dba765', { p: [Math.sin(i * 1.26) * 0.029, y + 0.013 + (i % 2) * 0.006, Math.cos(i * 1.26) * 0.029], s: [1, 0.8, 0.7], r: [0, i * 1.26, 0], of: 'fur' }, 7); } };
+
 const leafMat = (k: Kit, w: number, d: number) => { k.soft(w, 0.012, d, 0.005, '#4f8a45', { p: [0, 0.006, 0], of: 'fur' }); k.box(w * 0.96, 0.004, 0.008, '#7fb069', { p: [0, 0.013, 0], of: 'plain' }); };
 
 export const TABLE: Record<RoomId, { drink: Drink; snack: Snack }> = {
@@ -112,6 +115,20 @@ export const TABLE: Record<RoomId, { drink: Drink; snack: Snack }> = {
       k.turned([[0, 0], [0.032, 0], [0.036, 0.008], [0.054, 0.08], [0.058, 0.092], [0.052, 0.094], [0.046, 0.08], [0.03, 0.014], [0, 0.014]], '#c2683f', { of: 'plain' }, 20); hoop(k, 0.0445, 0.0035, '#f3d9b4', { p: [0, 0.045, 0], r: [Math.PI / 2, 0, 0], of: 'plain' }); k.cyl(0.049, 0.045, 0.01, '#c8894c', { p: [0, 0.078, 0], of: 'glaze' }, 18);
     } },
     snack: { piece: samosa, plate(k) { dish(k, 0.158, '#d9a441'); leafMat(k, 0.17, 0.17); heap(8, 0.077, 0.064, 0.06, (p, i) => k.at({ p, r: [0, i * 0.9, 0] }, () => samosa(k, false))); k.turned([[0, 0], [0.03, 0], [0.036, 0.03], [0.032, 0.03], [0, 0.02]], '#d9a441', { p: [0.108, 0.018, 0.07] }, 14); k.cyl(0.031, 0.028, 0.006, '#4f9a48', { p: [0.108, 0.043, 0.07], of: 'glaze' }, 14); } },
+  },
+  grandparents: {
+    drink: { lip: [0.122, -0.05], tilt: 0.9, wide: 0.056, hot: true, draw(k) { // warm milk in a steel tumbler
+      k.turned([[0, 0], [0.04, 0], [0.043, 0.006], [0.049, 0.112], [0.055, 0.124], [0.0535, 0.127], [0.046, 0.114], [0.04, 0.012], [0, 0.012]], '#cfd6dc', { of: 'metal' }, 22); for (const y of [0.04, 0.052]) hoop(k, 0.0448 + y * 0.03, 0.002, '#aeb8c2', { p: [0, y, 0], r: [Math.PI / 2, 0, 0], of: 'metal' });
+      k.cyl(0.0465, 0.0465, 0.005, '#fbe3a4', { p: [0, 0.108, 0], of: 'glaze' }, 18); for (let i = 0; i < 5; i++) k.ball(0.0065, i % 2 ? '#8fae5a' : '#e2a53a', { p: [Math.sin(i * 2.4) * 0.024, 0.111, Math.cos(i * 2.4) * 0.024], s: [1.4, 0.4, 0.7], r: [0, i, 0], of: 'plain' }, 6);
+    } },
+    snack: { piece: nankhatai, plate(k) { dish(k, 0.155, '#fffaf0', '#3f7f6a'); heap(9, 0.08, 0.034, 0.03, (p, i) => k.at({ p, r: [-Math.PI / 2 + ((i % 3) - 1) * 0.1, i * 0.8, 0] }, () => nankhatai(k, 12))); } },
+  },
+  camp: {
+    drink: { lip: [0.102, -0.058], tilt: 0.9, wide: 0.066, hot: true, draw(k, seat) { // enamel mugs, white with a coloured rim
+      const c = ['#d9503f', '#2f6fa8', '#e8a23c', '#3f8a6a'][seat % 4]; k.turned([[0, 0], [0.054, 0], [0.059, 0.006], [0.06, 0.1], [0.056, 0.102], [0.053, 0.014], [0, 0.014]], '#f4f6f8', {}, 22); hoop(k, 0.0592, 0.0045, c, { p: [0, 0.102, 0], r: [Math.PI / 2, 0, 0] }); hoop(k, 0.031, 0.007, '#f4f6f8', { p: [0.066, 0.053, 0] });
+      for (let i = 0; i < 9; i++) k.ball(0.0045, c, { p: [Math.sin(i * 2.4) * 0.06, 0.02 + ((i * 7) % 9) * 0.008, Math.cos(i * 2.4) * 0.06], of: 'plain' }, 5); k.cyl(0.055, 0.055, 0.004, '#a8602c', { p: [0, 0.087, 0], of: 'glaze' }, 18);
+    } },
+    snack: { piece: marshmallow, plate(k) { dish(k, 0.155, '#f4f6f8', '#2f6fa8'); for (let i = 0; i < 6; i++) k.at({ p: [(i % 3 - 1) * 0.072, i < 3 ? 0.052 : 0.112, 0.035 - (i < 3 ? 0 : 0.012)], r: [-Math.PI / 2, 0, (i % 3 - 1) * -0.2], s: 0.92 }, () => marshmallow(k, 10)); } },
   },
 };
 
