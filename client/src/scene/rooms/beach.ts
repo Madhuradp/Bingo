@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drift } from '../particles.ts';
 import { Kit, paint, panel, rng, FLAT } from '../kit.ts';
 import { air, type BuildRoom, eachSeat, gradient, halo, lamp, lights, onTable } from './common.ts';
 import { plates } from '../table.ts';
@@ -26,14 +27,13 @@ export const beach: BuildRoom = (g) => {
   // bonfire
   k.side = 'n';
   k.at({ p: [-3.1, 0, -3.9] }, () => {
-    for (let i = 0; i < 13; i++) { const a = i * 0.483; k.ball(0.17 + rnd() * 0.05, '#7f7a78', { p: [Math.sin(a) * 0.82, 0.08, Math.cos(a) * 0.82], s: [1.15, 0.8, 1], vary: 0.09 }, 9); }
+    for (let i = 0; i < 13; i++) { const a = i * 0.483; k.rock(0.17 + rnd() * 0.05, '#7f7a78', { p: [Math.sin(a) * 0.82, 0.08, Math.cos(a) * 0.82], s: [1.15, 0.8, 1], vary: 0.09 }); }
     k.cyl(0.7, 0.72, 0.05, '#2b211d', { p: [0, 0.03, 0] }, 20); for (let i = 0; i < 7; i++) { const a = i * 0.9; k.cyl(0.055, 0.08, 1.2, '#5b3a24', { p: [Math.sin(a) * 0.27, 0.47, Math.cos(a) * 0.27], r: [-0.52, a, 0], vary: 0.06 }, 8); }
-    for (let i = 0; i < 12; i++) k.glow(new THREE.SphereGeometry(0.05, 6, 5), i % 2 ? '#ff7a2a' : '#ffb347', { p: [Math.sin(i * 2.4) * 0.4, 0.08, Math.cos(i * 2.4) * 0.4], s: [1, 0.6, 1] });
+    for (let i = 0; i < 12; i++) k.glow(new THREE.SphereGeometry(0.05, 6, 5), i % 2 ? '#ff7a2a' : '#ffb347', { p: [Math.sin(i * 2.4) * 0.4, 0.08, Math.cos(i * 2.4) * 0.4], s: [1, 0.6, 1] }, 2.6);
+    for (const [x, z, h, w] of [[0, -0.1, 1.5, 0.52], [-0.24, 0.06, 1.05, 0.36], [0.26, 0.1, 1.15, 0.38], [0.04, 0.24, 0.8, 0.32]]) k.flame([x, 0.14, z], h, w);
   });
-  k.side = null;
-  const flames = Array.from({ length: 9 }, (_, i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.17 - (i % 3) * 0.03, 0.95 - (i % 4) * 0.13, 8).translate(0, 0.45, 0), new THREE.MeshBasicMaterial({ color: ['#ff6a1c', '#ff8f2a', '#ffb53c', '#ffe08a'][i % 4], toneMapped: false, transparent: true, opacity: 0.93, fog: false })); m.position.set(-3.1 + Math.sin(i * 2.4) * 0.24, 0.24, -3.9 + Math.cos(i * 2.4) * 0.24); m.userData.side = 'n'; g.add(m); return m; });
+  k.side = null; drift(g, 'embers', { n: 70, p: [-3.1, 0.5, -3.9], box: [2.4, 4.4, 2.4], size: 0.05, color: '#ffb45a', power: 3.4 }).userData.side = 'n';
   const fire = lamp(g, '#ff9a4a', 46, [-2.95, 1.25, -3.55], 14), glow = halo(g, '#ff8a3a', 5, [-3.1, 1.0, -3.7], 0.55);
-  const N = 44, sparks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.014, 5, 4), new THREE.MeshBasicMaterial({ color: '#ffc46a', toneMapped: false }), N); sparks.userData.side = 'n'; sparks.frustumCulled = false; g.add(sparks);
   // logs round the fire, a guitar, a cooler box
   for (const [x, z, r, s] of [[-4.9, -3.0, 0.5, 'w'], [-3.6, -5.4, 1.45, 'n']] as const) { k.side = s; k.at({ p: [x, 0.17, z], r: [0, r, 0] }, () => { k.cyl(0.18, 0.2, 1.8, '#7d5a3c', { r: [Math.PI / 2, 0, 0], vary: 0.05 }, 12); for (const e of [-0.905, 0.905]) k.cyl(0.15, 0.15, 0.01, '#d3a873', { p: [0, 0, e], r: [Math.PI / 2, 0, 0] }, 14); }); } k.side = null;
   k.side = 'w';
@@ -64,20 +64,20 @@ export const beach: BuildRoom = (g) => {
   k.cyl(1.3, 1.27, 0.09, '#a88560', { p: [0, 0.52, 0] }, 44); for (let i = 0; i < 5; i++) { const a = i * 1.257; k.limb([[Math.sin(a) * 0.95, 0, Math.cos(a) * 0.95], [Math.sin(a + 0.2) * 0.6, 0.26, Math.cos(a + 0.2) * 0.6], [Math.sin(a) * 0.7, 0.5, Math.cos(a) * 0.7]], 0.075, 0.055, '#94775a', 8); }
   panel(g, 2.54, 2.54, paint(512, 512, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = ['#cdab82', '#c19d72', '#d6b68e'][i % 3]; c.fillRect(0, i * 64, 512, 64); for (let j = 0; j < 7; j++) { c.strokeStyle = `rgba(100,70,44,${0.1 + rnd() * 0.18})`; c.lineWidth = 1 + rnd() * 2; const y = i * 64 + rnd() * 64; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(170, y + 8, 340, y - 8, 512, y + 3); c.stroke(); } c.fillStyle = 'rgba(70,46,28,.55)'; c.fillRect(0, i * 64, 512, 2.5); } }), { p: [0, 0.5665, 0], r: FLAT }, { round: true });
   plates(k, 'beach', 0.566);
-  onTable(k, 1, 0.566, () => { k.cyl(0.075, 0.075, 0.015, '#3a3230', { p: [0, 0.01, 0] }, 14); for (let i = 0; i < 4; i++) k.cyl(0.006, 0.006, 0.2, '#3a3230', { p: [Math.sin(i * 1.571) * 0.065, 0.11, Math.cos(i * 1.571) * 0.065] }, 5); k.cyl(0.035, 0.035, 0.1, '#fdf3dc', { p: [0, 0.07, 0] }, 12); k.glow(new THREE.ConeGeometry(0.017, 0.055, 6), '#ffd27a', { p: [0, 0.15, 0] }); k.cyl(0.03, 0.08, 0.05, '#3a3230', { p: [0, 0.235, 0] }, 14); });
+  onTable(k, 1, 0.566, () => { k.cyl(0.075, 0.075, 0.015, '#3a3230', { p: [0, 0.01, 0] }, 14); for (let i = 0; i < 4; i++) k.cyl(0.006, 0.006, 0.2, '#3a3230', { p: [Math.sin(i * 1.571) * 0.065, 0.11, Math.cos(i * 1.571) * 0.065] }, 5); k.blown([[0.055, 0], [0.066, 0.04], [0.062, 0.14], [0.045, 0.19]], '#fff6e4', { p: [0, 0.018, 0] }); k.cyl(0.03, 0.03, 0.09, '#fdf3dc', { p: [0, 0.065, 0] }, 12); k.flame([0, 0.15 - 0.0275, 0], 0.0825); k.cyl(0.03, 0.08, 0.05, '#3a3230', { p: [0, 0.235, 0] }, 14); });
   const p1 = halo(g, '#ffce85', 0.7, [-Math.sin(1.178) * 1.12, 0.72, Math.cos(1.178) * 1.12], 0.5);
+  drift(g, 'sparkle', { n: 110, p: [6, 0.1, -25], box: [13, 0.02, 30], size: 0.26, color: '#dfe8ff', power: 2.4 }).userData.side = 'far';
+  k.at({ p: [3.45, 0.075, 3.5], r: [Math.PI / 2 - 0.25, 0, 0.9] }, () => { k.blown([[0, -0.16], [0.06, -0.16], [0.068, -0.14], [0.068, 0.04], [0.026, 0.1], [0.026, 0.17], [0.031, 0.175]], '#a8e0c4'); k.cyl(0.03, 0.03, 0.14, '#f6e6c0', { p: [0, -0.06, 0], of: 'plain' }, 12); k.cyl(0.024, 0.022, 0.05, '#a5764a', { p: [0, 0.185, 0] }, 10); });
   const cozy = air(g, 0.57, [], '#ffcf8a', 26);
   extras.beach(g, k);
   k.finish();
-  const m = new THREE.Matrix4();
   return {
     tableHeight: 0.5665, seatHeight: 0.37, floor: true, background: '#2a315e', door: [[2.2, 8.5], [0.6, 3.3]], bounce: 1.0, exposure: 1.2,
+    grade: { shadows: '#717c9a', lights: '#8a8078', vignette: 0.15, blur: 0.7 },
     key: { color: '#cdd8ff', power: 1.7, from: [4, 12, -9], sun: true }, sky: ['#8fa2e8', '#c08a5e', 1.25], haze: { color: '#3b4478', from: 16, to: 62 },
     tick(t) {
       sea(t); cozy(t);
-      flames.forEach((f, i) => f.scale.set(1 + Math.sin(t * 9 + i * 2) * 0.14, 0.85 + Math.sin(t * (10 + i) + i) * 0.24 + Math.sin(t * 23 + i * 5) * 0.08, 1 + Math.cos(t * 8 + i) * 0.12));
       const f = 1 + Math.sin(t * 11) * 0.07 + Math.sin(t * 17.3) * 0.05; fire.intensity = 46 * f; glow.scale.setScalar(5 * (0.96 + f * 0.04)); p1.scale.setScalar(0.7 * (0.95 + f * 0.05));
-      for (let i = 0; i < N; i++) { const a = (t * (0.24 + (i % 7) * 0.03) + i * 0.137) % 1; sparks.setMatrixAt(i, m.makeTranslation(-3.1 + Math.sin(i * 2.4 + a * 4) * (0.2 + a * 0.6), 0.5 + a * 3.4, -3.9 + Math.cos(i * 1.9 + a * 3) * (0.2 + a * 0.6)).scale(new THREE.Vector3().setScalar(1 - a))); } sparks.instanceMatrix.needsUpdate = true;
     },
   };
 };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drift as glints } from '../particles.ts';
 import { Kit, paint, panel, rng, FLAT, type Side } from '../kit.ts';
 import { air, type BuildRoom, cushion, eachSeat, falling, gradient, halo, onTable } from './common.ts';
 import { plates } from '../table.ts';
@@ -25,7 +26,7 @@ export const sakura: BuildRoom = (g) => {
   // river with a red bridge, and stepping stones to it
   const river = water(g, 90, 4.6, [0, 0.03, -11], '#6fa3b8', '#e6f4f6');
   k.side = 'far';
-  for (let i = 0; i < 60; i++) { const s = i % 2 ? 1 : -1, x = -24 + i * 0.82; k.ball(0.2 + rnd() * 0.28, '#9a9c97', { p: [x, 0.05, -11 + s * (2.4 + rnd() * 0.4)], s: [1.4, 0.6, 1], vary: 0.09 }, 8); }
+  for (let i = 0; i < 60; i++) { const s = i % 2 ? 1 : -1, x = -24 + i * 0.82; k.rock(0.2 + rnd() * 0.28, '#9a9c97', { p: [x, 0.05, -11 + s * (2.4 + rnd() * 0.4)], s: [1.4, 0.6, 1], vary: 0.09 }); }
   k.at({ p: [2.2, 0, -11] }, () => { for (let i = 0; i < 15; i++) { const f = i / 14, z = 3.1 - f * 6.2, y = 0.12 + Math.sin(f * Math.PI) * 0.85; k.box(1.5, 0.07, 0.46, '#a5452f', { p: [0, y, z], r: [-Math.cos(f * Math.PI) * -0.42, 0, 0], vary: 0.05 }); if (i % 2 === 0) for (const s of [-1, 1]) { k.cyl(0.05, 0.05, 0.75, '#c43a31', { p: [s * 0.74, y + 0.38, z] }, 8); if (i % 4 === 0) k.ball(0.08, '#2f2a28', { p: [s * 0.74, y + 0.8, z], s: [1, 1.2, 1] }, 8); } } for (const s of [-1, 1]) for (const dy of [0.42, 0.72]) k.line(Array.from({ length: 9 }, (_, i) => [s * 0.74, 0.12 + Math.sin((i / 8) * Math.PI) * 0.85 + dy, 3.1 - (i / 8) * 6.2] as [number, number, number]), 0.036, '#c43a31', 20); });
   k.side = null;
   for (let i = 0; i < 9; i++) k.cyl(0.36, 0.38, 0.05, '#a9a9a2', { p: [1 - 0.4 * (3.4 + i * 0.95) + (rnd() - 0.5) * 0.2, 0.012, 3.4 + i * 0.95], s: [1.15, 1, 0.85], r: [0, rnd() * 3, 0], vary: 0.06 }, 9);
@@ -73,9 +74,11 @@ export const sakura: BuildRoom = (g) => {
   const cozy = air(g, 0.436, [5], '#fff4e0', 24);
   halo(g, '#ffe2b0', 1.2, [-4.4, 1.1, -3.1], 0.4);
   extras.sakura(g, k);
+  glints(g, 'sparkle', { n: 60, p: [0, 0.1, -11], box: [24, 0.02, 4], size: 0.17, color: '#ffffff', power: 2 }).userData.side = 'far';
   k.finish();
   return {
     tableHeight: 0.4365, seatHeight: 0.25, floor: true, background: '#f3d3cc', door: [[-1.4, 7.5], [-0.4, 3.4]], bounce: 0.85, exposure: 0.98,
+    grade: { shadows: '#808098', lights: '#87807c', colour: 1.1, vignette: 0.1, blur: 0.62 },
     key: { color: '#fff0d8', power: 2.9, from: [-8, 14, 8], sun: true }, sky: ['#dfeaf8', '#c9b3a0', 0.95], haze: { color: '#f6dcd6', from: 13, to: 46 },
     tick(t) { river(t); drift(t); cozy(t); hung.forEach((l, i) => { l.rotation.z = Math.sin(t * 0.9 + i) * 0.07; l.rotation.x = Math.sin(t * 0.7 + i * 2) * 0.05; }); },
   };

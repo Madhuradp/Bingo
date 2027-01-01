@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, paint, panel, rng, sideOf, FLAT, type Side } from '../kit.ts';
+import { CLOCK, Kit, paint, panel, rng, sideOf, FLAT, type Side } from '../kit.ts';
 
 type V3 = [number, number, number];
 type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -27,6 +27,18 @@ export function ground(g: THREE.Group, map: THREE.Texture, size = 120) {
   const m = panel(g, size, size, map, { p: [0, 0, 0], r: FLAT }); m.userData.side = 'mid' satisfies Side; return m;
 }
 
+/** A breeze: the top of each blade or leaf moves, the foot stays. */
+function breeze<T extends THREE.Material>(m: T, amount: number, foot: boolean): T {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.time = CLOCK;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float time;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec3 spot = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float gust = sin(time * 1.1 + spot.x * 0.5 + spot.z * 0.35) * 0.6 + sin(time * 2.7 + spot.x * 2.1 + spot.y) * 0.4;
+      transformed.x += gust * ${amount.toFixed(3)} * ${foot ? 'position.y' : '(0.5 + uv.y)'}; transformed.y += gust * ${(amount * 0.3).toFixed(3)} * ${foot ? '0.0' : 'uv.x'};`);
+  };
+  m.customProgramCacheKey = () => `breeze${amount}${foot}`;
+  return m;
+}
+
 /** Leaves and blossom: many small cut-out pictures, lit by where they sit on the tree. */
 export function foliage(g: THREE.Object3D, clumps: { p: V3; r: number }[], o: { map: THREE.Texture; n: number; size: number; light: string; dark: string; sun?: V3; seed?: number; side?: Side; shadow?: boolean }) {
   const r = rng(o.seed ?? 3), sun = new THREE.Vector3(...(o.sun ?? [0.4, 0.9, 0.3])).normalize(), light = new THREE.Color(o.light), dark = new THREE.Color(o.dark);
@@ -38,7 +50,7 @@ export function foliage(g: THREE.Object3D, clumps: { p: V3; r: number }[], o: { 
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), at = new THREE.Vector3(), s = new THREE.Vector3(), color = new THREE.Color(), Z = new THREE.Vector3(0, 0, 1), spin = new THREE.Quaternion();
-  const material = new THREE.MeshBasicMaterial({ map: o.map, alphaTest: 0.45, side: THREE.DoubleSide });
+  const material = breeze(new THREE.MeshBasicMaterial({ map: o.map, alphaTest: 0.45, side: THREE.DoubleSide }), 0.07, false);
   for (const [key, list] of groups) {
     const total = list.reduce((a, c) => a + Math.round(o.n * c.r * c.r), 0);
     const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), material, total);
@@ -73,7 +85,7 @@ export const blossom = () => leafMap((c, r) => { const v = 86 + r() * 14; for (l
 export function tufts(g: THREE.Group, o: { n: number; from: number; to: number; light: string; dark: string; seed?: number; map?: THREE.Texture; size?: number; keepOff?: (x: number, z: number) => boolean }) {
   const r = rng(o.seed ?? 8), light = new THREE.Color(o.light), dark = new THREE.Color(o.dark), color = new THREE.Color();
   const map = o.map ?? paint(64, 64, (c) => { for (let i = 0; i < 11; i++) { const x = 8 + i * 4.8, h = 26 + ((i * 17) % 30); const s = c.createLinearGradient(0, 64, 0, 64 - h); s.addColorStop(0, '#b4b4b4'); s.addColorStop(1, '#fff'); c.fillStyle = s; c.beginPath(); c.moveTo(x - 2.8, 64); c.quadraticCurveTo(x, 64 - h * 0.5, x + ((i * 7) % 13) - 6, 64 - h); c.quadraticCurveTo(x + 2, 64 - h * 0.5, x + 2.8, 64); c.fill(); } });
-  const a = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), mesh = new THREE.InstancedMesh(a, new THREE.MeshBasicMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide }), o.n);
+  const a = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), mesh = new THREE.InstancedMesh(a, breeze(new THREE.MeshBasicMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide }), 0.16, true), o.n);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < o.n;) {
     const d = o.from + (o.to - o.from) * r() ** 1.4, t = r() * 6.283, x = Math.sin(t) * d, z = Math.cos(t) * d;
@@ -96,7 +108,7 @@ export function backTree(k: Kit, p: V3, h: number, bark: string, r: () => number
 /** A sheet of water that moves, brighter where it catches the light. */
 export function water(g: THREE.Group, w: number, d: number, p: V3, deep: string, bright: string, foam = false) {
   const map = paint(256, 256, (c) => { const r = rng(4); c.fillStyle = deep; c.fillRect(0, 0, 256, 256); c.strokeStyle = bright; for (let i = 0; i < 80; i++) { const x = r() * 256, y = r() * 256, l = 12 + r() * 46; c.globalAlpha = 0.12 + r() * 0.4; c.lineWidth = 1 + r() * 2; for (const ox of [-256, 0, 256]) { c.beginPath(); c.moveTo(x + ox, y); c.quadraticCurveTo(x + ox + l / 2, y - 3 - r() * 3, x + ox + l, y); c.stroke(); } } }, [w / 5, d / 5]);
-  const m = panel(g, w, d, map, { p, r: FLAT }); (m.material as THREE.MeshStandardMaterial).roughness = 0.28; m.userData.side = 'far' satisfies Side;
+  const m = panel(g, w, d, map, { p, r: FLAT }); (m.material as THREE.MeshStandardMaterial).roughness = 0.14; m.userData.side = 'far' satisfies Side;
   let edge: THREE.Mesh | null = null;
   if (foam) { edge = panel(g, w, 2.6, paint(512, 64, (c) => { const r = rng(6); for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(255,255,255,${0.12 + r() * 0.5})`; c.beginPath(); c.ellipse(r() * 512, 40 + Math.sin(i) * 9 + r() * 8, 7 + r() * 13, 2 + r() * 3, 0, 0, 7); c.fill(); } }, [w / 9, 1]), { p: [p[0], p[1] + 0.012, p[2] + d / 2 - 0.6], r: FLAT }, { clear: true }); edge.userData.side = 'far'; }
   const z = edge?.position.z ?? 0;

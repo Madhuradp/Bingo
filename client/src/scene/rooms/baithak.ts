@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shafts } from '../particles.ts';
 import { Kit, paint, panel, rug, FLAT } from '../kit.ts';
 import { against, air, ceiling, picture, type BuildRoom, cushion, eachSeat, floor, gradient, halo, lamp, onTable, view } from './common.ts';
 import { plates, pot } from '../table.ts';
@@ -57,7 +58,7 @@ export const baithak: BuildRoom = (g) => {
       for (const s of [-1, 1]) { k.soft(0.2, 2.9, 0.26, 0.04, '#5a2a14', { p: [s * 0.95, 1.45, 0.06] }); k.box(0.82, 2.6, 0.08, '#7a3f1f', { p: [s * 0.42, 1.32, 0.04] }); for (let y = 0; y < 5; y++) for (const x of [0.24, 0.6]) { k.soft(0.3, 0.42, 0.04, 0.015, '#8d4e28', { p: [s * x, 0.36 + y * 0.49, 0.09] }); k.ball(0.036, '#d9a441', { p: [s * x, 0.36 + y * 0.49, 0.115] }, 7); } k.ring(0.075, 0.014, '#d9a441', { p: [s * 0.12, 1.3, 0.12] }); }
       k.soft(2.3, 0.3, 0.32, 0.05, '#5a2a14', { p: [0, 2.98, 0.08] }); for (let i = 0; i < 21; i++) k.ball(0.06, ['#f08a24', '#f6bf32'][i % 2], { p: [-1 + i * 0.1, 2.76 - Math.abs(Math.sin(i * 0.63)) * 0.12, 0.26] }, 7);
     });
-    for (const x of [-4.6, -2.6, 2.6, 4.6]) { k.soft(1.15, 0.07, 0.3, 0.03, '#f0d6a6', { p: [x, 1.43, 0.12] }); k.turned([[0, 0], [0.11, 0], [0.05, 0.05], [0.13, 0.1], [0.09, 0.13], [0, 0.11]], '#d9a441', { p: [x, 1.46, 0.14] }); k.glow(new THREE.ConeGeometry(0.03, 0.12, 6), '#ffd98a', { p: [x, 1.66, 0.14] }); }
+    for (const x of [-4.6, -2.6, 2.6, 4.6]) { k.soft(1.15, 0.07, 0.3, 0.03, '#f0d6a6', { p: [x, 1.43, 0.12] }); k.turned([[0, 0], [0.11, 0], [0.05, 0.05], [0.13, 0.1], [0.09, 0.13], [0, 0.11]], '#d9a441', { p: [x, 1.46, 0.14] }); k.flame([x, 1.66 - 0.06, 0.14], 0.18); }
     k.at({ p: [3.5, 0, 0.75] }, () => { k.soft(1.5, 0.62, 0.7, 0.05, '#7a3f1f', { p: [0, 0.33, 0] }); k.soft(1.56, 0.12, 0.76, 0.05, '#8d4e28', { p: [0, 0.68, 0] }); for (const x of [-0.5, 0, 0.5]) { k.box(0.07, 0.7, 0.74, '#d9a441', { p: [x, 0.37, 0] }); k.ball(0.04, '#d9a441', { p: [x, 0.5, 0.39] }, 7); } });
     k.plant([-3.6, 0, 0.8], 1.5, '#2f5f63', '#4f7a3a', 14, 0.9); k.plant([5.2, 0, 0.9], 1.7, '#a3242f', '#5d8a45', 14, 0.95);
   });
@@ -78,6 +79,7 @@ export const baithak: BuildRoom = (g) => {
   });
   ceiling(g, paint(512, 512, (c, w, h) => { c.fillStyle = '#7a3f1f'; c.fillRect(0, 0, w, h); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.fillStyle = '#a3242f'; c.fillRect(x * 128 + 10, y * 128 + 10, 108, 108); c.fillStyle = '#e9b949'; for (let i = 0; i < 8; i++) { c.save(); c.translate(x * 128 + 64, y * 128 + 64); c.rotate(i * 0.785); c.beginPath(); c.ellipse(0, -26, 7, 17, 0, 0, 7); c.fill(); c.restore(); } c.fillStyle = '#1f5f6b'; c.beginPath(); c.arc(x * 128 + 64, y * 128 + 64, 12, 0, 7); c.fill(); } }, [2.4, 2]), 4.95);
   lamp(g, '#ffbd70', 12, [-3.8, 3.0, 3.6], 8); lamp(g, '#ffbd70', 12, [3.8, 3.0, 3.6], 8);
+  shafts(g, { p: [0, 2.2, -4.4], w: 1.7, h: 2.2, reach: [-0.9, -1.9, 3.3], color: '#ffa860', power: 0.13 }).userData.side = 'n';
   const cozy = air(g, 0.44, [5]);
 
   // jharokha
@@ -99,7 +101,7 @@ export const baithak: BuildRoom = (g) => {
   const niche: [number, number][] = [[-4.4, 0], [-2.5, 1], [2.5, 2], [4.4, 0]];
   niche.forEach(([x, kind]) => k.at({ p: [x, 1.46, -4.38] }, () => {
     k.soft(1.15, 0.07, 0.42, 0.03, '#f0d6a6', { p: [0, -0.03, 0] });
-    if (kind === 0) { k.turned([[0, 0], [0.13, 0], [0.05, 0.07], [0.04, 0.35], [0.16, 0.42], [0.18, 0.47], [0, 0.45]], brass); for (let i = 0; i < 3; i++) k.glow(new THREE.ConeGeometry(0.03, 0.11, 6), '#ffd98a', { p: [Math.sin(i * 2.1) * 0.12, 0.53, Math.cos(i * 2.1) * 0.12] }); }
+    if (kind === 0) { k.turned([[0, 0], [0.13, 0], [0.05, 0.07], [0.04, 0.35], [0.16, 0.42], [0.18, 0.47], [0, 0.45]], brass); for (let i = 0; i < 3; i++) k.flame([Math.sin(i * 2.1) * 0.12, 0.53 - 0.055, Math.cos(i * 2.1) * 0.12], 0.165); }
     if (kind === 1) { k.turned([[0, 0], [0.12, 0], [0.26, 0.2], [0.22, 0.4], [0.09, 0.5], [0.13, 0.6], [0.1, 0.6], [0, 0.5]], '#2f5f8a'); k.ring(0.255, 0.02, '#f3dcae', { p: [0, 0.22, 0], r: [Math.PI / 2, 0, 0] }); }
     if (kind === 2) { k.turned([[0, 0], [0.14, 0], [0.24, 0.16], [0.16, 0.34], [0.08, 0.42], [0.15, 0.52], [0, 0.46]], brass); for (let i = 0; i < 5; i++) k.pill(0.012, 0.3, '#5d7c3c', { p: [Math.sin(i * 1.3) * 0.07, 0.62, Math.cos(i * 1.3) * 0.05], r: [0, 0, (i - 2) * 0.17] }); for (let i = 0; i < 5; i++) k.ball(0.075, i % 2 ? '#f08a24' : '#f6bf32', { p: [(i - 2) * 0.12, 0.82 + (i % 2) * 0.1, 0.04] }, 8); }
   }));
@@ -128,7 +130,7 @@ export const baithak: BuildRoom = (g) => {
     for (const [x, r, h, c] of [[0, 0.24, 0.34, brass], [0.52, 0.17, 0.4, '#7a3f1b']] as const) { k.ring(r * 0.9, 0.07, '#a3242f', { p: [x, 0.06, 0], r: [Math.PI / 2, 0, 0] }); k.turned([[0, 0.05], [r * 0.75, 0.05], [r * 1.12, h * 0.5], [r, h], [0, h]], c, { p: [x, 0, 0] }); k.cyl(r, r, 0.02, '#f0e2c6', { p: [x, h + 0.01, 0] }); k.cyl(r * 0.42, r * 0.42, 0.012, '#2a211e', { p: [x, h + 0.024, 0] }); }
   });
   // big urli with floating flowers
-  k.at({ p: [4.2, 0, -3.2] }, () => { k.turned([[0, 0.05], [0.3, 0.02], [0.62, 0.2], [0.68, 0.28], [0.62, 0.28], [0.5, 0.2], [0, 0.16]], brass); k.cyl(0.6, 0.6, 0.01, '#3f7f86', { p: [0, 0.24, 0] }); for (let i = 0; i < 13; i++) { const a = i * 2.4, r = Math.sqrt(i / 13) * 0.5; k.ball(0.065, ['#f08a24', '#f6bf32', '#d64a6a', '#fff0da'][i % 4], { p: [Math.sin(a) * r, 0.265, Math.cos(a) * r], s: [1, 0.55, 1] }, 8); } k.glow(new THREE.ConeGeometry(0.028, 0.1, 6), '#ffd98a', { p: [0, 0.36, 0] }); });
+  k.at({ p: [4.2, 0, -3.2] }, () => { k.turned([[0, 0.05], [0.3, 0.02], [0.62, 0.2], [0.68, 0.28], [0.62, 0.28], [0.5, 0.2], [0, 0.16]], brass); k.cyl(0.6, 0.6, 0.01, '#3f7f86', { p: [0, 0.24, 0] }); for (let i = 0; i < 13; i++) { const a = i * 2.4, r = Math.sqrt(i / 13) * 0.5; k.ball(0.065, ['#f08a24', '#f6bf32', '#d64a6a', '#fff0da'][i % 4], { p: [Math.sin(a) * r, 0.265, Math.cos(a) * r], s: [1, 0.55, 1] }, 8); } k.flame([0, 0.36 - 0.05, 0], 0.15); });
   k.plant([5.4, 0, -3.7], 1.5, brass, '#4f7a3a', 13, 0.85);
 
   eachSeat(k, (i) => {
@@ -145,6 +147,7 @@ export const baithak: BuildRoom = (g) => {
   k.finish();
   return {
     tableHeight: 0.4405, seatHeight: 0.24, floor: true, background: '#4a1c14', door: [[0, 5.5], [0, 3.2]], bounce: 0.95,
+    grade: { shadows: '#87777a', lights: '#877f73', colour: 1.0, vignette: 0.16 }, polish: 0.44,
     key: { color: '#ffdfb4', power: 42, from: [0.5, 4.3, 0.4] }, sky: ['#ffd7a3', '#8a4a30', 1.1],
     tick(t) { cozy(t); },
   };

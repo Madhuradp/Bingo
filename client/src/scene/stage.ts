@@ -6,7 +6,8 @@ import { CardTable, type CardState } from './cards.ts';
 import { Person, extra } from './people.ts';
 import { loadRoom } from './rooms/index.ts';
 import { SEAT_R, seatSpot } from './rooms/common.ts';
-import { rng } from './kit.ts';
+import { CLOCK, GLASS, rng } from './kit.ts';
+import { Look, type Finish, type Focus } from './look.ts';
 import { TABLE } from './table.ts';
 import { CHITS, Venue } from './venue.ts';
 
@@ -28,7 +29,7 @@ export interface SceneState {
 export interface Rect { x: number; y: number; w: number; h: number }
 
 /** How finely to draw. Each device finds out what it can manage and remembers it. */
-export interface Tuning { quality: number; shadows: boolean }
+export interface Tuning { quality: number; shadows: boolean; finish: Finish }
 
 const TOSS = 0.75;
 
@@ -89,16 +90,22 @@ export class Stage {
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private shake = 0;
   private shadows = true;
+  /** Glow, soft distance and colour mood. The first thing to go when a device is slow. */
+  private finish: Finish = this.touch ? 1 : 2;
+  private lens: Look;
   running = true;
 
   constructor(private canvas: HTMLCanvasElement, tuned?: Partial<Tuning>) {
     if (tuned?.quality) this.quality = Math.min(this.quality, Math.max(0.75, tuned.quality));
     if (tuned?.shadows === false) this.shadows = false;
+    this.finish = Math.min(this.finish, tuned?.finish ?? (this.shadows && (tuned?.quality ?? 1) >= 0.9 ? 2 : 0)) as Finish; // one that struggled before
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.lens = new Look(this.renderer); if (!this.lens.able) this.finish = 0;
+    GLASS.fine = this.finish > 1; this.renderer.transmissionResolutionScale = 0.6; this.renderer.info.autoReset = false;
     canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     this.listen();
     this.frame = requestAnimationFrame(this.loop);
@@ -205,7 +212,7 @@ export class Stage {
     if (this.ready) this.next = venue; else { this.here?.dispose(); this.here = venue; } // nothing to look at yet
     venue.hang([...this.pictures.values()]);
     this.seat(venue, true);
-    this.settled = venue.prepare(this.renderer, this.camera).catch((e) => console.warn(e)) // without its finest light, but there
+    this.settled = venue.prepare(this.renderer, this.camera, () => this.lens.target(this.finish)).catch((e) => console.warn(e)) // without its finest light, but there
       .then(() => this.arrive(venue));
   }
   private arrive(venue: Venue) {
@@ -218,7 +225,6 @@ export class Stage {
       this.seat(venue, true); // whoever came, left or moved in the meantime
       old.dispose();
     }
-    this.renderer.toneMappingExposure = venue.exposure;
     this.drawn = 0; this.slow = 0; this.since = 0; this.ready = true; this.stir();
     this.onReady?.();
   }
@@ -231,7 +237,13 @@ export class Stage {
     canvas.after(look);
     setTimeout(() => look.remove(), 1000);
   }
-  private draw() { this.renderer.render(this.here!.scene, this.camera); }
+  private draw() {
+    const { here } = this, mix = Math.max(this.look.mix, this.visit.mix), d = this.cam.d, flat = this.state!.shot === 'floor';
+    this.renderer.info.reset();
+    // Everyone at the table is sharp. What is well behind them goes soft, less so for someone who is looking around.
+    const focus: Focus = { from: d - 3.1, to: d + 2.5, range: 9, amount: flat ? 0 : (1 - mix) * (this.state!.shot === 'wide' ? 0.8 : 1) };
+    this.lens.render(here!.scene, this.camera, this.finish, here!.exposure, here!.grade, focus);
+  }
   private over = false;
 
   // ---- photos ----
@@ -248,7 +260,7 @@ export class Stage {
       still();
       this.studio = new Venue(photo.room, this.shadows);
       this.studio.leaving = this.pose(this.studio, photo); // people have to be there while it's made ready, or they'd be slow to draw. They are in none of the photos.
-      await this.studio.prepare(this.renderer, this.camera);
+      await this.studio.prepare(this.renderer, this.camera, () => this.lens.target(this.finish));
       still();
     }
     return this.take(this.studio, photo);
@@ -281,14 +293,13 @@ export class Stage {
     if (venue !== this.here) venue.room.tick?.(3 + photo.round, 0); // so the snow is falling there too
     flash.position.set(-1.2, 3.2, 3.2 + d); flash.target.position.set(0, 0.9, 3); flash.target.updateMatrixWorld(); flash.intensity = 1.15;
     this.renderer.setPixelRatio(1); this.renderer.setSize(PHOTO_W, PHOTO_H, false);
-    this.renderer.toneMappingExposure = venue.exposure;
     this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.render(venue.scene, cam);
+    // like a portrait: the group is sharp and the place behind them soft
+    this.lens.render(venue.scene, cam, this.finish && 2, venue.exposure, venue.grade, { from: d - 1.5, to: d + 1.3, range: 5.5, amount: 1 });
     const print = framePhoto(this.canvas, photo);
     flash.intensity = 0;
     cast.forEach((p) => p.dispose());
     live.forEach((p) => { p.root.visible = true; }); venue.chits.visible = true; if (table) this.lay(venue);
-    this.renderer.toneMappingExposure = this.here!.exposure;
     this.renderer.shadowMap.needsUpdate = true;
     this.resize(this.size.w, this.size.h);
     return print;
@@ -548,7 +559,7 @@ export class Stage {
   step(dt: number, real = dt) {
     const { here } = this;
     if (!this.state || !here || this.size.w < 2) return;
-    this.clock += dt;
+    this.clock += dt; CLOCK.value = this.calm ? Math.min(1, this.clock) : this.clock;
     if (!this.calm || this.clock < 1) this.room.tick?.(this.clock, dt);
     let busy = this.flights.length > 0 || (!!this.state.floor && this.floorT < 1.4);
     for (const p of this.people.values()) {
@@ -576,15 +587,16 @@ export class Stage {
     if (gap < pace) return;
     this.last = now;
     this.step(Math.min(0.1, gap / 1000), Math.min(1, gap / 1000));
-    // On a slow device, draw fewer pixels, then drop shadows.
+    // On a slow device, finish the picture more simply, then draw fewer pixels, then drop shadows.
     // The slower it is, the sooner: a second or two, not a certain number of pictures.
     const share = Math.min(0.2, (gap / 1000) * 1.2);
     this.slow += ((gap > pace + 20 ? 1 : 0) - this.slow) * share; this.since += Math.min(gap, 250);
     if (this.since > 2000 && this.drawn > 12 && this.slow > 0.6) {
       this.slow = 0; this.since = 0; this.drawn = 6;
-      if (this.quality > 0.8) { this.quality = Math.max(0.75, this.quality * 0.75); this.resize(this.size.w, this.size.h); }
+      if (this.finish > 1 || (this.finish && this.quality < 1.05)) { this.finish = (this.finish - 1) as Finish; GLASS.fine = false; for (const v of [this.here, this.next]) v?.setGlass(false); }
+      else if (this.quality > 0.8) { this.quality = Math.max(0.75, this.quality * 0.75); this.resize(this.size.w, this.size.h); }
       else if (this.shadows) { this.shadows = false; for (const v of [this.here, this.next]) if (v) v.light.castShadow = false; }
-      this.onTuned?.({ quality: this.quality, shadows: this.shadows });
+      this.onTuned?.({ quality: this.quality, shadows: this.shadows, finish: this.finish });
     }
   };
 
@@ -593,6 +605,6 @@ export class Stage {
     cancelAnimationFrame(this.frame); removeEventListener('pointermove', this.lean);
     for (const v of [this.here, this.next, this.studio]) v?.dispose();
     this.pictures.forEach(({ map }) => map.dispose());
-    this.renderer.dispose();
+    this.lens.dispose(); this.renderer.dispose();
   }
 }

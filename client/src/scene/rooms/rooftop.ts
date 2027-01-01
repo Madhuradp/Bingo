@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drift } from '../particles.ts';
 import { Kit, paint, panel, rng, FLAT } from '../kit.ts';
 import { air, doorway, type BuildRoom, eachSeat, gradient, halo, lamp, lights, onTable } from './common.ts';
 import { plates } from '../table.ts';
@@ -76,9 +77,11 @@ export const rooftop: BuildRoom = (g) => {
   halo(g, '#ffd08a', 2.2, [0, 2.0, 7.0], 0.35);
   const cozy = air(g, 0.7165, [], '#ffe0b0', 34);
   extras.rooftop(g, k);
+  drift(g, 'dust', { n: 40, p: [0, 2.4, 0], box: [13, 4, 13], size: 0.035, color: '#ffc27a', power: 1.8, seed: 5 }).userData.side = 'mid';
   k.finish();
   return {
     tableHeight: 0.7165, seatHeight: 0.5, floor: false, background: '#d98f78', door: [[0, 6.9], [0, 3.2]], bounce: 0.85, exposure: 1.02,
+    grade: { shadows: '#87748a', lights: '#8d7f6e', colour: 1.08, vignette: 0.16, blur: 0.75 },
     key: { color: '#ffc58a', power: 3.0, from: [2, 8, -13], sun: true }, sky: ['#c9b8e8', '#d9a080', 1.05], haze: { color: '#e8a48a', from: 16, to: 60 },
     tick(t) {
       cozy(t);

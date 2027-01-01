@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { Kit, paint, panel, textured, FLAT, type Place, type Side } from '../kit.ts';
+import { Kit, glassy, setGlass, paint, panel, textured, FLAT, type Place, type Side } from '../kit.ts';
+import type { Grade } from '../look.ts';
+import { drift } from '../particles.ts';
 
 export const TABLE_R = 1.3;
 export const SEAT_R = 1.8;
@@ -22,6 +24,10 @@ export interface BuiltRoom {
   haze?: { color: string; from: number; to: number };
   sky: [string, string, number];
   exposure?: number;
+  /** How shiny the floor is: lower is shinier. */
+  polish?: number;
+  /** The mood of the finished picture. */
+  grade?: Grade;
   tick?: (t: number, dt: number) => void;
 }
 export type BuildRoom = (scene: THREE.Group) => BuiltRoom;
@@ -43,7 +49,7 @@ export function onTable(k: Kit, slot: number, y: number, draw: () => void, r = 1
   k.at({ p: [-Math.sin(a) * r, y, Math.cos(a) * r], r: [0, slot, 0] }, draw);
 }
 export function floor(g: THREE.Group, map: THREE.Texture, w = 30, d = 30, z = 4) {
-  return panel(g, w, d, map, { p: [0, 0, z], r: FLAT });
+  const m = panel(g, w, d, map, { p: [0, 0, z], r: FLAT }); m.userData.floor = m.material; return m;
 }
 
 export function lamp(g: THREE.Object3D, color: string, power: number, p: [number, number, number], reach = 9) {
@@ -59,28 +65,12 @@ export function halo(g: THREE.Object3D, color: string, size: number, p: [number,
     r.addColorStop(0, `rgba(${rgb},${strength})`); r.addColorStop(0.4, `rgba(${rgb},${strength * 0.3})`); r.addColorStop(1, `rgba(${rgb},0)`);
     x.fillStyle = r; x.fillRect(0, 0, 64, 64);
   });
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, opacity: 0.72 }));
   s.position.set(...p); s.scale.setScalar(size); g.add(s);
   return s;
 }
 
-/** Falling snow, rain or petals inside a box. */
-export function falling(g: THREE.Object3D, o: { n: number; box: [number, number, number]; p: [number, number, number]; color: string; size: [number, number]; speed: number; sway?: number; opacity?: number; tilt?: number }) {
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(...o.size), new THREE.MeshBasicMaterial({ color: o.color, transparent: true, opacity: o.opacity ?? 0.9, side: THREE.DoubleSide, depthWrite: false }), o.n);
-  mesh.position.set(...o.p); mesh.frustumCulled = false; g.add(mesh);
-  const seeds = Array.from({ length: o.n }, () => [Math.random(), Math.random(), Math.random(), Math.random()]);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-  return (t: number) => {
-    seeds.forEach(([a, b, c, d], i) => {
-      const fall = (b + (t * o.speed * (0.7 + d * 0.6)) / o.box[1]) % 1;
-      const s = (o.sway ?? 0) * Math.sin(t * (0.7 + d) + a * 9);
-      v.set((a - 0.5) * o.box[0] + s, (0.5 - fall) * o.box[1], (c - 0.5) * o.box[2]);
-      e.set(o.sway ? t * d + a * 6 : 0, o.sway ? t * c : 0, o.tilt ?? (o.sway ? a * 6 : 0));
-      mesh.setMatrixAt(i, m.compose(v, q.setFromEuler(e), one));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-  };
-}
+export { falling } from '../particles.ts';
 
 export function mug(k: Kit, color: string, drink = '#5a3420') {
   k.turned([[0, 0], [0.055, 0], [0.062, 0.12], [0.052, 0.12], [0.05, 0.02], [0, 0.02]], color, {}, 16);
@@ -108,6 +98,15 @@ export function view(g: THREE.Group, w: number, h: number, p: [number, number, n
       vec2 slide = clamp(-vRay.xy / max(0.4, vRay.z) * 0.8 / vec2(${w.toFixed(2)}, ${h.toFixed(2)}), vec2(-0.6), vec2(0.6));
       diffuseColor *= texture2D(map, 0.5 + (vMapUv - 0.5) * 0.76 + slide * 0.2);`);
   };
+  pane(g, w, h, p, r, round);
+  return m;
+}
+/** Window glass: nearly nothing, but the room is mirrored in it, more so from the side. */
+export function pane(g: THREE.Object3D, w: number, h: number, p: [number, number, number], r: [number, number, number] = [0, 0, 0], round = false) {
+  const geo = round ? new THREE.CircleGeometry(w / 2, 40) : new THREE.PlaneGeometry(w, h), m = new THREE.Mesh(geo, glassy());
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(0.05), 3)); // it only mirrors
+  m.userData.pane = true; setGlass(m.material, false); m.material.opacity = 0.03; m.material.envMapIntensity = 0.8;
+  m.rotation.set(...r, 'YXZ'); m.position.set(...p).add(new THREE.Vector3(0, 0, 0.02).applyEuler(m.rotation)); g.add(m);
   return m;
 }
 export const gradient = (c: CanvasRenderingContext2D, h: number, stops: [number, string][]) => {
@@ -176,13 +175,8 @@ export function air(g: THREE.Group, y: number, cups: number[], dust = '#ffe2b0',
     s.userData.side = 'mid' satisfies Side; g.add(s);
     return { s, x: -Math.sin(a) * 1.12, z: Math.cos(a) * 1.12, o: i / 3 + slot * 0.13 };
   }));
-  const pos = new Float32Array(specks * 3), seed = Array.from({ length: specks }, () => [Math.random() * 7 - 3.5, Math.random() * 2.6 + 0.6, Math.random() * 7 - 3.5, Math.random() * 6]);
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const motes = new THREE.Points(geo, new THREE.PointsMaterial({ color: dust, size: 0.035, map: puff(), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
-  motes.frustumCulled = false; motes.userData.side = 'mid' satisfies Side; g.add(motes);
+  drift(g, 'dust', { n: specks, p: [0, 1.9, 0], box: [7, 2.6, 7], size: 0.02, color: dust, power: 0.8 }).userData.side = 'mid' satisfies Side;
   return (t: number) => {
     for (const p of steam) { const f = (t * 0.28 + p.o) % 1; p.s.position.set(p.x + Math.sin(f * 5 + p.o * 9) * 0.035, y + 0.14 + f * 0.42, p.z); p.s.scale.setScalar(0.06 + f * 0.17); p.s.material.opacity = Math.sin(f * Math.PI) * 0.34; }
-    seed.forEach(([x, h, z, o], i) => { pos[i * 3] = x + Math.sin(t * 0.13 + o) * 0.5; pos[i * 3 + 1] = h + Math.sin(t * 0.19 + o * 2) * 0.28; pos[i * 3 + 2] = z + Math.cos(t * 0.11 + o) * 0.5; });
-    geo.attributes.position.needsUpdate = true;
   };
 }

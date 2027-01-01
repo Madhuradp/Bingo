@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bubbles } from '../particles.ts';
 import { Kit, paint, panel, rng, FLAT } from '../kit.ts';
 import { air, type BuildRoom, eachSeat, gradient, halo, lamp, onTable } from './common.ts';
 import { plates } from '../table.ts';
@@ -81,9 +82,11 @@ export const playground: BuildRoom = (g) => {
   lamp(g, '#ffd9a0', 8, [-2.5, 3.2, 3], 8);
   const dust = air(g, 0.75, [], '#ffe8b8', 60);
   extras.playground(g, k);
+  bubbles(g, { n: 16, p: [0, 2.2, -1], box: [9, 3.4, 8], size: 0.24 }).userData.side = 'mid';
   k.finish();
   return {
     tableHeight: 0.7465, seatHeight: 0.47, floor: false, background: '#f0b98a', door: [[0, 9.5], [0, 3.2]], bounce: 0.8, exposure: 1.0,
+    grade: { shadows: '#84798c', lights: '#8b8072', colour: 1.08, vignette: 0.14, blur: 0.75 },
     key: { color: '#ffd49a', power: 3.3, from: [-13, 9.5, 5], sun: true }, sky: ['#cfdcf0', '#c99a78', 0.9], haze: { color: '#f7c79c', from: 14, to: 52 },
     tick(t) { dust(t); swings.forEach(({ seat, o }) => { seat.rotation.x = Math.sin(t * 1.55 + o * 1.3) * (0.12 + 0.12 * Math.abs(Math.sin(o + 1))); }); round.rotation.y = t * 0.28; },
   };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drift } from '../particles.ts';
 import { Kit, paint, panel, rng, FLAT, type Side } from '../kit.ts';
 import { air, type BuildRoom, eachSeat, gradient, halo, lamp, onTable, puff } from './common.ts';
 import { plates, pot } from '../table.ts';
@@ -49,7 +50,7 @@ function tent(k: Kit, light: string, mid: string, dark: string, open: string) {
   for (let i = 0; i < slices; i++) {
     const door = i === 0 || i === slices - 1, color = new THREE.Color(door ? open : [light, mid][Math.floor((i + 1) / 2) % 2]), shade = new THREE.Color(dark);
     // brightest near the lamp on the floor, darker towards the top
-    for (let b = 0; b < 5; b++) k.glow(new THREE.SphereGeometry(1, 3, 3, Math.PI / 2 + (i / slices) * TAU, TAU / slices, (b / 5) * (Math.PI / 2), Math.PI / 10), color.clone().lerp(shade, (door ? 0.3 : 0.5) * (1 - b / 4) ** 1.4), { s: [w, h, w] });
+    for (let b = 0; b < 5; b++) k.glow(new THREE.SphereGeometry(1, 3, 3, Math.PI / 2 + (i / slices) * TAU, TAU / slices, (b / 5) * (Math.PI / 2), Math.PI / 10), color.clone().lerp(shade, (door ? 0.3 : 0.5) * (1 - b / 4) ** 1.4), { s: [w, h, w] }, 1.25);
   }
   for (const a of [0.52, 1.57, 2.62]) { const arc: V3[] = Array.from({ length: 11 }, (_, i) => { const t = (i / 10) * Math.PI; return [Math.cos(t) * Math.cos(a) * w * 1.015, Math.sin(t) * h * 1.015, Math.cos(t) * Math.sin(a) * w * 1.015]; }); k.line(arc, 0.018, dark, 24); }
   // the door, rolled to one side
@@ -65,7 +66,7 @@ function backpack(k: Kit, color: string, dark: string, mat: string) {
 }
 function boots(k: Kit, color: string) { for (const s of [-1, 1]) k.at({ p: [s * 0.1, 0, 0], r: [0, s * 0.15, 0] }, () => { k.soft(0.13, 0.05, 0.3, 0.02, '#2b2320', { p: [0, 0.025, 0.03] }); k.soft(0.125, 0.1, 0.28, 0.045, color, { p: [0, 0.09, 0.03], of: 'cloth' }); k.cyl(0.062, 0.066, 0.16, color, { p: [0, 0.19, -0.06], of: 'cloth' }, 14); k.ring(0.06, 0.016, '#e8dcc0', { p: [0, 0.27, -0.06], r: [Math.PI / 2, 0, 0], of: 'cloth' }); for (const y of [0.13, 0.17, 0.21]) k.box(0.07, 0.01, 0.01, '#e8dcc0', { p: [0, y, 0.015 - (y - 0.13) * 0.2] }); }); }
 function lantern(k: Kit, color: string) {
-  k.cyl(0.1, 0.11, 0.05, color, { p: [0, 0.03, 0], of: 'metal' }, 18); k.glow(new THREE.CylinderGeometry(0.066, 0.075, 0.16, 16), '#ffdf9a', { p: [0, 0.14, 0] }); for (let i = 0; i < 6; i++) k.cyl(0.006, 0.006, 0.18, color, { p: [Math.sin(i * 1.047) * 0.088, 0.14, Math.cos(i * 1.047) * 0.088], of: 'metal' }, 5);
+  k.cyl(0.1, 0.11, 0.05, color, { p: [0, 0.03, 0], of: 'metal' }, 18); k.blown([[0.06, 0], [0.078, 0.05], [0.074, 0.11], [0.05, 0.17]], '#fff4dc', { p: [0, 0.055, 0] }); k.cyl(0.028, 0.034, 0.03, '#e8dcc0', { p: [0, 0.07, 0] }, 12); k.flame([0, 0.083, 0], 0.11, 0.032); for (let i = 0; i < 6; i++) k.cyl(0.006, 0.006, 0.18, color, { p: [Math.sin(i * 1.047) * 0.088, 0.14, Math.cos(i * 1.047) * 0.088], of: 'metal' }, 5);
   k.turned([[0.098, 0], [0.1, 0.02], [0.05, 0.07], [0.05, 0.1], [0, 0.11]], color, { p: [0, 0.23, 0], of: 'metal' }, 18); k.ring(0.085, 0.007, '#c9d2dc', { p: [0, 0.31, 0], of: 'metal' }, Math.PI);
 }
 
@@ -98,23 +99,24 @@ export const camp: BuildRoom = (g) => {
   const ground = new THREE.Mesh(new THREE.ShapeGeometry(shore), new THREE.MeshStandardMaterial({ map: turf, bumpMap: turf, bumpScale: 1.4, roughness: 0.95 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.side = 'mid' satisfies Side; g.add(ground);
   const ripple = paint(256, 256, (c) => { const r = rng(4); c.fillStyle = 'rgba(30,48,104,.36)'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 46; i++) { const x = r() * 256, y = r() * 256, l = 20 + r() * 60; c.strokeStyle = i % 3 ? `rgba(20,32,80,${0.08 + r() * 0.16})` : `rgba(214,224,255,${0.06 + r() * 0.16})`; c.lineWidth = 1 + r() * 1.6; for (const ox of [-256, 0, 256]) { c.beginPath(); c.moveTo(x + ox, y); c.quadraticCurveTo(x + ox + l / 2, y - 2, x + ox + l, y); c.stroke(); } } }, [9, 9]);
   const lake = panel(g, 60, 32, ripple, { p: [0, -0.05, LAKE.z], r: FLAT }, { lit: false, clear: true }); lake.userData.side = far; (lake.material as THREE.MeshBasicMaterial).fog = false;
-  k.side = far; for (let i = 0; i < 92; i++) { const a = 0.35 + (i / 91) * 2.45, q = 1.0 + (rnd() - 0.5) * 0.05; k.ball(0.14 + rnd() * 0.24, ['#7b8496', '#69728a', '#8d95a6'][i % 3], { p: [Math.cos(a) * LAKE.x * q, 0.02, LAKE.z + Math.sin(a) * LAKE.d * q], s: [1.4, 0.55, 1], r: [0, i, 0], vary: 0.06 }, 8); } k.side = null;
+  k.side = far; for (let i = 0; i < 92; i++) { const a = 0.35 + (i / 91) * 2.45, q = 1.0 + (rnd() - 0.5) * 0.05; k.rock(0.14 + rnd() * 0.24, ['#7b8496', '#69728a', '#8d95a6'][i % 3], { p: [Math.cos(a) * LAKE.x * q, 0.02, LAKE.z + Math.sin(a) * LAKE.d * q], s: [1.4, 0.55, 1], r: [0, i, 0], vary: 0.06 }); } k.side = null;
   tufts(g, { n: 900, from: 3.5, to: 24, light: '#8ea79a', dark: '#3d5552', size: 0.23, keepOff: (x, z) => inLake(x, z, 0.8) || Math.hypot(x + 3.5, z + 3.5) < 1.5 });
 
   // pines with frost on them
   const pine = (x: number, z: number, h: number) => { k.cyl(0.05 * h * 0.5, 0.075 * h * 0.5, h * 0.3, '#4a3a38', { p: [x, h * 0.14, z] }, 7); for (let i = 0; i < 5; i++) { const f = i / 5, s = h * 0.24 * (1 - f * 0.78), y = h * (0.24 + f * 0.62), hh = h * 0.27 * (1 - f * 0.4); k.add(new THREE.ConeGeometry(s, hh, 9), '#2c4a4c', { p: [x, y, z], r: [0, i * 0.9 + x, 0], vary: 0.05 }); k.add(new THREE.ConeGeometry(s * 0.62, hh * 0.5, 9), '#7f9db0', { p: [x, y + hh * 0.262, z], r: [0, i * 0.9 + x, 0], vary: 0.05 }); } };
   k.side = far;
   for (let i = 0; i < 46; i++) { const a = 0.98 + (i / 45) * (TAU - 1.96), d = 12.5 + ((i * 7) % 5) * 2.6 + rnd() * 1.4, x = Math.sin(a) * d, z = -Math.cos(a) * d; if (!inLake(x, z, 1.2)) pine(x, z, 3.4 + rnd() * 3.2); }
-  for (let i = 0; i < 15; i++) { const a = rnd() * TAU, d = 9.8 + rnd() * 6, x = Math.sin(a) * d, z = -Math.cos(a) * d; if (!inLake(x, z, 0.6)) k.ball(0.4 + rnd() * 0.5, '#70798e', { p: [x, 0.12, z], s: [1.3, 0.75, 1], r: [0, i, 0], vary: 0.06 }, 9); }
+  for (let i = 0; i < 15; i++) { const a = rnd() * TAU, d = 9.8 + rnd() * 6, x = Math.sin(a) * d, z = -Math.cos(a) * d; if (!inLake(x, z, 0.6)) k.rock(0.4 + rnd() * 0.5, '#70798e', { p: [x, 0.12, z], s: [1.3, 0.75, 1], r: [0, i, 0], vary: 0.06 }); }
   k.side = null;
 
   // bonfire, with a kettle hung over it
   const F: V3 = [-3.55, 0, -3.5];
   k.side = 'post-fire';
   k.at({ p: F }, () => {
-    for (let i = 0; i < 14; i++) { const a = i * 0.449; k.ball(0.17 + rnd() * 0.06, '#777a86', { p: [Math.sin(a) * 0.84, 0.09, Math.cos(a) * 0.84], s: [1.15, 0.85, 1], vary: 0.09 }, 9); }
+    for (let i = 0; i < 14; i++) { const a = i * 0.449; k.rock(0.17 + rnd() * 0.06, '#777a86', { p: [Math.sin(a) * 0.84, 0.09, Math.cos(a) * 0.84], s: [1.15, 0.85, 1], vary: 0.09 }); }
     k.cyl(0.72, 0.74, 0.05, '#2b211d', { p: [0, 0.03, 0] }, 20); for (let i = 0; i < 8; i++) { const a = i * 0.785; k.cyl(0.055, 0.08, 1.15, '#5b3a24', { p: [Math.sin(a) * 0.29, 0.42, Math.cos(a) * 0.29], r: [-0.58, a, 0], vary: 0.06 }, 8); }
-    for (let i = 0; i < 14; i++) k.glow(new THREE.SphereGeometry(0.055, 6, 5), i % 2 ? '#ff7a2a' : '#ffb347', { p: [Math.sin(i * 2.4) * 0.42, 0.08, Math.cos(i * 2.4) * 0.42], s: [1, 0.6, 1] });
+    for (let i = 0; i < 14; i++) k.glow(new THREE.SphereGeometry(0.055, 6, 5), i % 2 ? '#ff7a2a' : '#ffb347', { p: [Math.sin(i * 2.4) * 0.42, 0.08, Math.cos(i * 2.4) * 0.42], s: [1, 0.6, 1] }, 2.6);
+    for (const [x, z, h, w] of [[0, -0.1, 1.45, 0.5], [-0.25, 0.06, 1.0, 0.36], [0.27, 0.1, 1.1, 0.38], [0.04, 0.26, 0.78, 0.32]]) k.flame([x, 0.14, z], h, w);
     for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; k.limb([[Math.sin(a) * 1.02, 0, Math.cos(a) * 1.02], [Math.sin(a) * 0.5, 1.05, Math.cos(a) * 0.5], [Math.sin(a) * -0.05, 2.12, Math.cos(a) * -0.05]], 0.035, 0.024, '#6d4a30', 8); }
     k.line([[0, 1.98, 0], [0, 1.5, 0]], 0.009, '#2b2f3a', 2); k.at({ p: [0, 1.17, 0], s: 1.7 }, () => pot(k, '#4a5468', '#2b2f3a'));
     k.at({ p: [1.12, 0, 0.72], r: [0, 0.6, 0] }, () => { for (let i = 0; i < 7; i++) { const row = i < 4 ? 0 : 1; k.cyl(0.075, 0.075, 0.62, ['#8a5c3a', '#9a6a44', '#7a4f30'][i % 3], { p: [(i - row * 4 - (row ? 1 : 1.5)) * 0.155, 0.08 + row * 0.14, 0], r: [Math.PI / 2, 0, 0], vary: 0.05 }, 9); } });
@@ -123,9 +125,7 @@ export const camp: BuildRoom = (g) => {
   for (const [n, x, z, r] of [['a', -5.6, -3.2, 0.12], ['b', -3.5, -5.6, 1.5]] as const) { k.side = `post-log${n}`; k.at({ p: [x, 0.19, z], r: [0, r, 0] }, () => { k.cyl(0.19, 0.21, 1.9, '#6d4d3a', { r: [Math.PI / 2, 0, 0], vary: 0.05 }, 12); for (const e of [-0.955, 0.955]) k.cyl(0.165, 0.165, 0.01, '#c79c70', { p: [0, 0, e], r: [Math.PI / 2, 0, 0] }, 14); if (n === 'a') { for (let i = 0; i < 5; i++) k.add(new THREE.CylinderGeometry(0.222, 0.222, 0.13, 16, 1, true, -1.9, 3.8), ['#c9473f', '#f2e4c8'][i % 2], { p: [0, 0, 0.1 + i * 0.128], r: [Math.PI / 2, 0, 0], of: 'cloth' }); } }); }
   k.side = null;
   const group = new THREE.Group(); group.position.set(...F); group.userData = { side: 'post-fire', centre: new THREE.Vector3(F[0], 0.8, F[2]) }; g.add(group);
-  const flames = Array.from({ length: 11 }, (_, i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(0.19 - (i % 3) * 0.03, 0.92 - (i % 4) * 0.13, 8).translate(0, 0.44, 0), new THREE.MeshBasicMaterial({ color: ['#ff6a1c', '#ff8f2a', '#ffb53c', '#ffe08a'][i % 4], toneMapped: false, transparent: true, opacity: 0.93, fog: false })); m.position.set(Math.sin(i * 2.4) * 0.25, 0.2, Math.cos(i * 2.4) * 0.25); group.add(m); return m; });
   const glow = halo(group, '#ff8a3a', 5.4, [0.1, 0.9, 0.2], 0.55), fire = lamp(g, '#ff9a4a', 34, [F[0] + 0.35, 1.75, F[2] + 0.5], 15);
-  const N = 44, sparks = new THREE.InstancedMesh(new THREE.SphereGeometry(0.014, 5, 4), new THREE.MeshBasicMaterial({ color: '#ffc46a', toneMapped: false, fog: false }), N); sparks.frustumCulled = false; group.add(sparks);
 
   // three tents, lit from inside
   for (const [n, x, z, turn, a, b, c, o, s] of [['1', 6.0, -2.9, -1.05, '#f3a24a', '#e8893a', '#8a4a24', '#ffd896', 1.12], ['2', -5.9, 3.3, 2.1, '#e8705a', '#d9584a', '#7a2c2a', '#ffcf9a', 1.05], ['3', 1.3, 7.5, 3.3, '#6fb0c0', '#4f97ac', '#274f66', '#ffe2a8', 1.2]] as const) {
@@ -172,15 +172,15 @@ export const camp: BuildRoom = (g) => {
   const mist = Array.from({ length: 12 }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), color: '#c9d0ee', transparent: true, opacity: 0.24, depthWrite: false, fog: false })); s.position.set(-22 + i * 4, 0.55 + (i % 3) * 0.25, -13 - ((i * 5) % 7) * 1.9); s.scale.set(13, 1.7, 1); s.userData.side = far; g.add(s); return { s, x: s.position.x }; });
   const cozy = air(g, 0.75, [], '#ffcf8a', 22);
   k.finish();
-  const m = new THREE.Matrix4(), v = new THREE.Vector3();
+  drift(g, 'sparkle', { n: 70, p: [Math.sin(pa) * 20, 0.06, -19], box: [10, 0.02, 15], size: 0.2, color: '#ffd58a', power: 2.2 }).userData.side = far;
+  drift(group, 'embers', { n: 70, p: [0, 0.5, 0], box: [2.4, 4.6, 2.4], size: 0.05, color: '#ffb45a', power: 3.4 });
   return {
     tableHeight: 0.7465, seatHeight: 0.47, floor: false, background: '#2a3566', door: [[3.4, 9.2], [0.9, 3.3]], bounce: 1.0, exposure: 1.18,
+    grade: { shadows: '#717d9a', lights: '#8a8076', bloom: 1.1, vignette: 0.15, blur: 0.3 },
     key: { color: '#c3cdfb', power: 1.75, from: [6, 11, -8], sun: true }, sky: ['#93a4ea', '#a5785e', 1.3], haze: { color: '#59639a', from: 14, to: 58 },
     tick(t) {
       cozy(t); ripple.offset.set(Math.sin(t * 0.05) * 0.1, t * 0.004);
-      flames.forEach((f, i) => f.scale.set(1 + Math.sin(t * 9 + i * 2) * 0.14, 0.85 + Math.sin(t * (10 + i) + i) * 0.24 + Math.sin(t * 23 + i * 5) * 0.08, 1 + Math.cos(t * 8 + i) * 0.12));
       const f = 1 + Math.sin(t * 11) * 0.07 + Math.sin(t * 17.3) * 0.05; fire.intensity = 34 * f; glow.scale.setScalar(5.4 * (0.96 + f * 0.04)); lamps.forEach((l, i) => l.scale.setScalar(0.85 * (0.97 + Math.sin(t * 7 + i * 2) * 0.02)));
-      for (let i = 0; i < N; i++) { const a = (t * (0.24 + (i % 7) * 0.03) + i * 0.137) % 1; sparks.setMatrixAt(i, m.makeTranslation(Math.sin(i * 2.4 + a * 4) * (0.2 + a * 0.6), 0.5 + a * 3.6, Math.cos(i * 1.9 + a * 3) * (0.2 + a * 0.6)).scale(v.setScalar(1 - a))); } sparks.instanceMatrix.needsUpdate = true;
       mist.forEach(({ s, x }, i) => { s.position.x = x + Math.sin(t * 0.05 + i) * 2.2; s.material.opacity = 0.2 + Math.sin(t * 0.11 + i * 1.7) * 0.07; });
       flags.forEach(({ m: q, o }) => { q.position.y = Math.sin(t * 1.3 + o) * 0.015; });
     },

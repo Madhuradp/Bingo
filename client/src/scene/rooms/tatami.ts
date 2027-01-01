@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shafts } from '../particles.ts';
 import { Kit, paint, panel, FLAT } from '../kit.ts';
 import { against, air, ceiling, floorLamp, picture, type BuildRoom, cat, cushion, eachSeat, falling, floor, gradient, halo, lamp, onTable, view } from './common.ts';
 import { plates, pot } from '../table.ts';
@@ -40,6 +41,7 @@ export const tatami: BuildRoom = (g) => {
   against(g, k, 'e', () => { for (let i = 0; i < 7; i++) { const a = -0.95 + i * 0.316; k.box(0.32, 0.72, 0.012, ['#f7efdc', '#e78aa5'][i % 2], { p: [2.4 + Math.sin(a) * 0.42, 1.75 + Math.cos(a) * 0.42, 0.13 + i * 0.004], r: [0, 0, -a] }); }  k.at({ p: [2.4, 0, 0.6] }, () => { k.soft(1.5, 0.06, 0.6, 0.02, '#6d4a2f', { p: [0, 0.42, 0] }); for (const x of [-0.65, 0.65]) k.box(0.07, 0.4, 0.5, '#6d4a2f', { p: [x, 0.2, 0] }); k.soft(0.52, 0.36, 0.32, 0.05, '#e8dcc4', { p: [-0.35, 0.64, 0] }); k.cyl(0.09, 0.09, 0.02, '#3a2c24', { p: [-0.42, 0.64, 0.165], r: [Math.PI / 2, 0, 0] }, 16); k.plant([0.4, 0.45, 0], 0.6, '#4f6d6a', '#6d9a5a', 14, 0.75); }); });
   floorLamp(g, k, [4.9, 0, 5.2], '#fff0cf', '#6d4a2f'); floorLamp(g, k, [-4.9, 0, 5.2], '#fff0cf', '#6d4a2f'); lamp(g, '#ffe0ae', 8, [-4, 2, 4.4], 7); lamp(g, '#ffe0ae', 8, [4, 2, 4.4], 7);
   ceiling(g, paint(512, 512, (c, w, h) => { c.fillStyle = '#b98f63'; c.fillRect(0, 0, w, h); for (let i = 0; i < 160; i++) { c.fillStyle = `rgba(90,56,30,${rnd() * 0.12})`; c.fillRect(rnd() * w, 0, 2, h); } c.fillStyle = '#6d4a2f'; for (let i = 0; i < 4; i++) { c.fillRect(i * 128, 0, 9, h); c.fillRect(0, i * 128, w, 9); } }, [2.6, 2.3]), 4.7);
+  shafts(g, { p: [0, 1.4, -4.4], w: 2.5, h: 2.4, reach: [0.7, -1.3, 2.8], color: '#e2edff', power: 0.07 }).userData.side = 'n';
   const cozy = air(g, 0.43, [5], '#ffffff');
 
   // garden
@@ -49,7 +51,7 @@ export const tatami: BuildRoom = (g) => {
     c.fillStyle = '#7f9a92'; for (let i = 0; i < 24; i++) { const x = (i / 23) * w; c.beginPath(); c.arc(x, h * 0.62, h * (0.05 + (i % 4) * 0.016), 0, 7); c.fill(); } c.fillStyle = '#f7fafc'; for (let i = 0; i < 24; i++) { const x = (i / 23) * w; c.beginPath(); c.arc(x, h * 0.6 - (i % 4) * 5, h * 0.035, 0, 7); c.fill(); }
     c.fillStyle = '#f7fafc'; c.fillRect(0, h * 0.63, w, h);
   });
-  k.glow(new THREE.BoxGeometry(12, 0.1, 4.4), '#dfe9f0', { p: [0, -0.02, -6.75] });
+  k.glow(new THREE.BoxGeometry(12, 0.1, 4.4), '#dfe9f0', { p: [0, -0.02, -6.75] }, 1);
   k.at({ p: [-1.5, 0, -6.3] }, () => { // plum tree
     k.line([[0, 0, 0], [0.12, 0.7, 0], [-0.1, 1.3, 0.05], [0.25, 1.95, 0]], 0.085, '#5b4238'); k.line([[0, 1.2, 0], [-0.55, 1.7, 0.1], [-0.95, 2.2, 0]], 0.045, '#5b4238'); k.line([[0.05, 1.55, 0], [0.7, 2.0, 0.1], [1.2, 2.25, 0]], 0.045, '#5b4238');
     for (let i = 0; i < 75; i++) { const [x, y] = [[-0.85, 2.1], [0.25, 2.1], [1.05, 2.2], [-0.45, 1.75], [0.65, 2.0]][i % 5]; k.ball(0.07 + rnd() * 0.05, ['#e78aa5', '#f3b4c4', '#d9647f'][i % 3], { p: [x + (rnd() - 0.5) * 0.85, y + (rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.6] }, 6); }
@@ -57,7 +59,7 @@ export const tatami: BuildRoom = (g) => {
   k.at({ p: [1.55, 0, -6.1] }, () => { // stone lantern
     k.cyl(0.26, 0.32, 0.14, '#94979a', { p: [0, 0.07, 0] }, 8); k.cyl(0.1, 0.12, 0.6, '#a3a6a8', { p: [0, 0.42, 0] }, 8); k.cyl(0.26, 0.16, 0.12, '#94979a', { p: [0, 0.78, 0] }, 6); k.box(0.3, 0.26, 0.3, '#a3a6a8', { p: [0, 0.96, 0] }); k.glow(new THREE.BoxGeometry(0.16, 0.15, 0.31), '#ffd992', { p: [0, 0.96, 0] }); k.add(new THREE.ConeGeometry(0.46, 0.26, 6), '#85888b', { p: [0, 1.2, 0] }); k.add(new THREE.ConeGeometry(0.42, 0.14, 6), '#f7fafc', { p: [0, 1.3, 0] });
   });
-  for (const [x, z, s] of [[0.6, -5.7, 0.3], [2.3, -6.8, 0.42], [-2.5, -5.6, 0.34], [-0.4, -7.4, 0.36]]) { k.ball(s, '#8b8f93', { p: [x, 0.04, z], s: [1.3, 0.7, 1] }, 9); k.ball(s * 0.92, '#fafdff', { p: [x, s * 0.2, z], s: [1.25, 0.6, 0.95] }, 9); }
+  for (const [x, z, s] of [[0.6, -5.7, 0.3], [2.3, -6.8, 0.42], [-2.5, -5.6, 0.34], [-0.4, -7.4, 0.36]]) { k.rock(s, '#8b8f93', { p: [x, 0.04, z], s: [1.3, 0.7, 1] }); k.ball(s * 0.92, '#fafdff', { p: [x, s * 0.2, z], s: [1.25, 0.6, 0.95] }, 9); }
   const snow = falling(g, { n: 70, box: [6.5, 4, 2.6], p: [0, 2, -6.2], color: '#ffffff', size: [0.045, 0.045], speed: 0.32, sway: 0.14 });
   const petals = falling(g, { n: 16, box: [5, 3, 2], p: [-0.4, 1.4, -5.6], color: '#f09ab2', size: [0.06, 0.045], speed: 0.25, sway: 0.3 });
 
@@ -92,7 +94,7 @@ export const tatami: BuildRoom = (g) => {
   halo(g, '#ffdf9f', 1.5, [4.35, 1.45, -3.7], 0.5); lamp(g, '#ffd596', 6, [4.3, 1.6, -3.4], 5);
 
   // paper globe lamp
-  k.cyl(0.008, 0.008, 1.6, '#3a2c24', { p: [0, 4.3, -0.7] }, 5); k.glow(new THREE.SphereGeometry(0.4, 22, 14), '#fff0cf', { p: [0, 3.25, -0.7], s: [1, 0.86, 1] }); for (let i = -3; i < 4; i++) k.ring(Math.cos(i * 0.4) * 0.403, 0.005, '#dcc394', { p: [0, 3.25 + Math.sin(i * 0.4) * 0.345, -0.7], r: [Math.PI / 2, 0, 0] });
+  k.cyl(0.008, 0.008, 1.6, '#3a2c24', { p: [0, 4.3, -0.7] }, 5); k.glow(new THREE.SphereGeometry(0.4, 32, 20), '#fff0cf', { p: [0, 3.25, -0.7], s: [1, 0.86, 1] }, 1.7); for (let i = -3; i < 4; i++) k.ring(Math.cos(i * 0.4) * 0.403, 0.005, '#dcc394', { p: [0, 3.25 + Math.sin(i * 0.4) * 0.345, -0.7], r: [Math.PI / 2, 0, 0] });
   halo(g, '#ffe6b5', 2.1, [0, 3.25, -0.4], 0.35);
 
   eachSeat(k, (i) => { // cushion with a low backrest
@@ -111,6 +113,7 @@ export const tatami: BuildRoom = (g) => {
   k.finish();
   return {
     tableHeight: 0.4315, seatHeight: 0.23, floor: true, background: '#d5c4a4', door: [[0, 5.6], [0, 3.2]], bounce: 0.9,
+    grade: { shadows: '#7c8480', lights: '#84817a', vignette: 0.14 },
     key: { color: '#fff0d6', power: 34, from: [-1.6, 4.4, -0.6] }, sky: ['#eaf2fa', '#b09a72', 1.7], exposure: 1.02,
     tick(t) { cozy(t); snow(t); petals(t); },
   };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shafts } from '../particles.ts';
 import { Kit, paint, panel, planks, rug, FLAT } from '../kit.ts';
 import { against, air, doorway, floorLamp, picture, type BuildRoom, cat, cushion, eachSeat, floor, gradient, halo, lamp, onTable, view } from './common.ts';
 import { plates, pot } from '../table.ts';
@@ -43,7 +44,8 @@ export const attic: BuildRoom = (g) => {
   floorLamp(g, k, [-4.6, 0, 4.7], '#ffd1a0'); lamp(g, '#ffc387', 11, [-3.2, 2.4, 4.0], 7); lamp(g, '#ffc9a0', 9, [3.2, 2.6, 4.0], 7);
   // boxes, an old TV and a skylight under the slopes
   against(g, k, 'e', () => { for (const [x, y, w, c] of [[2.0, 0, 0.7, '#c39670'], [2.75, 0, 0.6, '#b58a62'], [2.3, 0.5, 0.55, '#d0a67e']] as const) { k.soft(w, 0.5, 0.52, 0.015, c, { p: [x, y + 0.25, 0.75], r: [0, x * 0.3, 0] }); k.box(0.09, 0.505, 0.525, '#e6d3b5', { p: [x, y + 0.25, 0.75], r: [0, x * 0.3, 0] }); } });
-  against(g, k, 'w', () => { k.at({ p: [-1.6, 0, 1.0], r: [0, 0.2, 0] }, () => { k.soft(1.0, 0.42, 0.5, 0.03, '#8d6446', { p: [0, 0.21, 0] }); k.soft(0.82, 0.62, 0.5, 0.06, '#d9704f', { p: [0, 0.75, 0] }); k.glow(new THREE.BoxGeometry(0.5, 0.4, 0.02), '#7fc4d8', { p: [-0.1, 0.77, 0.25] }); k.box(0.12, 0.06, 0.022, '#f0c56a', { p: [-0.12, 0.72, 0.255] }); for (const y of [0.88, 0.76]) k.cyl(0.028, 0.028, 0.03, '#2e1c17', { p: [0.3, y, 0.26], r: [Math.PI / 2, 0, 0] }, 8); for (const s of [-1, 1]) k.cyl(0.008, 0.008, 0.5, '#d9d2c8', { p: [s * 0.13, 1.28, 0], r: [0, 0, -s * 0.5] }, 5); }); });
+  against(g, k, 'w', () => { k.at({ p: [-1.6, 0, 1.0], r: [0, 0.2, 0] }, () => { k.soft(1.0, 0.42, 0.5, 0.03, '#8d6446', { p: [0, 0.21, 0] }); k.soft(0.82, 0.62, 0.5, 0.06, '#d9704f', { p: [0, 0.75, 0] }); k.glow(new THREE.BoxGeometry(0.5, 0.4, 0.02), '#7fc4d8', { p: [-0.1, 0.77, 0.25] }, 1.5); k.box(0.12, 0.06, 0.022, '#f0c56a', { p: [-0.12, 0.72, 0.255] }); for (const y of [0.88, 0.76]) k.cyl(0.028, 0.028, 0.03, '#2e1c17', { p: [0.3, y, 0.26], r: [Math.PI / 2, 0, 0] }, 8); for (const s of [-1, 1]) k.cyl(0.008, 0.008, 0.5, '#d9d2c8', { p: [s * 0.13, 1.28, 0], r: [0, 0, -s * 0.5] }, 5); }); });
+  shafts(g, { p: [0.3, 2.65, -4.4], w: 2.0, h: 2.1, reach: [-0.8, -2.2, 3.4], color: '#a9bcff', power: 0.11 }).userData.side = 'n';
   const cozy = air(g, 0.5, [5], '#e8d0ff');
 
   // round window
@@ -100,6 +102,7 @@ export const attic: BuildRoom = (g) => {
   return {
     roof: 1 / Math.tan(roof),
     tableHeight: 0.5015, seatHeight: 0.38, floor: true, background: '#1f1730', door: [[0, 5.5], [0, 3.2]], bounce: 1.0,
+    grade: { shadows: '#7b7598', lights: '#8a7f78', vignette: 0.17 },
     key: { color: '#ffd9ae', power: 34, from: [0.3, 4.4, 0.6] }, sky: ['#c7b4ee', '#4a2f45', 1.0],
     tick(t) { cozy(t); twinkles.forEach((s, i) => { s.material.opacity = 0.65 + Math.sin(t * 1.6 + i * 1.9) * 0.35; }); },
   };

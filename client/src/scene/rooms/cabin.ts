@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drift, shafts } from '../particles.ts';
 import { Kit, paint, panel, planks, rug, FLAT } from '../kit.ts';
 import { against, air, ceiling, doorway, floorLamp, lights, picture, sofa, type BuildRoom, cushion, eachSeat, falling, floor, gradient, halo, lamp, onTable, view } from './common.ts';
 import { plates, pot } from '../table.ts';
@@ -63,6 +64,7 @@ export const cabin: BuildRoom = (g) => {
     k.at({ p: [1.5, 0.86, 0.5] }, () => { k.soft(0.5, 0.26, 0.24, 0.05, '#b5463b', { p: [0, 0.14, 0] }); k.cyl(0.085, 0.085, 0.02, '#2d2320', { p: [-0.12, 0.14, 0.125], r: [Math.PI / 2, 0, 0] }); k.box(0.16, 0.1, 0.02, '#f4ead2', { p: [0.12, 0.17, 0.12] }); }); k.plant([0.7, 0.86, 0.5], 0.6, '#e4d6bc', '#4b7a4c', 12, 0.8);
   });
   lights(g, k, [-6, 4.2, 5.8], [0, 4.3, 5.9], 0.5, 14); lights(g, k, [0, 4.3, 5.9], [6, 4.2, 5.8], 0.5, 14);
+  shafts(g, { p: [2.65, 1.98, -4.3], w: 4.5, h: 1.9, reach: [-0.9, -1.8, 2.4], color: '#9fbdf0', power: 0.05 }).userData.side = 'n';
   const cozy = air(g, 0.757, [5]);
 
   // window with a snowy night outside
@@ -98,18 +100,20 @@ export const cabin: BuildRoom = (g) => {
     k.soft(2.8, 0.16, 1.05, 0.05, '#7d756c', { p: [0, 0.08, 0.5] });
     for (const [x, r] of [[-0.2, 0.25], [0.2, -0.25], [0, 0]] as const) k.cyl(0.075, 0.075, 0.8, '#5b3a22', { p: [x * 0.4, 0.27 + (r === 0 ? 0.13 : 0), 0.42], r: [0, r, Math.PI / 2] }, 9);
     // mantel
-    for (const [x, h] of [[-1.15, 0.3], [-0.98, 0.2], [1.12, 0.25]] as const) { k.cyl(0.05, 0.05, h, '#f1e4c8', { p: [x, 1.68 + h / 2, 0.36] }, 10); k.glow(new THREE.ConeGeometry(0.022, 0.08, 6), '#ffd27a', { p: [x, 1.73 + h, 0.36] }); }
+    for (const [x, h] of [[-1.15, 0.3], [-0.98, 0.2], [1.12, 0.25]] as const) { k.cyl(0.05, 0.05, h, '#f1e4c8', { p: [x, 1.68 + h / 2, 0.36] }, 10); k.flame([x, 1.73 + h - 0.04, 0.36], 0.12); }
     for (let i = 0; i < 22; i++) { const x = -1.3 + (i / 21) * 2.6; k.ball(0.07, '#3d5b3c', { p: [x, 1.71 + rnd() * 0.05, 0.56], vary: 0.1 }, 6); if (i % 4 === 1) k.ball(0.038, '#c43a31', { p: [x, 1.77, 0.61] }, 7); }
     k.soft(0.95, 0.7, 0.05, 0.02, '#5b3820', { p: [0, 2.6, 0.38] }); k.box(0.82, 0.57, 0.02, '#c8d8d6', { p: [0, 2.6, 0.415] });
     k.add(new THREE.ConeGeometry(0.2, 0.34, 4), '#587b83', { p: [-0.12, 2.5, 0.42], s: [1, 1, 0.05] }); k.add(new THREE.ConeGeometry(0.15, 0.24, 4), '#7b9ca2', { p: [0.16, 2.45, 0.43], s: [1, 1, 0.05] });
+    k.at({ p: [0.62, 1.68, 0.36] }, () => { // a snow globe
+      k.turned([[0, 0], [0.11, 0], [0.115, 0.025], [0.085, 0.06], [0, 0.06]], '#7a4a2c', { of: 'wood' }, 22); k.cyl(0.085, 0.085, 0.02, '#f4f8fb', { p: [0, 0.066, 0], of: 'fur' }, 18); for (let i = 0; i < 3; i++) k.add(new THREE.ConeGeometry(0.045 - i * 0.011, 0.06, 10), '#3f7a5a', { p: [0, 0.1 + i * 0.034, 0], of: 'plain' });
+      k.glass(new THREE.SphereGeometry(0.115, 26, 20), '#f2fbff', { p: [0, 0.155, 0] });
+    });
     // log basket
     k.at({ p: [1.65, 0, 0.45] }, () => { k.cyl(0.3, 0.25, 0.34, '#a57c4c', { p: [0, 0.17, 0] }, 14); k.ring(0.3, 0.025, '#7d5b34', { p: [0, 0.34, 0], r: [Math.PI / 2, 0, 0] }); for (let i = 0; i < 5; i++) k.cyl(0.065, 0.065, 0.55, '#7a5030', { p: [(i - 2) * 0.1, 0.42 + (i % 2) * 0.06, 0], r: [0.2, i, 0.15], vary: 0.06 }, 8); });
   });
   // the fire itself
-  const flames = [-0.26, -0.05, 0.16, 0.3, 0.05].map((x, i) => {
-    const m = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.55, 7).translate(0, 0.27, 0), new THREE.MeshBasicMaterial({ color: ['#ff7a24', '#ffb02e', '#ff8a2a', '#ff6a1c', '#ffe08a'][i], toneMapped: false }));
-    m.position.set(-2.75 + x, 0.36, -3.6 + (i % 2) * 0.05); g.add(m); return m;
-  });
+  for (const [x, z, h, w] of [[-0.02, 0, 0.82, 0.3], [-0.27, 0.05, 0.56, 0.21], [0.25, 0.04, 0.62, 0.23], [0.1, 0.1, 0.42, 0.19]]) k.flame([-2.75 + x, 0.32, -3.58 + z], h, w);
+  drift(g, 'embers', { n: 26, p: [-2.75, 0.5, -3.55], box: [1.1, 0.9, 0.3], size: 0.03, color: '#ffb45a', power: 3 }).userData.side = 'n';
   const fire = lamp(g, '#ff9145', 22, [-2.75, 0.85, -3.0], 11);
   const glow = halo(g, '#ff8b3a', 3.4, [-2.75, 0.75, -3.3], 0.5);
 
@@ -156,10 +160,10 @@ export const cabin: BuildRoom = (g) => {
 
   return {
     tableHeight: 0.757, seatHeight: 0.53, floor: false, background: '#2a1a12', door: [[0, 5.4], [0, 3.2]], bounce: 0.95,
+    grade: { shadows: '#75808e', lights: '#8a8073', contrast: 0.12, vignette: 0.17 }, polish: 0.52,
     key: { color: '#ffe3bd', power: 40, from: [0.4, 4.2, 0.6] }, sky: ['#ffdcb0', '#7a5236', 1.25],
     tick(t) {
       snow(t); cozy(t);
-      flames.forEach((f, i) => f.scale.set(1 + Math.sin(t * 9 + i * 2) * 0.12, 0.85 + Math.sin(t * (11 + i) + i) * 0.22 + Math.sin(t * 23 + i * 5) * 0.08, 1));
       const f = 1 + Math.sin(t * 11) * 0.06 + Math.sin(t * 17.3) * 0.05;
       fire.intensity = 22 * f; glow.scale.setScalar(3.4 * (0.97 + f * 0.03));
     },

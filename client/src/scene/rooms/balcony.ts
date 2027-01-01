@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { splashes } from '../particles.ts';
 import { Kit, paint, panel, planks, FLAT } from '../kit.ts';
 import { against, air, ceiling, picture, type BuildRoom, cat, cushion, eachSeat, falling, floor, gradient, halo, lamp, onTable, view } from './common.ts';
 import { plates, pot } from '../table.ts';
@@ -63,6 +64,7 @@ export const balcony: BuildRoom = (g) => {
     k.line([[-0.2, 2.35, 0.45], [1.4, 2.22, 0.45], [3.2, 2.35, 0.45]], 0.009, '#e8e0cc', 16); ([[0.3, 0.62, 0.8, '#e8e1f2'], [1.05, 0.5, 0.95, '#d9713f'], [1.75, 0.62, 0.7, '#efe3cb'], [2.5, 0.55, 0.9, '#8c3f55']] as const).forEach(([x, w, h, c]) => { k.soft(w, h, 0.03, 0.012, c, { p: [x, 2.24 - h / 2, 0.45], r: [0.03, 0, (x - 1.4) * -0.04] }); for (const s of [-1, 1]) k.box(0.022, 0.08, 0.03, '#c9893f', { p: [x + s * w * 0.35, 2.26, 0.45] }); });
     k.turned([[0, 0], [0.16, 0], [0.3, 0.24], [0.22, 0.46], [0.13, 0.52], [0.17, 0.58], [0, 0.55]], '#b8573a', { p: [0.4, 0, 0.6] }); k.soft(0.95, 0.42, 0.4, 0.03, '#7a4c2b', { p: [2.3, 0.21, 0.45] }); for (const [x, c] of [[2.05, '#c43a31'], [2.3, '#3f5d7f'], [2.55, '#e3b04a']] as const) { k.soft(0.1, 0.07, 0.25, 0.03, c, { p: [x - 0.055, 0.46, 0.45] }); k.soft(0.1, 0.07, 0.25, 0.03, c, { p: [x + 0.055, 0.46, 0.45] }); }
   });
+  splashes(g, 46, [0, 0.03, -3.85], [13, 0.9]).userData.side = 'mid';
   const cozy = air(g, 0.707, [5], '#ffe9c4', 20);
   // house walls: teal with shutters
   for (const s of [-1, 1]) {
@@ -110,6 +112,7 @@ export const balcony: BuildRoom = (g) => {
   k.finish();
   return {
     tableHeight: 0.707, seatHeight: 0.49, floor: false, background: '#22303f', door: [[0, 6.4], [0, 3.2]], bounce: 0.9,
+    grade: { shadows: '#708292', lights: '#8c8073', vignette: 0.16 }, polish: 0.4,
     key: { color: '#ffe0b0', power: 30, from: [-0.6, 4.2, 0.8] }, sky: ['#c4d4ea', '#6a5546', 1.2],
     tick(t) { cozy(t); rain.forEach((r) => r(t)); },
   };

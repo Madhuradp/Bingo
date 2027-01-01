@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { RoomId } from '../../../shared/types.ts';
 import type { CardTable } from './cards.ts';
-import { REACH, rng, roundedBox, sideOf, type Side } from './kit.ts';
+import { REACH, SMALL, painted, rng, roundedBox, setGlass, sideOf, type Side } from './kit.ts';
+import type { Grade } from './look.ts';
 import type { Person } from './people.ts';
 import type { BuiltRoom } from './rooms/common.ts';
 import { ROWS, photoWall } from './rooms/extras.ts';
@@ -10,6 +11,17 @@ import { BUILDERS } from './rooms/index.ts';
 /** Enough for 8 players with 6 chits each, and some in the air. */
 export const CHITS = 80;
 const WHITE = new THREE.Color('#fff');
+// Softer shadows: crisp where things touch the ground, wider and softer the further away what throws them is.
+if (!SMALL) {
+  const chunk = THREE.ShaderChunk as Record<string, string>, old = chunk.shadowmap_pars_fragment;
+  const from = old.indexOf('shadow = (', old.indexOf('sampler2DShadow shadowMap')), to = old.indexOf(') * 0.2;', from) + 8;
+  if (from > 0 && to > from) chunk.shadowmap_pars_fragment = `${old.slice(0, from)}
+				float above = 0.0;
+				for (int i = 0; i < 5; i++) above += 1.0 - texture(shadowMap, vec3(shadowCoord.xy + vogelDiskSample(i, 5, phi) * radius * 2.4, shadowCoord.z - 0.022));
+				vec2 wide = radius * mix(0.55, 2.6, smoothstep(0.0, 0.9, above * 0.2)); shadow = 0.0;
+				for (int i = 0; i < 9; i++) shadow += texture(shadowMap, vec3(shadowCoord.xy + vogelDiskSample(i, 9, phi) * wide, shadowCoord.z));
+				shadow /= 9.0;${old.slice(to)}`;
+}
 
 /**
  * One place with everything in it: its light, its photo wall, the people and the chits.
@@ -37,6 +49,7 @@ export class Venue {
   constructor(readonly id: RoomId, shadows: boolean) {
     const g = this.inside, room = this.room = BUILDERS.get(id)!(g), { key, haze } = room;
     this.wall = photoWall(g, id);
+    if (room.polish) for (const o of g.children) if (o.userData.floor) (o.userData.floor as THREE.MeshStandardMaterial).roughness = room.polish;
     if (key.sun) {
       this.light = new THREE.DirectionalLight();
       this.light.shadow.mapSize.set(2048, 2048);
@@ -44,8 +57,8 @@ export class Venue {
       Object.assign(this.light.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 });
     } else {
       this.light = new THREE.SpotLight('#fff', 30, 14, 0.95, 0.75, 1.4);
-      this.light.shadow.mapSize.set(1024, 1024);
-      Object.assign(this.light.shadow, { bias: -0.0006, normalBias: 0.05, radius: 5 });
+      this.light.shadow.mapSize.setScalar(SMALL ? 1024 : 2048);
+      Object.assign(this.light.shadow, { bias: -0.0006, normalBias: 0.05, radius: SMALL ? 5 : 8 });
       Object.assign(this.light.shadow.camera, { near: 1, far: 12 });
     }
     this.light.castShadow = shadows;
@@ -55,7 +68,7 @@ export class Venue {
     this.scene.background = new THREE.Color(room.background);
     this.scene.fog = haze ? new THREE.Fog(haze.color, haze.from, haze.to) : null;
     // a folded chit: two leaves, not quite shut
-    this.chits = new THREE.InstancedMesh(new THREE.BoxGeometry(0.17, 0.006, 0.12), new THREE.MeshStandardMaterial({ color: '#fdfbf4', roughness: 0.75, emissive: '#fff4dd', emissiveIntensity: 0.12 }), CHITS * 2);
+    this.chits = new THREE.InstancedMesh(new THREE.BoxGeometry(0.17, 0.006, 0.12), painted(new THREE.MeshStandardMaterial({ color: '#fdfbf4', roughness: 0.75, emissive: '#fff4dd', emissiveIntensity: 0.12 }), 0.96), CHITS * 2);
     this.chits.castShadow = true; this.chits.frustumCulled = false; this.chits.count = 0;
     this.scene.add(this.flash, this.flash.target, g, this.light, this.light.target, new THREE.HemisphereLight(...room.sky), this.chits);
     this.sides = g.children.filter((o) => !(o as THREE.Light).isLight)
@@ -63,9 +76,12 @@ export class Venue {
   }
 
   get exposure() { return this.room.exposure ?? 1.05; }
+  get grade(): Grade { return this.room.grade ?? {}; }
+  /** Glass that really bends light, or the simpler kind. */
+  setGlass(fine: boolean) { this.scene.traverse((o) => { const m = o.userData.glass as THREE.MeshPhysicalMaterial | undefined; if (m) setGlass(m, fine); }); }
 
   /** Gets everything ready to draw. The slow part happens in the background where the device can, so typing and tapping never freeze. */
-  async prepare(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
+  async prepare(renderer: THREE.WebGLRenderer, camera: THREE.Camera, out: () => THREE.WebGLRenderTarget | null = () => null) {
     const { scene } = this, compiled = () => Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 6000))]);
     // Photograph the place from the table and let that light everything in it.
     const usual = renderer.toneMapping, plain = new THREE.WebGLRenderTarget(1, 1);
@@ -77,12 +93,13 @@ export class Venue {
     this.showSides(null);
     const people = [...this.people.values(), ...this.leaving], pmrem = new THREE.PMREMGenerator(renderer);
     this.chits.visible = false; people.forEach((p) => { p.root.visible = false; });
-    this.bounce = pmrem.fromScene(scene, 0.05, 0.1, 150, { size: 128, position: new THREE.Vector3(0, 1.7, 0) });
+    this.bounce = pmrem.fromScene(scene, 0.05, 0.1, 150, { size: SMALL ? 128 : 256, position: new THREE.Vector3(0, 1.7, 0) });
     this.chits.visible = true; people.forEach((p) => { p.root.visible = true; });
     pmrem.dispose();
     scene.environment = this.bounce.texture;
     scene.environmentIntensity = this.room.bounce ?? 0.7;
-    await compiled();
+    renderer.setRenderTarget(out()); const last = compiled(); renderer.setRenderTarget(null);
+    await last;
   }
 
   /** Seen from here, hide whatever stands between the camera and the table. With null, everything shows. */

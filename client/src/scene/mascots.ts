@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, type Stuff } from './kit.ts';
+import { Kit, SMALL, type Stuff } from './kit.ts';
 
 // Everyone you can be at the table, built from simple shapes. Heads face +z and are centred on 0,0,0.
 type C = THREE.ColorRepresentation;
@@ -46,9 +46,10 @@ export class HeadKit extends Kit {
 /** The basic head: a soft ball that is a little fuller at the cheeks than at the top. */
 function mochi(k: HeadKit, color: C, wide = 1.12, tall = 0.95, of: Stuff = 'fur', size = R) {
   const swell = (t: number) => 1 + 0.085 * Math.cos((t + 0.38) * 1.95);
-  const g = new THREE.SphereGeometry(size, 28, 20).rotateY(-Math.PI / 2), p = g.attributes.position;
+  const n = SMALL ? 32 : 48, g = new THREE.SphereGeometry(size, n, SMALL ? 22 : 32).rotateY(-Math.PI / 2), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const f = swell(p.getY(i) / size); p.setXYZ(i, p.getX(i) * f * wide, p.getY(i) * tall, p.getZ(i) * f * 0.97); }
-  g.computeVertexNormals();
+  g.computeVertexNormals(); const q = g.attributes.normal; // the seam at the back
+  for (let i = 0; i < p.count; i += n + 1) { const [x, y, z] = [q.getX(i) + q.getX(i + n), q.getY(i) + q.getY(i + n), q.getZ(i) + q.getZ(i + n)], l = Math.hypot(x, y, z) || 1; for (const j of [i, i + n]) q.setXYZ(j, x / l, y / l, z / l); }
   k.add(g, color, { of });
   k.skull = { top: size * tall, wide };
   k.girth = (y) => { const t = Math.min(0.97, y / (size * tall)), ring = size * Math.sqrt(1 - t * t) * swell(t); return [ring * wide, ring * 0.97]; };

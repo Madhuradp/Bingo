@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Kit, paint, panel, rng, rug, FLAT, contact } from '../kit.ts';
 import { against, air, cat, ceiling, type BuildRoom, cushion, doorway, eachSeat, floor, gradient, halo, lamp, onTable, picture, view } from './common.ts';
+import { shafts } from '../particles.ts';
 import { plates } from '../table.ts';
 import { basket, hangingPlant, shelf, trims } from './extras.ts';
 import { grandma, grandpa, wool } from './family.ts';
@@ -42,7 +43,7 @@ export const grandparents: BuildRoom = (g) => {
     for (let i = 0; i < 9; i++) k.cyl(0.013, 0.013, 2.3, '#3b3f45', { p: [-1.12 + i * 0.28, 0, 0.04], of: 'metal' }, 6); for (const y of [-0.45, 0.45]) k.box(2.7, 0.03, 0.02, '#3b3f45', { p: [0, y, 0.04], of: 'metal' });
     k.soft(3.2, 0.1, 0.5, 0.03, '#e8d9b8', { p: [0, -1.26, 0.2] });
     // pickles in the sun, and a tulsi plant
-    for (const [x, h, c, lid] of [[-0.95, 0.34, '#c9701f', '#a3353a'], [-0.66, 0.27, '#8f9a2c', '#e9b95a'], [-0.4, 0.3, '#b0402a', '#2f6f73']] as const) { k.turned([[0, 0], [0.1, 0], [0.115, 0.03], [0.115, h * 0.72], [0.08, h * 0.88], [0.08, h * 0.95], [0, h * 0.95]], c, { p: [x, -1.21, 0.24] }, 20); k.cyl(0.092, 0.092, 0.05, lid, { p: [x, -1.21 + h, 0.24], of: 'cloth' }, 16); k.add(new THREE.ConeGeometry(0.13, 0.05, 14, 1, true), lid, { p: [x, -1.23 + h, 0.24], of: 'cloth' }); }
+    for (const [x, h, c, lid] of [[-0.95, 0.34, '#c9701f', '#a3353a'], [-0.66, 0.27, '#8f9a2c', '#e9b95a'], [-0.4, 0.3, '#b0402a', '#2f6f73']] as const) { k.turned([[0, 0.012], [0.094, 0.012], [0.104, 0.035], [0.104, h * 0.66], [0, h * 0.68]], c, { p: [x, -1.21, 0.24] }, 20); k.blown([[0, 0], [0.1, 0], [0.115, 0.03], [0.115, h * 0.74], [0.084, h * 0.88], [0.084, h * 0.95]], '#eefaf2', { p: [x, -1.21, 0.24] }); k.cyl(0.092, 0.092, 0.05, lid, { p: [x, -1.21 + h, 0.24], of: 'cloth' }, 16); k.add(new THREE.ConeGeometry(0.13, 0.05, 14, 1, true), lid, { p: [x, -1.23 + h, 0.24], of: 'cloth' }); }
     k.plant([0.9, -1.21, 0.24], 0.62, '#b8583a', '#5f9a4a', 20, 0.95); k.plant([0.42, -1.21, 0.22], 0.4, '#2f6f73', '#7fb35a', 14, 0.8);
   });
   // sunlight on the floor under it
@@ -55,6 +56,7 @@ export const grandparents: BuildRoom = (g) => {
   k.at({ p: [4.55, 0, -4.2] }, () => {
     k.soft(1.7, 0.85, 0.6, 0.03, TEAK, { p: [0, 0.48, 0] }); for (const s of [-1, 1]) { k.soft(0.72, 0.62, 0.03, 0.012, '#94603a', { p: [s * 0.4, 0.48, 0.31] }); k.ball(0.028, BRASS, { p: [s * 0.08, 0.5, 0.34], of: 'metal' }, 8); k.box(0.07, 1.6, 0.42, TEAK, { p: [s * 0.8, 1.7, -0.06] }); } k.box(1.66, 1.6, 0.03, '#5f8f7a', { p: [0, 1.7, -0.26] }); k.soft(1.8, 0.12, 0.54, 0.03, TEAK, { p: [0, 2.54, -0.04] }); k.add(new THREE.CylinderGeometry(0.62, 0.62, 0.07, 28, 1, false, -Math.PI / 2, Math.PI), TEAK, { p: [0, 2.58, 0.16], r: [-Math.PI / 2, 0, 0], s: [1, 1, 0.42], of: 'wood' });
     for (const y of [0.92, 1.42, 1.95]) k.box(1.56, 0.035, 0.4, '#94603a', { p: [0, y, -0.06] });
+    for (const s of [-1, 1]) { k.glass(new THREE.BoxGeometry(0.72, 1.54, 0.012), '#f2fbf8', { p: [s * 0.385, 1.7, 0.2] }); for (const x of [0.02, 0.75]) k.box(0.05, 1.6, 0.04, TEAK, { p: [s * x, 1.7, 0.2] }); }
     for (let i = 0; i < 5; i++) k.at({ p: [-0.6 + i * 0.3, 1.58, -0.18], r: [Math.PI / 2 - 0.14, 0, 0] }, () => { k.cyl(0.125, 0.125, 0.02, CREAM, { of: 'glaze' }, 22); k.ring(0.1, 0.009, ['#3f6fa8', '#a3353a'][i % 2], { p: [0, 0.012, 0], r: [Math.PI / 2, 0, 0], of: 'glaze' }); k.cyl(0.04, 0.04, 0.024, ['#3f6fa8', '#a3353a'][i % 2], { of: 'glaze' }, 12); });
     for (let i = 0; i < 6; i++) k.turned([[0, 0], [0.04, 0], [0.065, 0.07], [0.06, 0.07], [0, 0.02]], ['#d98aa0', CREAM, '#7fb0b8'][i % 3], { p: [-0.6 + i * 0.24, 0.94, 0.02] }, 14);
     for (const [x, c, c2] of [[-0.52, '#c9473f', '#f3c04a'], [-0.1, '#2f7f8a', '#e88aa0'], [0.34, '#8a4f9a', '#f3c04a']] as const) { k.add(new THREE.ConeGeometry(0.12, 0.26, 18), c, { p: [x, 2.1, 0], of: 'cloth' }); k.ball(0.062, '#c98d63', { p: [x, 2.27, 0] }, 12); k.ball(0.066, '#2b1c17', { p: [x, 2.285, -0.014] }, 12); k.ring(0.098, 0.012, c2, { p: [x, 2.02, 0], r: [Math.PI / 2, 0, 0], of: 'cloth' }); k.ball(0.03, c2, { p: [x, 2.35, -0.01] }, 8); }
@@ -133,10 +135,12 @@ export const grandparents: BuildRoom = (g) => {
   onTable(k, 1, 0.438, () => { k.turned([[0, 0], [0.05, 0], [0.075, 0.06], [0.045, 0.13], [0.06, 0.16], [0, 0.14]], '#2f7f8a', {}, 18); for (let i = 0; i < 6; i++) { const a = i * 1.047, h = 0.24 + (i % 2) * 0.05; k.cyl(0.005, 0.005, 0.14, '#5f9a4a', { p: [Math.sin(a) * 0.03, 0.2, Math.cos(a) * 0.03], of: 'plain' }, 4); k.ball(0.035, ['#e8574a', '#f3c04a', '#fff6e2'][i % 3], { p: [Math.sin(a) * 0.05, h, Math.cos(a) * 0.05], s: [1, 0.7, 1], of: 'fur' }, 10); } });
   lamp(g, '#fff0dc', 10, [-3.9, 3.1, 3.6], 8); lamp(g, '#fff0dc', 10, [3.9, 3.1, 3.6], 8); lamp(g, '#fffaf0', 12, [0, 2.6, -3.4], 7); lamp(g, '#fff0dc', 6, [-1.9, 2.4, -2.3], 4.5); lamp(g, '#fff0dc', 7, [3.5, 2.5, -0.8], 4.5);
   halo(g, '#fff0c4', 4.6, [0, 2.4, -4.2], 0.2).userData.side = 'n';
+  shafts(g, { p: [0, 2.35, -4.42], w: 2.6, h: 2.1, reach: [0.9, -2.3, 3.1], color: '#ffe2a0', power: 0.15 }).userData.side = 'n';
   const cozy = air(g, 0.44, [5], '#fff0c0', 60);
   k.finish();
   return {
     tableHeight: 0.4385, seatHeight: 0.25, floor: true, background: '#6b3b2a', door: [[0, 5.5], [0, 3.2]], bounce: 0.9,
+    grade: { shadows: '#7f807d', lights: '#878075', vignette: 0.16 }, polish: 0.46,
     key: { color: '#fff6e8', power: 38, from: [-0.5, 4.2, -0.5] }, sky: ['#f2f6fb', '#a56a50', 1.05],
     tick(t) { cozy(t); people.forEach((p) => p.tick(t)); fan.rotation.y = -t * 1.7; bob.rotation.z = Math.sin(t * Math.PI) * 0.2; },
   };
